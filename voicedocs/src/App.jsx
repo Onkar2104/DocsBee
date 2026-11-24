@@ -25,7 +25,7 @@ function App() {
           <Route path="/clients" element={<ProtectedRoute><ClientsPage /></ProtectedRoute>} />
           <Route path="/clients/:clientId" element={<ProtectedRoute><ClientDetailPage /></ProtectedRoute>} />
           <Route path="/documents" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-          <Route path="/documents/new" element={<ProtectedRoute><DocumentPage /></ProtectedRoute>} />
+          <Route path="/documents/new" element={<ProtectedRoute><DocumentPage key="new-document" /></ProtectedRoute>} />
           <Route path="/documents/:documentId" element={<ProtectedRoute><DocumentPage /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
           <Route path="/settings" element={<Navigate to="/profile" replace />} />

@@ -1,24 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { getApiErrorMessage } from '../../lib/api'
-import { get, notify } from './clientsApi'
+import { notify } from './clientsApi'
 
-export function useList(path, page, search = '', archived = 'active', revision = 0, status = '') {
-  const [result, setResult] = useState({ items: [], pagination: {} })
-  const [loadedKey, setLoadedKey] = useState(null)
-  const requestKey = JSON.stringify([path, page, search, archived, revision, status])
-  const [error, setError] = useState('')
-  useEffect(() => {
-    let active = true
-    if (!path) return
-    get(path, { page, page_size: 10, search: search || undefined, archived, status: status || undefined })
-      .then(data => { if (active) { setResult(data); setError('') } })
-      .catch(e => { if (active) { setResult({ items: [], pagination: {} }); setError(getApiErrorMessage(e)) } })
-      .finally(() => { if (active) setLoadedKey(requestKey) })
-    return () => { active = false }
-  }, [path, page, search, archived, revision, status])
-  return { ...result, loading: Boolean(path) && loadedKey !== requestKey, error }
-}
 export function Loading() { return <p role="status" className="cm-loading"><LoaderCircle size={18} /> Loading…</p> }
 export function Pager({ page, pagination, change }) {
   return <div className="cm-pager"><button type="button" disabled={page <= 1} onClick={() => change(page - 1)}>Previous</button><span>Page {page} of {Math.max(1, pagination.total_pages || 1)}</span><button type="button" disabled={!pagination.has_next} onClick={() => change(page + 1)}>Next</button></div>

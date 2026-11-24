@@ -288,7 +288,7 @@ export default function DocumentPage() {
         return
       }
       const updated = isNewDocument
-        ? await createDocument({ title: title.trim(), content, ...legalMetadata, ...association })
+        ? await createDocument({ title: title.trim(), content, ...legalMetadata, ...(user?.account_id && ((user.role?.is_system_role && user.role?.name?.toLowerCase() === 'admin') || user.permission_codes?.includes('clients.view')) ? association : {}) })
         : await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
       setDocument(updated)
       setTitle(updated.title)
