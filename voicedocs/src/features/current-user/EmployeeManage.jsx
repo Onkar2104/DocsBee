@@ -11,12 +11,15 @@ export default function EmployeeManage({employee, user, close, refresh}) {
   const invite = !employee
   const id = employee?.id
   const path = '/employees/'+id
-  const protectedRole = employee?.id===user.id || employee?.role_name?.toLowerCase()==='admin'
+  const protectedRole = employee?.id===user.id || ['admin','super admin'].includes(employee?.role_name?.trim().toLowerCase())
   const [form,setForm]=useState({first_name:employee?.first_name||'',last_name:employee?.last_name||'',email:employee?.email||'',contact:employee?.contact||'',user_role_id:employee?.user_role_id||''})
   const [roles,setRoles]=useState(null),[prefs,setPrefs]=useState(null),[work,setWork]=useState(null)
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [target,setTarget]=useState(''),[members,setMembers]=useState([]),[memberPage,setMemberPage]=useState(1),[more,setMore]=useState(false)
   const [invitation,setInvitation]=useState(null)
+  const [showDeletion,setShowDeletion]=useState(false)
+  const [readiness,setReadiness]=useState(null)
+  const [confirmation,setConfirmation]=useState('')
   useEffect(()=>{
     let active=true
     logsbeeApi.get('/roles/').then(({data})=>{if(active)setRoles(data.filter(r=>!r.is_deleted&&((!r.is_system_role&&r.account_id===user.account_id)||(r.is_system_role&&r.name.toLowerCase()==='user'))))}).catch(e=>{if(active)setError(getApiErrorMessage(e))})
@@ -48,7 +51,17 @@ export default function EmployeeManage({employee, user, close, refresh}) {
     {invitation&&<button disabled={busy} onClick={()=>run(()=>logsbeeApi.post('/employees/invite/'+invitation.invitation_id+'/resend'),'OTP resent.')}>Resend OTP (after 60 seconds)</button>}
     {!invite&&<><h3>Workload</h3>{work?<div className="employee-filters"><span>Clients: {work.assigned_clients}</span><span>Cases: {work.assigned_cases}</span><span>Documents: {work.documents}</span></div>:<p>Workload unavailable or loading.</p>}
       {!employee.is_deleted&&prefs&&<form onSubmit={e=>{e.preventDefault();run(()=>api.patch(path+'/preferences',prefs),'Preferences saved.')}}><fieldset disabled={busy}><legend>Preferences</legend><label>Default language<select value={prefs.default_language} onChange={e=>setPrefs({...prefs,default_language:e.target.value})}>{SUPPORTED_LANGUAGES.map(l=><option key={l.value} value={l.value}>{l.label}</option>)}</select></label><label><input type="checkbox" checked={prefs.automatic_backup_enabled} onChange={e=>setPrefs({...prefs,automatic_backup_enabled:e.target.checked})}/> Automatic backup</label><button>Save preferences</button></fieldset></form>}
-      {!protectedRole&&<div className="employee-filters">{employee.is_deleted?<button disabled={busy} onClick={()=>status('restore')}>Restore employee</button>:<><button disabled={busy} onClick={()=>status(employee.is_active?'deactivate':'activate')}>{employee.is_active?'Deactivate':'Activate'}</button><button disabled title="Deletion safety integration pending">Delete employee</button></>}</div>}
+      {!protectedRole&&<div className="employee-filters">{employee.is_deleted?<button disabled={busy} onClick={()=>status('restore')}>Restore employee</button>:<><button disabled={busy} onClick={()=>status(employee.is_active?'deactivate':'activate')}>{employee.is_active?'Deactivate':'Activate'}</button><button disabled={busy} onClick={()=>{setShowDeletion(true);setConfirmation('');run(async()=>{const {data}=await api.get(path+'/deletion-readiness');setReadiness(data)},'Deletion requirements checked.')}}>Review deletion</button>{employee.is_active&&<button disabled={busy} onClick={()=>run(()=>api.post(path+'/recover-assignments'),'Assignment permissions recovered.')}>Recover assignments</button>}</>}</div>}
+      {showDeletion&& !protectedRole && !employee.is_deleted && <section aria-label="Review employee deletion">
+        <h3>Delete employee</h3>
+        <p>Deletion preserves historical documents and authorship. Deactivate this employee and transfer all client and case assignments first.</p>
+        {readiness?<><p>Remaining clients: {readiness.workload.assigned_clients} · Remaining cases: {readiness.workload.assigned_cases}</p><p>{readiness.prerequisites_met?'Preliminary requirements met.':'Deletion requirements are not yet met.'}</p></>:<p>Deletion readiness unavailable or loading.</p>}
+        <p role="status">Deletion is disabled until backend safety verification is complete.</p>
+        <label>Type DELETE to confirm<input value={confirmation} onChange={e=>setConfirmation(e.target.value)} disabled={busy}/></label>
+        <button type="button" disabled={busy} onClick={()=>run(async()=>{const {data}=await api.get(path+'/deletion-readiness');setReadiness(data)},'Deletion requirements checked.')}>Refresh requirements</button>
+        <button type="button" disabled>Delete employee</button>
+        <button type="button" disabled={busy} onClick={()=>{setShowDeletion(false);setConfirmation('')}}>Cancel</button>
+      </section>}
       {work&&(work.assigned_clients>0||work.assigned_cases>0)&&<div><h3>Reassign clients and cases</h3>{(memberPage===1||more)&&<button disabled={busy} onClick={loadMembers}>{memberPage===1?'Find recipients':'Load more employees'}</button>}<select aria-label="Recipient" value={target} onChange={e=>setTarget(e.target.value)}><option value="">Select employee</option>{members.map(m=><option key={m.id} value={m.id}>{m.first_name} {m.last_name} — {m.role_name}</option>)}</select><button disabled={!target||busy} onClick={()=>{if(window.confirm('Transfer all client and case assignments? Document ownership will not change.'))run(async()=>{const {data}=await api.post(path+'/reassign',{target_user_id:target});setWork(data.remaining)},'Assignments transferred.')}}>Transfer assignments</button></div>}
     </>}
     <button type="button" disabled={busy} onClick={close}>Close</button>
