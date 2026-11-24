@@ -15,7 +15,6 @@ function Detail({ label, value }) {
 
 export default function ProfilePage() {
   const { user } = useAuth()
-  const manageOrganization = Boolean(user?.account_id && user?.account?.is_active && !user?.account?.is_deleted && user?.role?.is_system_role && user.role.name.trim().toLowerCase()==='admin')
  
   const [accountUser, setAccountUser] = useState(user)
   const [tab, setTab] = useState('profile')
@@ -152,6 +151,7 @@ export default function ProfilePage() {
   }
 
   const profileUser = accountUser || user
+  const manageOrganization = Boolean(profileUser?.account_id && profileUser?.account?.is_active && !profileUser?.account?.is_deleted && profileUser?.role?.name?.trim().toLowerCase()==='admin')
   const fullName = [profileUser?.first_name, profileUser?.last_name].filter(Boolean).join(' ')
   const account = profileUser?.account || {}
   return (
@@ -162,9 +162,10 @@ export default function ProfilePage() {
         <div className="profile-tabs" role="tablist" aria-label="Profile sections">
           <button type="button" role="tab" aria-selected={tab === 'profile'} className={`profile-tab ${tab === 'profile' ? 'active' : ''}`} onClick={() => setTab('profile')}>Personal details</button>
           <button type="button" role="tab" aria-selected={tab === 'settings'} className={`profile-tab ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}><Settings size={14} /> Settings</button>
+          {manageOrganization && <><button type="button" role="tab" aria-selected={tab==='users'} className={'profile-tab '+(tab==='users'?'active':'')} onClick={()=>setTab('users')}>Users</button><button type="button" role="tab" aria-selected={tab==='roles'} className={'profile-tab '+(tab==='roles'?'active':'')} onClick={()=>setTab('roles')}>Roles &amp; Permissions</button></>}
         </div>
-        {manageOrganization && <div className="profile-tabs"><button onClick={()=>setTab('users')}>Users</button><button onClick={()=>setTab('roles')}>Roles &amp; Permissions</button></div>}
-        {manageOrganization && ['users','roles'].includes(tab) ? <OrganizationManagement key={tab} mode={tab} user={user}/> : tab === 'profile' ? (
+
+        {manageOrganization && ['users','roles'].includes(tab) ? <OrganizationManagement key={tab} mode={tab} user={profileUser}/> : tab === 'profile' ? (
           <>
             <h2 className="profile-section-title">Your details</h2>
             <div className="profile-details-grid">
