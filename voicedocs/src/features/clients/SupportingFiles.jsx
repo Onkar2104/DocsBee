@@ -40,10 +40,10 @@ function UploadForm({ client, user, close, saved }) {
   </form></section></div>
 }
 export default function SupportingFiles({client,user,compact=false}) {
-  const [page,setPage]=useState(1),[archived,setArchived]=useState('active'),[revision,refresh]=useState(0),[upload,setUpload]=useState(false),[busy,setBusy]=useState(null)
+  const [page,setPage]=useState(1),[revision,refresh]=useState(0),[upload,setUpload]=useState(false),[busy,setBusy]=useState(null)
   const path='/clients/'+client.id+'/files'
-  const paged=useList(!compact&&can(user,'client_files.view')?path:null,page,'',archived,revision)
-  const more=useMore(compact&&can(user,'client_files.view')?path:null,revision,archived)
+  const paged=useList(!compact&&can(user,'client_files.view')?path:null,page,'','all',revision)
+  const more=useMore(compact&&can(user,'client_files.view')?path:null,revision,'all')
   const data=compact?more:paged
   async function download(item) {
     setBusy(item.id)
@@ -64,9 +64,9 @@ export default function SupportingFiles({client,user,compact=false}) {
   }
   return <section className="cm-panel cm-files"><div className="cm-row"><h2>{compact?'Client documents':'Supporting documents'}</h2>{can(user,'client_files.upload')&&!client.is_archived&&<button className="primary-button" onClick={()=>setUpload(true)}>+ Upload file</button>}</div>
     <p>Identity proofs, Aadhaar, PAN, certificates and other supporting files.</p>
-    {can(user,'client_files.view')?<><div className="cm-row"><label>Show <select value={archived} onChange={e=>{setArchived(e.target.value);setPage(1)}}><option value="active">Active</option><option value="archived">Archived</option><option value="all">All files</option></select></label></div>
+    {can(user,'client_files.view')?<>
     {data.loading?<Loading/>:data.error?<div role="alert">{data.error} <button onClick={()=>refresh(v=>v+1)}>Retry</button></div>:<div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>File</th><th>Category</th><th>Association</th><th>Storage</th><th>Actions</th></tr></thead><tbody>{data.items.map(item=><tr key={item.id}><td><strong>{item.filename}</strong><small>{(item.file_size/1024/1024).toFixed(2)} MB · {new Date(item.created_at).toLocaleDateString()}</small></td><td>{categories[item.category]||item.category}</td><td>{item.case_id?'Case file':'Client file'}</td><td>{item.backup_status==='backed_up'?'Backed up':'Encrypted database'}{item.is_archived&&<small>Archived</small>}</td><td><div className="cm-row">{!item.is_archived&&<button disabled={Boolean(busy)} onClick={()=>download(item)}>{busy===item.id?'Working…':'Download'}</button>}{can(user,'client_files.manage')&&!client.is_archived&&<button disabled={Boolean(busy)} onClick={()=>archive(item)}>{item.is_archived?'Restore':'Archive'}</button>}</div></td></tr>)}{!data.items.length&&<tr><td colSpan={5}>No supporting files found.</td></tr>}</tbody></table></div>}
     {compact?<More data={more}/>:<Pager page={page} pagination={data.pagination} change={setPage}/>}</>:<p>You do not have permission to view supporting files.</p>}
-    {upload&&<UploadForm client={client} user={user} close={()=>setUpload(false)} saved={()=>{setPage(1);setArchived('active');refresh(v=>v+1)}}/>}
+    {upload&&<UploadForm client={client} user={user} close={()=>setUpload(false)} saved={()=>{setPage(1);refresh(v=>v+1)}}/>}
   </section>
 }
