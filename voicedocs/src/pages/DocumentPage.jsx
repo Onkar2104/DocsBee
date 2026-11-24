@@ -5,6 +5,7 @@ import { useAuth } from '../context/useAuth'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
 import DocumentAssociationPicker from '../components/DocumentAssociationPicker'
+import { get } from '../features/clients/clientsApi'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import { downloadDocumentPdf, downloadBlobFile } from '../features/documents/documentExport'
 import { backupDocument, createDocument, deleteDocument, fetchDocument, requestDocumentEditAccess, updateDocument, formatDocument, checkLegalDraftCompleteness, fetchDocumentVersions, fetchDocumentVersion, replaceDocumentVersion, backupDocumentVersion, exportDocumentDocx, fetchLegalDocumentCatalog, fetchDeletedDocumentVersions, deleteDocumentVersion, restoreDocumentVersion, permanentlyDeleteDocumentVersion } from '../features/documents/documentsApi'
@@ -155,6 +156,26 @@ export default function DocumentPage() {
         setJurisdiction(savedPreferences.jurisdiction_country || 'IN')
         setLegalCategory('')
         setLegalDocumentType('')
+        const params = new URLSearchParams(window.location.search)
+        const caseId = params.get('case_id')
+        if (caseId) {
+          try {
+            const [linkedCase, catalog] = await Promise.all([get('/cases/' + caseId), fetchLegalDocumentCatalog()])
+            if (linkedCase.client_id !== params.get('client_id')) throw new Error('Case and client do not match.')
+            const category = catalog.categories.find(item => item.id === linkedCase.legal_category)
+            if (category) {
+              const normalize = value => String(value || '').trim().toLowerCase()
+              const type = category.document_types.find(item => normalize(item.id) === normalize(linkedCase.case_type) || normalize(item.label) === normalize(linkedCase.case_type))
+              setFormattingMode('legal')
+              setJurisdiction('IN')
+              setLegalCategory(category.id)
+              setLegalDocumentType(type?.id || '')
+              if (!type) setNotice('Select a supported document type for this case.')
+            }
+          } catch {
+            setError('Could not load case formatting details. Select the document type manually.')
+          }
+        }
         return
       }
 
