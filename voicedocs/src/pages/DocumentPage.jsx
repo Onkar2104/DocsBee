@@ -5,7 +5,7 @@ import { useAuth } from '../context/useAuth'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
 import DocumentAssociationPicker from '../components/DocumentAssociationPicker'
-import { get } from '../features/clients/clientsApi'
+import { get, can } from '../features/clients/clientsApi'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import { downloadDocumentPdf, downloadBlobFile } from '../features/documents/documentExport'
 import { backupDocument, createDocument, deleteDocument, fetchDocument, requestDocumentEditAccess, updateDocument, formatDocument, checkLegalDraftCompleteness, fetchDocumentVersions, fetchDocumentVersion, replaceDocumentVersion, backupDocumentVersion, exportDocumentDocx, fetchLegalDocumentCatalog, fetchDeletedDocumentVersions, deleteDocumentVersion, restoreDocumentVersion, permanentlyDeleteDocumentVersion } from '../features/documents/documentsApi'
@@ -289,6 +289,7 @@ export default function DocumentPage() {
       setError('Select a legal category and document type before saving.')
       return
     }
+    const createCase = Boolean(isNewDocument && association.client_id && !association.case_id && formattingMode === 'legal' && can(user, 'clients.view') && can(user, 'cases.create') && can(user, 'cases.view') && window.confirm('Create a new case for this client using the selected legal category and document type? Cancel saves the document against the client only.'))
     setIsSaving(true)
     setError('')
     setNotice('')
@@ -309,7 +310,7 @@ export default function DocumentPage() {
         return
       }
       const updated = isNewDocument
-        ? await createDocument({ title: title.trim(), content, ...legalMetadata, ...(user?.account_id && ((user.role?.is_system_role && user.role?.name?.toLowerCase() === 'admin') || user.permission_codes?.includes('clients.view')) ? association : {}) })
+        ? await createDocument({ title: title.trim(), content, ...legalMetadata, create_case: createCase, ...(user?.account_id && ((user.role?.is_system_role && user.role?.name?.toLowerCase() === 'admin') || user.permission_codes?.includes('clients.view')) ? association : {}) })
         : await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
       setDocument(updated)
       setTitle(updated.title)
