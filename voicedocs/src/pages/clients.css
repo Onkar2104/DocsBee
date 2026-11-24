@@ -3,3 +3,5 @@
 .cm.workspace-page{display:flex;flex-direction:column;min-height:100dvh;box-sizing:border-box}.cm-panel{display:flex;flex-direction:column;flex:1}.cm>.cm-pager,.cm-panel>.cm-pager{margin-top:auto;padding-top:20px;padding-bottom:12px}.cm-table-wrap{overflow-x:auto;margin:16px 0}.cm-table{width:100%;border-collapse:collapse;text-align:left}.cm-table th,.cm-table td{padding:14px 12px;border-bottom:1px solid #dbe2ea;vertical-align:middle}.cm-table th{font-size:13px;color:#64748b}.cm-table h3{font-size:15px;margin:0}.cm-table .cm-row{margin:0}.cm-panel h2{margin-right:auto}
 
 .cm-files{margin-top:12px}.cm-files td small{display:block;margin-top:5px;color:inherit;opacity:.75}.cm-files progress{width:100%}.cm-files .cm-row h2{margin:0 auto 0 0}.cm-files input[type=file]{width:100%;box-sizing:border-box}.cm-files .cm-table-wrap{min-height:80px}.cm-files>.cm-pager{margin-top:auto;justify-content:center}
+
+.cm-modal label.cm-permission{display:flex;align-items:flex-start;gap:10px}.cm-permission input{flex-shrink:0}.cm-permission small{display:block;opacity:.75}.cm-panel fieldset{border:1px solid #cbd5e1;border-radius:8px}
