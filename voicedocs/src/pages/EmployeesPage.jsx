@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Users, ShieldCheck, History } from 'lucide-react'
+import { Users, ShieldCheck, History, Mail } from 'lucide-react'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import { useAuth } from '../context/useAuth'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
+import EmployeeInvitations from '../features/current-user/EmployeeInvitations'
 import EmployeeActivity from '../features/current-user/EmployeeActivity'
 import EmployeeManage from '../features/current-user/EmployeeManage'
 import OrganizationManagement from '../features/current-user/OrganizationManagement'
@@ -58,8 +59,8 @@ export default function EmployeesPage() {
   return <main className="workspace-with-sidebar"><WorkspaceSidebar/><section className="cm workspace-page">
     <header className="workspace-page-heading"><h1>Employees</h1><p>Manage your organization and team.</p></header>
     <div className="profile-tabs" role="tablist" aria-label="Employee management">
-      {[['employees','Employees',Users],['roles','Roles & Permissions',ShieldCheck],['activity','Activity log',History]].map(([id,label,Icon])=><button key={id} type="button" role="tab" aria-selected={tab===id} className={'profile-tab '+(tab===id?'active':'')} onClick={()=>setTab(id)}><Icon size={16}/>{label}</button>)}
+      {[['employees','Employees',Users],['invitations','Invitations',Mail],['roles','Roles & Permissions',ShieldCheck],['activity','Activity log',History]].map(([id,label,Icon])=><button key={id} type="button" role="tab" aria-selected={tab===id} className={'profile-tab '+(tab===id?'active':'')} onClick={()=>setTab(id)}><Icon size={16}/>{label}</button>)}
     </div>
-    {tab==='employees'?<EmployeeDirectory/>:tab==='roles'?<OrganizationManagement mode="roles" user={user}/>:<EmployeeActivity/>}
+    {tab==='employees'?<EmployeeDirectory/>:tab==='invitations'?<EmployeeInvitations user={user}/>:tab==='roles'?<OrganizationManagement mode="roles" user={user}/>:<EmployeeActivity/>}
   </section></main>
 }
