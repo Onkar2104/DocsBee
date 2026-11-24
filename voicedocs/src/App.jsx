@@ -7,6 +7,7 @@ import ClientsPage from './pages/ClientsPage'
 import ClientDetailPage from './pages/ClientDetailPage'
 import DashboardPage from './pages/DashboardPage'
 import DocumentPage from './pages/DocumentPage'
+import AcceptInvitationPage from './pages/AcceptInvitationPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import ProfilePage from './pages/ProfilePage'
@@ -22,6 +23,7 @@ function App() {
       <AuthProvider>
         <BackgroundDraftNotification />
         <Routes>
+          <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/employees" element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>} />
