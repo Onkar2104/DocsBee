@@ -4,6 +4,7 @@ import { Users, ShieldCheck, History } from 'lucide-react'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import { useAuth } from '../context/useAuth'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
+import EmployeeActivity from '../features/current-user/EmployeeActivity'
 import EmployeeManage from '../features/current-user/EmployeeManage'
 import OrganizationManagement from '../features/current-user/OrganizationManagement'
 import { logsbeeApi } from '../lib/logsbeeApi'
@@ -59,6 +60,6 @@ export default function EmployeesPage() {
     <div className="profile-tabs" role="tablist" aria-label="Employee management">
       {[['employees','Employees',Users],['roles','Roles & Permissions',ShieldCheck],['activity','Activity log',History]].map(([id,label,Icon])=><button key={id} type="button" role="tab" aria-selected={tab===id} className={'profile-tab '+(tab===id?'active':'')} onClick={()=>setTab(id)}><Icon size={16}/>{label}</button>)}
     </div>
-    {tab==='employees'?<EmployeeDirectory/>:tab==='roles'?<OrganizationManagement mode="roles" user={user}/>:<section className="cm-panel"><h2>Activity log</h2><p>Activity log integration is pending.</p></section>}
+    {tab==='employees'?<EmployeeDirectory/>:tab==='roles'?<OrganizationManagement mode="roles" user={user}/>:<EmployeeActivity/>}
   </section></main>
 }
