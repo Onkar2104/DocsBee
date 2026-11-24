@@ -9,7 +9,8 @@ import { getApiErrorMessage } from '../lib/api'
 import './clients.css'
 import './cases.css'
 import SupportingFiles from '../features/clients/SupportingFiles'
-import { useMore, More } from '../features/clients/useMore'
+import { useMore } from '../features/clients/useMore'
+import { More } from '../features/clients/More'
 
 const statuses={active:'Active',pending:'Pending',on_hold:'On hold',closed:'Closed'}
 const types=['Civil','Criminal','Family','Divorce','Property dispute','Cheque bounce','Consumer','Labour','Corporate','Taxation','Constitutional','Other']

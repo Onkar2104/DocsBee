@@ -20,6 +20,3 @@ export function useMore(path, revision=0, archived='active'){
  const loading=Boolean(path)&&(state.key!==key||state.page!==page||state.loading)
  return {...current,loading,load:()=>setRequest({key,page:page+1,attempt}),retry:()=>{setState(old=>({...old,loading:true}));setRequest({key,page,attempt:attempt+1})}}
 }
-export function More({data}){
- return <div className="case-more">{data.error?<><p role="alert">{data.error}</p><button type="button" onClick={data.retry}>Retry</button></>:data.loading?<span role="status">Loading…</span>:data.hasNext?<button type="button" onClick={data.load}>Load more</button>:null}</div>
-}

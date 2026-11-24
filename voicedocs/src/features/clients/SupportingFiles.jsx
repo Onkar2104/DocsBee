@@ -3,7 +3,8 @@ import { api, getApiErrorMessage } from '../../lib/api'
 import { can, post, notify } from './clientsApi'
 import { Loading, Pager } from './ClientControls'
 import { useList } from './useList'
-import { useMore, More } from './useMore'
+import { useMore } from './useMore'
+import { More } from './More'
 
 const categories = { identity:'Identity proof', address:'Address proof', certificate:'Certificate', agreement:'Agreement', evidence:'Case evidence', other:'Other' }
 const MAX_SIZE = 25 * 1024 * 1024
