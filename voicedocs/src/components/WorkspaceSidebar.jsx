@@ -5,12 +5,14 @@ import { useAuth } from '../context/useAuth'
 import { fetchUserPreferences } from '../features/current-user/preferencesApi'
 import { fetchGoogleDriveStatus, backupPendingFiles } from '../features/recordings/recordingsApi'
 
+import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import { can } from '../features/clients/clientsApi'
 
 const links = [
   { to: '/', label: 'Home', icon: House, end: true },
   { to: '/cases', label: 'Cases', icon: BriefcaseBusiness },
   { to: '/clients', label: 'Clients', icon: Users },
+  { to: '/employees', label: 'Employees', icon: Users },
   { to: '/audio', label: 'Audio', icon: AudioLines },
   { to: '/drive', label: 'Google Drive', icon: HardDrive },
   { to: '/trash', label: 'Trash', icon: Trash2 },
@@ -48,7 +50,7 @@ export default function WorkspaceSidebar() {
         <span className="brand-mark brand-mark-small">V</span><span>VoiceDocs</span>
       </NavLink>
       <nav className="workspace-sidebar-nav" aria-label="Main navigation">
-        {links.filter(link => link.to !== '/clients' || can(user, 'clients.view') || can(user, 'clients.create')).map(({ to, label, icon: Icon, end }) => (
+        {links.filter(link => (link.to !== '/employees' || isOrganizationAdmin(user)) && (link.to !== '/clients' || can(user, 'clients.view') || can(user, 'clients.create'))).map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => `workspace-sidebar-link ${isActive ? 'active' : ''}`}>
             <Icon size={18} /><span>{label}</span>
           </NavLink>

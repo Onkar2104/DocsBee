@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Save, Settings } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
-import OrganizationManagement from '../features/current-user/OrganizationManagement'
 import './clients.css'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import { fetchUserPreferences, updateUserPreferences } from '../features/current-user/preferencesApi'
@@ -151,7 +150,7 @@ export default function ProfilePage() {
   }
 
   const profileUser = accountUser || user
-  const manageOrganization = Boolean(profileUser?.account_id && profileUser?.account?.is_active && !profileUser?.account?.is_deleted && profileUser?.role?.name?.trim().toLowerCase()==='admin')
+
   const fullName = [profileUser?.first_name, profileUser?.last_name].filter(Boolean).join(' ')
   const account = profileUser?.account || {}
   return (
@@ -162,10 +161,10 @@ export default function ProfilePage() {
         <div className="profile-tabs" role="tablist" aria-label="Profile sections">
           <button type="button" role="tab" aria-selected={tab === 'profile'} className={`profile-tab ${tab === 'profile' ? 'active' : ''}`} onClick={() => setTab('profile')}>Personal details</button>
           <button type="button" role="tab" aria-selected={tab === 'settings'} className={`profile-tab ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}><Settings size={14} /> Settings</button>
-          {manageOrganization && <><button type="button" role="tab" aria-selected={tab==='users'} className={'profile-tab '+(tab==='users'?'active':'')} onClick={()=>setTab('users')}>Users</button><button type="button" role="tab" aria-selected={tab==='roles'} className={'profile-tab '+(tab==='roles'?'active':'')} onClick={()=>setTab('roles')}>Roles &amp; Permissions</button></>}
+
         </div>
 
-        {manageOrganization && ['users','roles'].includes(tab) ? <OrganizationManagement key={tab} mode={tab} user={profileUser}/> : tab === 'profile' ? (
+        {tab === 'profile' ? (
           <>
             <h2 className="profile-section-title">Your details</h2>
             <div className="profile-details-grid">
