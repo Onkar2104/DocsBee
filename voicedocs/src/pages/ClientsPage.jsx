@@ -1,0 +1,22 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import WorkspaceSidebar from '../components/WorkspaceSidebar'
+import { useAuth } from '../context/useAuth'
+import { can, post, patch, notify } from '../features/clients/clientsApi'
+import { Filters, Loading, Pager, RecordForm, useList } from '../features/clients/ClientControls'
+import { getApiErrorMessage } from '../lib/api'
+import './clients.css'
+const fields = [['first_name','First name','text',true],['last_name','Last name','text',true],['phone_number','Phone number','tel',true],['email','Email','email']]
+export default function ClientsPage() {
+  const { user } = useAuth()
+  const [page,setPage] = useState(1), [search,setSearch] = useState(''), [archived,setArchived] = useState('active'), [revision,refresh] = useState(0), [edit,setEdit] = useState(null), [busy,setBusy] = useState(false)
+  const view = can(user,'clients.view')
+  const data = useList(view ? '/clients/' : null,page,search,archived,revision)
+  async function archive(c) {
+    if (!window.confirm(c.is_archived ? 'Restore this client?' : 'Archive this client? Existing records will be preserved.')) return
+    setBusy(true)
+    try { await post('/clients/'+c.id+'/'+(c.is_archived?'restore':'archive')); refresh(v=>v+1); notify('success', 'Client updated') }
+    catch(e) { notify('error','Unable to update client',getApiErrorMessage(e)) } finally { setBusy(false) }
+  }
+  return <main className="workspace-with-sidebar"><WorkspaceSidebar/><section className="workspace-page cm"><header className="workspace-page-heading"><h1>Clients</h1><p>Manage your clients and their legal cases.</p></header>{can(user,'clients.create') && <button className="primary-button" onClick={()=>setEdit({})}>+ Add client</button>}{view ? <><Filters search={search} setSearch={v=>{setSearch(v);setPage(1)}} archived={archived} setArchived={v=>{setArchived(v);setPage(1)}}/>{data.loading ? <Loading/> : data.error ? <p role="alert">{data.error}</p> : <div className="cm-grid">{data.items.map(c=><article className="cm-card" key={c.id}><Link to={'/clients/'+c.id}><h3>{c.first_name} {c.last_name}</h3></Link><p>{c.phone_number}</p><p>{c.email || 'No email'}</p><span className="cm-status">{c.is_archived?'Archived':'Active'}</span><div className="cm-row">{can(user,'clients.update')&&!c.is_archived&&<button onClick={()=>setEdit(c)}>Edit</button>}{can(user,'clients.archive')&&<button disabled={busy} onClick={()=>archive(c)}>{c.is_archived?'Restore':'Archive'}</button>}</div></article>)}{!data.items.length&&<p>No clients found.</p>}</div>}<Pager page={page} pagination={data.pagination} change={setPage}/></> : <p>You do not have permission to view clients.</p>}{edit&&<RecordForm fields={fields} initial={edit} close={()=>setEdit(null)} submit={async payload=>{if(edit.id) await patch('/clients/'+edit.id,payload);else await post('/clients/',payload);refresh(v=>v+1);notify('success','Client saved')}}/>}</section></main>
+}

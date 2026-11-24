@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
+import DocumentAssociationPicker from '../components/DocumentAssociationPicker'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import { downloadDocumentPdf, downloadBlobFile } from '../features/documents/documentExport'
 import { backupDocument, createDocument, deleteDocument, fetchDocument, requestDocumentEditAccess, updateDocument, formatDocument, checkLegalDraftCompleteness, fetchDocumentVersions, fetchDocumentVersion, replaceDocumentVersion, createDocumentVersion, backupDocumentVersion, exportDocumentDocx, fetchLegalDocumentCatalog, fetchDeletedDocumentVersions, deleteDocumentVersion, restoreDocumentVersion, permanentlyDeleteDocumentVersion } from '../features/documents/documentsApi'
@@ -42,6 +43,10 @@ export default function DocumentPage() {
   const [isDocumentTypePanelOpen, setIsDocumentTypePanelOpen] = useState(isNewDocument)
   const navigate = useNavigate()
   const { user } = useAuth()
+  const [association, setAssociation] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    return { client_id: params.get('client_id'), case_id: params.get('case_id') }
+  })
   const [document, setDocument] = useState(null)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
@@ -283,7 +288,7 @@ export default function DocumentPage() {
         return
       }
       const updated = isNewDocument
-        ? await createDocument({ title: title.trim(), content, ...legalMetadata })
+        ? await createDocument({ title: title.trim(), content, ...legalMetadata, ...association })
         : await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
       setDocument(updated)
       setTitle(updated.title)
@@ -898,6 +903,7 @@ export default function DocumentPage() {
               {formattingMode === 'legal' && isNewDocument && <p className="legal-review-note">Review the formatted document with a qualified legal professional before use.</p>}
               <label htmlFor="edit-document-title">Document title <span className="required-label">*</span></label>
               <input id="edit-document-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={255} required placeholder="Enter a document title" />
+              <DocumentAssociationPicker key={documentId || 'new'} user={user} documentId={isNewDocument ? null : documentId} value={association} change={setAssociation} disabled={isSaving} />
               <label htmlFor="edit-document-content">Content</label>
               {!isNewDocument && (
                 <div className="document-content-tabs" role="tablist" aria-label="Document content">

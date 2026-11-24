@@ -1,0 +1,16 @@
+import { api } from '../../lib/api'
+import { logsbeeApi } from '../../lib/logsbeeApi'
+export const get = async (path, params) => (await api.get(path, { params })).data
+export const post = async (path, data) => (await api.post(path, data)).data
+export const patch = async (path, data) => (await api.patch(path, data)).data
+export const remove = async (path) => (await api.delete(path)).data
+export const put = async (path, data) => (await api.put(path, data)).data
+export const members = async () => (await logsbeeApi.get('/users/')).data
+export const member = async (id) => (await logsbeeApi.get('/users/membership/' + id)).data
+export function can(user, permission) {
+  return Boolean(user?.account_id && user?.account?.is_active && !user?.account?.is_deleted &&
+    ((user.role?.is_system_role && user.role?.name?.toLowerCase() === 'admin') || user.permission_codes?.includes(permission)))
+}
+export function notify(type, title, message = '') {
+  window.dispatchEvent(new CustomEvent('voicedocs:notification', { detail: { type, title, message } }))
+}
