@@ -1,4 +1,5 @@
-import InitialPaymentFields, { initialPaymentPayload } from '../payments/InitialPaymentFields'
+import InitialPaymentFields from '../payments/InitialPaymentFields'
+import { initialPaymentPayload } from '../payments/paymentUtils'
 import { useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { getApiErrorMessage } from '../../lib/api'
