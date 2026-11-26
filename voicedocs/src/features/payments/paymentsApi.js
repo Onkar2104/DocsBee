@@ -14,3 +14,5 @@ export const updateHearing = (caseId,id,data) => patch('/cases/'+caseId+'/hearin
 export const confirmCompletion = caseId => post('/cases/'+caseId+'/payments/confirm-completion',{})
 
 export const paymentTargets = ({clientId,caseId,kind,page=1}) => get('/payments/targets',{client_id:clientId,case_id:caseId,kind,page})
+
+export const financialReport = (kind,page=1,days=30) => get('/payments/'+kind,{page,...(kind==='upcoming'?{days}:{})})
