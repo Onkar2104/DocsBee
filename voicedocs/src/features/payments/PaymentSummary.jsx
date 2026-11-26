@@ -19,5 +19,5 @@ export default function PaymentSummary({clientId,caseId,revision=0}){
   const primary=["total_fees","total_received","total_outstanding",clientId?"unallocated_credit":"total_overdue"]
   const card=([name,label])=><div className="payment-summary-item" data-metric={name} key={name}><span>{label}</span><strong>{money(result.data[name])}</strong></div>
   const visible=fields.filter(([name])=>result.data[name]!=null)
-  return <section className="payment-summary"><h2>Payment summary</h2><div className="payment-summary-grid">{primary.flatMap(name=>visible.filter(([n])=>n===name)).map(card)}</div><details className="cm-panel payment-breakdown"><summary>Detailed financial breakdown</summary><div className="payment-summary-grid">{visible.filter(([name])=>!primary.includes(name)).map(card)}</div></details></section>
+  return <section className="payment-summary"><header className="payment-heading"><div><h2>Payment summary</h2><p>Key financial totals and outstanding balances.</p></div></header><div className="payment-summary-grid">{primary.flatMap(name=>visible.filter(([n])=>n===name)).map(card)}</div><details className="cm-panel payment-breakdown"><summary>Detailed financial breakdown</summary><div className="payment-summary-grid">{visible.filter(([name])=>!primary.includes(name)).map(card)}</div></details></section>
 }
