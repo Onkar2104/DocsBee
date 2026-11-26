@@ -10,19 +10,21 @@ import { useAuth } from '../context/useAuth'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import PaymentSummary from '../features/payments/PaymentSummary'
 import { paymentHistory, financialReport, paymentSummary } from '../features/payments/paymentsApi'
+import { get } from '../features/clients/clientsApi'
 import { getApiErrorMessage } from '../lib/api'
 import './clients.css'
 import '../features/payments/payments.css'
 
 const money=v=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(v)
 function Transactions({revision,openRecord}){
- const [page,setPage]=useState(1),[result,setResult]=useState(null),[retry,setRetry]=useState(0)
+ const [page,setPage]=useState(1),[result,setResult]=useState(null),[retry,setRetry]=useState(0),[search,setSearch]=useState('')
  const key=JSON.stringify([page,revision,retry])
- useEffect(()=>{let live=true;paymentHistory(undefined,page).then(data=>{if(live)setResult({key,data})}).catch(e=>{if(live)setResult({key,error:getApiErrorMessage(e)})});return()=>{live=false}},[page,key])
+ useEffect(()=>{let live=true;paymentHistory(undefined,page).then(async data=>{const names=Object.fromEntries(await Promise.all([...new Set(data.items.map(x=>x.client_id))].map(async id=>{try{const c=await get('/clients/'+id);return [id,[c.first_name,c.last_name].filter(Boolean).join(' ')||'Open client']}catch{return [id,'Open client']}})));if(live)setResult({key,data,names})}).catch(e=>{if(live)setResult({key,error:getApiErrorMessage(e)})});return()=>{live=false}},[page,key])
  if(result?.key!==key)return <p role="status">Loading transactions…</p>
  if(result.error)return <p role="alert">{result.error} <button onClick={()=>setRetry(v=>v+1)}>Retry</button></p>
  const {items,pagination}=result.data
- return <section className="cm-panel"><header className="payment-heading"><h2>Payment history</h2><button onClick={openRecord}>Record payment</button></header><div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Client</th><th>Receipt</th></tr></thead><tbody>{items.map(x=><tr key={x.id}><td>{x.payment_date}</td><td>{money(x.amount)}</td><td>{x.payment_method}</td><td>{x.transaction_reference||'—'}</td><td>{x.reversed_at?'Reversed':'Recorded'}</td><td><Link to={'/clients/'+x.client_id}>Open client</Link></td><td><details className="payment-receipt-menu"><summary>Receipt</summary><ReceiptActions transaction={x}/></details></td></tr>)}{!items.length&&<tr><td colSpan={7}>No payments recorded.</td></tr>}</tbody></table></div><div className="cm-pager"><button disabled={page===1} onClick={()=>setPage(v=>v-1)}>Previous</button><span>Page {page} of {Math.max(1,pagination.total_pages)}</span><button disabled={!pagination.has_next} onClick={()=>setPage(v=>v+1)}>Next</button></div></section>
+ const filtered=items.filter(x=>[result.names[x.client_id],x.payment_date,x.payment_method,x.transaction_reference].some(v=>String(v||'').toLowerCase().includes(search.toLowerCase())))
+ return <section className="cm-panel"><header className="payment-heading"><h2>Payment history</h2><button onClick={openRecord}>Record payment</button></header><input className="payment-search" aria-label="Filter payments on this page" placeholder="Search this page by client or reference…" value={search} onChange={e=>setSearch(e.target.value)}/><div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Client</th><th>Receipt</th></tr></thead><tbody>{filtered.map(x=><tr key={x.id}><td>{x.payment_date}</td><td className={x.reversed_at?'':'payment-positive'}><strong>{money(x.amount)}</strong></td><td>{x.payment_method}</td><td>{x.transaction_reference||'—'}</td><td><span className={'payment-status '+(x.reversed_at?'payment-late':'payment-paid')}>{x.reversed_at?'Reversed':'Recorded'}</span></td><td><Link to={'/clients/'+x.client_id}>{result.names[x.client_id]}</Link></td><td><details className="payment-receipt-menu"><summary>Receipt</summary><ReceiptActions transaction={x}/></details></td></tr>)}{!filtered.length&&<tr><td colSpan={7}>{items.length?'No matching payments on this page.':'No payments recorded.'}</td></tr>}</tbody></table></div><div className="cm-pager"><button disabled={page===1} onClick={()=>{setPage(v=>v-1);setSearch('')}}>Previous</button><span>Page {page} of {Math.max(1,pagination.total_pages)}</span><button disabled={!pagination.has_next} onClick={()=>{setPage(v=>v+1);setSearch('')}}>Next</button></div></section>
 }
 function Attention({revision,setTab}){
  const [result,setResult]=useState(null)
