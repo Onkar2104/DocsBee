@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Save, Settings } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
+import './clients.css'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import { fetchUserPreferences, updateUserPreferences } from '../features/current-user/preferencesApi'
 import { fetchCurrentUser } from '../features/current-user/currentUserApi'
@@ -149,17 +150,20 @@ export default function ProfilePage() {
   }
 
   const profileUser = accountUser || user
+
   const fullName = [profileUser?.first_name, profileUser?.last_name].filter(Boolean).join(' ')
   const account = profileUser?.account || {}
   return (
     <main className="workspace-with-sidebar">
       <WorkspaceSidebar />
-      <section className="workspace-page">
+      <section className="cm workspace-page">
         <header className="workspace-page-heading"><h1>Profile &amp; Settings</h1><p>Manage your personal information, organization details, language, security and backup preferences.</p></header>
         <div className="profile-tabs" role="tablist" aria-label="Profile sections">
           <button type="button" role="tab" aria-selected={tab === 'profile'} className={`profile-tab ${tab === 'profile' ? 'active' : ''}`} onClick={() => setTab('profile')}>Personal details</button>
           <button type="button" role="tab" aria-selected={tab === 'settings'} className={`profile-tab ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}><Settings size={14} /> Settings</button>
+
         </div>
+
         {tab === 'profile' ? (
           <>
             <h2 className="profile-section-title">Your details</h2>

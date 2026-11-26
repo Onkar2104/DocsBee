@@ -1,0 +1,7 @@
+.employee-filters,.employee-pagination{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+.employee-filters input{flex:1;min-width:180px}
+.employee-identity{display:flex;align-items:center;gap:12px}
+.employee-identity small{display:block;opacity:.75;margin-top:4px;overflow-wrap:anywhere}
+.employee-avatar{display:grid;place-items:center;width:40px;height:40px;flex-shrink:0;border-radius:50%;background:#6366f119;color:#6366f1;text-transform:uppercase;font-weight:600}
+.employee-status{font-size:.85rem;font-weight:600}.employee-status.active{color:#15803d}.employee-status.inactive{color:#b45309}.employee-status.deleted{color:#b91c1c}
+.employee-pagination{justify-content:center}

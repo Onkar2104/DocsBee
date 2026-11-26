@@ -1,8 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext.jsx'
 import ProtectedRoute from './components/ProtectedRoute'
+import EmployeesPage from './pages/EmployeesPage'
+import CasesPage from './pages/CasesPage'
+import ClientsPage from './pages/ClientsPage'
+import ClientDetailPage from './pages/ClientDetailPage'
 import DashboardPage from './pages/DashboardPage'
 import DocumentPage from './pages/DocumentPage'
+import AcceptInvitationPage from './pages/AcceptInvitationPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import ProfilePage from './pages/ProfilePage'
@@ -18,10 +23,16 @@ function App() {
       <AuthProvider>
         <BackgroundDraftNotification />
         <Routes>
+          <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/employees" element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>} />
+          <Route path="/cases" element={<ProtectedRoute><CasesPage /></ProtectedRoute>} />
+          <Route path="/cases/:caseId" element={<ProtectedRoute><CasesPage /></ProtectedRoute>} />
+          <Route path="/clients" element={<ProtectedRoute><ClientsPage /></ProtectedRoute>} />
+          <Route path="/clients/:clientId" element={<ProtectedRoute><ClientDetailPage /></ProtectedRoute>} />
           <Route path="/documents" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-          <Route path="/documents/new" element={<ProtectedRoute><DocumentPage /></ProtectedRoute>} />
+          <Route path="/documents/new" element={<ProtectedRoute><DocumentPage key="new-document" /></ProtectedRoute>} />
           <Route path="/documents/:documentId" element={<ProtectedRoute><DocumentPage /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
           <Route path="/settings" element={<Navigate to="/profile" replace />} />

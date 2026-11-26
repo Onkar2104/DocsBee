@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { getApiErrorMessage } from '../lib/api'
 
@@ -120,7 +120,7 @@ export default function LoginPage() {
           </form>
         )}
         {step === 'password' && (
-          <p className="auth-signup-link">New to VoiceDocs? <a href="/register">Create an organization account</a></p>
+          <div><p className="auth-signup-link">New to VoiceDocs? <Link to="/register">Create an organization account</Link></p><p className="auth-signup-link">Invited by your organization? <Link to="/accept-invitation">Accept employee invitation</Link></p></div>
         )}
         <p className="auth-footnote">Authentication is managed securely by Logsbee User Management.</p>
       </section>

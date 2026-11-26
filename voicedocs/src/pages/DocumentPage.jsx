@@ -1,31 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
+import DocumentAssociationPicker from '../components/DocumentAssociationPicker'
+import { get, can } from '../features/clients/clientsApi'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import { downloadDocumentPdf, downloadBlobFile } from '../features/documents/documentExport'
-import { backupDocument, createDocument, deleteDocument, fetchDocument, requestDocumentEditAccess, updateDocument, formatDocument, checkLegalDraftCompleteness, fetchDocumentVersions, fetchDocumentVersion, replaceDocumentVersion, createDocumentVersion, backupDocumentVersion, exportDocumentDocx, fetchLegalDocumentCatalog, fetchDeletedDocumentVersions, deleteDocumentVersion, restoreDocumentVersion, permanentlyDeleteDocumentVersion } from '../features/documents/documentsApi'
+import { backupDocument, createDocument, deleteDocument, fetchDocument, requestDocumentEditAccess, updateDocument, formatDocument, checkLegalDraftCompleteness, fetchDocumentVersions, fetchDocumentVersion, replaceDocumentVersion, backupDocumentVersion, exportDocumentDocx, fetchLegalDocumentCatalog, fetchDeletedDocumentVersions, deleteDocumentVersion, restoreDocumentVersion, permanentlyDeleteDocumentVersion } from '../features/documents/documentsApi'
 import { fetchUserPreferences } from '../features/current-user/preferencesApi'
 import { uploadBrowserRecording } from '../features/recordings/recordingsApi'
 
 
 function InlineLoading({ title, detail, progress }) {
-  const activityId = useRef(`document-activity-${Math.random().toString(36).slice(2)}`)
+  const activityId = useId()
   const hasProgress = Number.isFinite(progress)
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('voicedocs:activity-updated', {
-      detail: { id: activityId.current, title, message: detail || '', progress: hasProgress ? progress : null },
+      detail: { id: activityId, title, message: detail || '', progress: hasProgress ? progress : null },
     }))
-  }, [title, detail, progress, hasProgress])
+  }, [activityId, title, detail, progress, hasProgress])
 
   useEffect(() => () => {
     window.dispatchEvent(new CustomEvent('voicedocs:activity-finished', {
-      detail: { id: activityId.current },
+      detail: { id: activityId },
     }))
-  }, [])
+  }, [activityId])
 
   return null
 }
@@ -42,6 +44,10 @@ export default function DocumentPage() {
   const [isDocumentTypePanelOpen, setIsDocumentTypePanelOpen] = useState(isNewDocument)
   const navigate = useNavigate()
   const { user } = useAuth()
+  const [association, setAssociation] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    return { client_id: params.get('client_id'), case_id: params.get('case_id') }
+  })
   const [document, setDocument] = useState(null)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
@@ -50,7 +56,7 @@ export default function DocumentPage() {
   const [deletedVersions, setDeletedVersions] = useState([])
   const [isVersionTrashOpen, setIsVersionTrashOpen] = useState(false)
   const [selectedVersionId, setSelectedVersionId] = useState(null)
-  const [activeVersionId, setActiveVersionId] = useState(null)
+
   const [activeTab, setActiveTab] = useState('original')
   const [isFormatting, setIsFormatting] = useState(false)
   const [draftProgress, setDraftProgress] = useState(0)
@@ -65,21 +71,25 @@ export default function DocumentPage() {
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
-    if (error) {
+    if (!error) return
+    const timer = window.setTimeout(() => {
       window.dispatchEvent(new CustomEvent('voicedocs:notification', {
         detail: { type: 'error', title: 'Something went wrong', message: error, documentId: document?.id, documentTitle: title.trim() || document?.title || '' },
       }))
       setError('')
-    }
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [error, document?.id, document?.title, title])
 
   useEffect(() => {
-    if (notice) {
+    if (!notice) return
+    const timer = window.setTimeout(() => {
       window.dispatchEvent(new CustomEvent('voicedocs:notification', {
         detail: { type: 'success', title: notice, documentId: document?.id, documentTitle: title.trim() || document?.title || '' },
       }))
       setNotice('')
-    }
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [notice, document?.id, document?.title, title])
   const [isRequestingAccess, setIsRequestingAccess] = useState(false)
   const [isDownloadMenuOpen, setIsDownloadMenuOpen] = useState(false)
@@ -138,7 +148,6 @@ export default function DocumentPage() {
         setVersions([])
         setDeletedVersions([])
         setSelectedVersionId(null)
-        setActiveVersionId(null)
         setActiveTab('original')
         setFormattingMode('general')
         setIsDocumentTypePanelOpen(true)
@@ -147,6 +156,26 @@ export default function DocumentPage() {
         setJurisdiction(savedPreferences.jurisdiction_country || 'IN')
         setLegalCategory('')
         setLegalDocumentType('')
+        const params = new URLSearchParams(window.location.search)
+        const caseId = params.get('case_id')
+        if (caseId) {
+          try {
+            const [linkedCase, catalog] = await Promise.all([get('/cases/' + caseId), fetchLegalDocumentCatalog()])
+            if (linkedCase.client_id !== params.get('client_id')) throw new Error('Case and client do not match.')
+            const category = catalog.categories.find(item => item.id === linkedCase.legal_category)
+            if (category) {
+              const normalize = value => String(value || '').trim().toLowerCase()
+              const type = category.document_types.find(item => normalize(item.id) === normalize(linkedCase.case_type) || normalize(item.label) === normalize(linkedCase.case_type))
+              setFormattingMode('legal')
+              setJurisdiction('IN')
+              setLegalCategory(category.id)
+              setLegalDocumentType(type?.id || '')
+              if (!type) setNotice('Select a supported document type for this case.')
+            }
+          } catch {
+            setError('Could not load case formatting details. Select the document type manually.')
+          }
+        }
         return
       }
 
@@ -165,9 +194,7 @@ export default function DocumentPage() {
       try {
         const versionData = await fetchDocumentVersions(result.id)
         setVersions(versionData.items || [])
-        setActiveVersionId(versionData.active_version_id || null)
         setSelectedVersionId(versionData.active_version_id || null)
-        setActiveVersionId(versionData.active_version_id || null)
         try {
           const deletedData = await fetchDeletedDocumentVersions(result.id)
           setDeletedVersions(deletedData.items || [])
@@ -262,6 +289,7 @@ export default function DocumentPage() {
       setError('Select a legal category and document type before saving.')
       return
     }
+    const createCase = Boolean(isNewDocument && association.client_id && !association.case_id && formattingMode === 'legal' && can(user, 'clients.view') && can(user, 'cases.create') && can(user, 'cases.view') && window.confirm('Create a new case for this client using the selected legal category and document type? Cancel saves the document against the client only.'))
     setIsSaving(true)
     setError('')
     setNotice('')
@@ -276,14 +304,13 @@ export default function DocumentPage() {
         setSelectedVersionId(savedVersion.id)
         const versionData = await fetchDocumentVersions(documentId)
         setVersions(versionData.items || [])
-        setActiveVersionId(versionData.active_version_id || null)
         setNotice(savedVersion.backup_status === 'backed_up' && !audioBackupPending
           ? 'Formatted version saved and backed up to Google Drive.'
           : 'Formatted version saved in VoiceDocs. A Google Drive backup is pending.')
         return
       }
       const updated = isNewDocument
-        ? await createDocument({ title: title.trim(), content, ...legalMetadata })
+        ? await createDocument({ title: title.trim(), content, ...legalMetadata, create_case: createCase, ...(user?.account_id && ((user.role?.is_system_role && user.role?.name?.toLowerCase() === 'admin') || user.permission_codes?.includes('clients.view')) ? association : {}) })
         : await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
       setDocument(updated)
       setTitle(updated.title)
@@ -343,14 +370,10 @@ export default function DocumentPage() {
       publishDraftProgress(96, 'Saving the completed draft…')
       const versionData = await fetchDocumentVersions(document.id)
       setVersions(versionData.items || [])
-      setActiveVersionId(versionData.active_version_id || null)
       setActiveTab('formatted')
       setIsDocumentTypePanelOpen(false)
       publishDraftProgress(100, 'Your document is ready.')
       const backupPending = result.backup_status !== 'backed_up'
-      const completionMessage = backupPending
-        ? 'Your legal draft is ready and saved in VoiceDocs. A Google Drive backup is pending.'
-        : 'Your legal draft is ready and backed up to Google Drive.'
       draftFinishedEventRef.current = true
       window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
         detail: { documentId: document.id, title: title.trim() || document.title, status: 'ready', backupPending },
@@ -421,32 +444,6 @@ export default function DocumentPage() {
     finally { setIsContinuingLegalDraft(false); setDraftProgress(0) }
   }
 
-  async function handleSaveAsNewVersion() {
-    if (!document?.id || document.id === 'new' || !formattedContent.trim()) return
-    setIsSavingVersion(true)
-    setError('')
-    setNotice('')
-    try {
-      const updatedOriginal = await updateDocument(document.id, { title: title.trim(), content, ...legalMetadata })
-      setDocument(updatedOriginal)
-      const audioBackupPending = await savePendingRecordings(updatedOriginal.id)
-      const result = await createDocumentVersion(document.id, formattedContent)
-      setSelectedVersionId(result.id)
-      setFormattedContent(result.content_html || formattedContent)
-      setIsFormattedContentDirty(false)
-      const versionData = await fetchDocumentVersions(document.id)
-      setVersions(versionData.items || [])
-      setActiveVersionId(versionData.active_version_id || null)
-      setNotice(result.backup_status === 'backed_up' && !audioBackupPending
-        ? 'A new formatted version was saved and backed up to Google Drive.'
-        : 'A new formatted version was saved in VoiceDocs. A Google Drive backup is pending.')
-    } catch (saveError) {
-      setError(saveError.response?.data?.detail || 'Could not save a new formatted version.')
-    } finally {
-      setIsSavingVersion(false)
-    }
-  }
-
   async function handleBackupFormattedVersion() {
     if (!document?.id || !selectedVersionId) return
     setIsSavingVersion(true)
@@ -456,7 +453,6 @@ export default function DocumentPage() {
       await backupDocumentVersion(document.id, selectedVersionId)
       const versionData = await fetchDocumentVersions(document.id)
       setVersions(versionData.items || [])
-      setActiveVersionId(versionData.active_version_id || null)
       setNotice('Formatted version backed up to Google Drive. VoiceDocs database copy is retained.')
     } catch (backupError) {
       setError(backupError.response?.data?.detail || 'Formatted version backup failed. It remains saved in VoiceDocs.')
@@ -511,7 +507,6 @@ export default function DocumentPage() {
         fetchDeletedDocumentVersions(document.id),
       ])
       setVersions(versionData.items || [])
-      setActiveVersionId(versionData.active_version_id || null)
       setDeletedVersions(deletedData.items || [])
       if (versionData.active_version_id) {
         const active = await fetchDocumentVersion(document.id, versionData.active_version_id)
@@ -540,7 +535,6 @@ export default function DocumentPage() {
         fetchDeletedDocumentVersions(document.id),
       ])
       setVersions(versionData.items || [])
-      setActiveVersionId(versionData.active_version_id || null)
       setDeletedVersions(deletedData.items || [])
       setNotice('Formatted version restored. Back it up to Google Drive when ready.')
     } catch (restoreError) {
@@ -898,6 +892,7 @@ export default function DocumentPage() {
               {formattingMode === 'legal' && isNewDocument && <p className="legal-review-note">Review the formatted document with a qualified legal professional before use.</p>}
               <label htmlFor="edit-document-title">Document title <span className="required-label">*</span></label>
               <input id="edit-document-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={255} required placeholder="Enter a document title" />
+              <DocumentAssociationPicker key={documentId || 'new'} user={user} documentId={isNewDocument ? null : documentId} value={association} change={setAssociation} disabled={isSaving} />
               <label htmlFor="edit-document-content">Content</label>
               {!isNewDocument && (
                 <div className="document-content-tabs" role="tablist" aria-label="Document content">
