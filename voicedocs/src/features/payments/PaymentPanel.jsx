@@ -1,0 +1,40 @@
+import { useState } from 'react'
+import PaymentSummary from './PaymentSummary'
+import { createFee, createExpense, recordPayment } from './paymentsApi'
+import { getApiErrorMessage } from '../../lib/api'
+import { notify } from '../clients/clientsApi'
+import './payments.css'
+
+const schedules={once:'One-time',monthly:'Monthly',custom:'Custom installments',flexible:'Flexible',hearing_fixed:'Per hearing (fixed total)',hearing_additional:'Per hearing (additional)',completion:'Case completion'}
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})
+export default function PaymentPanel({clientId,caseId,user,archived}){
+ const admin=user?.role?.is_system_role&&user.role.name?.toLowerCase()==='admin'
+ const [mode,setMode]=useState(''),[revision,refresh]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ const [schedule,setSchedule]=useState('once'),[custom,setCustom]=useState([{amount:'',due_date:''}])
+ const [requestKey,setRequestKey]=useState('')
+ function open(value){setMode(value);setError('');setSchedule('once');setCustom([{amount:'',due_date:''}]);setRequestKey(crypto.randomUUID())}
+ async function save(e){
+  e.preventDefault();const f=new FormData(e.currentTarget);const val=n=>String(f.get(n)||'').trim()
+  const scope={client_id:clientId,case_id:caseId||null}
+  setBusy(true);setError('')
+  try{
+   if(mode==='fee')await createFee({...scope,title:val('title'),agreed_amount:val('amount'),payment_schedule:schedule,first_due_date:val('due')||null,installment_amount:val('installment')||null,custom_installments:schedule==='custom'?custom:[],notes:val('notes')||null})
+   if(mode==='expense')await createExpense({...scope,category:val('category'),description:val('notes'),amount:val('amount'),expense_date:val('date'),due_date:val('due')||null,is_billable:f.get('billable')==='on'})
+   if(mode==='payment')await recordPayment({client_id:clientId,amount:val('amount'),payment_method:val('method'),payment_date:val('date'),transaction_reference:val('reference')||null,notes:val('notes')||null,idempotency_key:requestKey,allocations:[]})
+   setMode('');refresh(v=>v+1);notify('success','Financial record saved')
+  }catch(err){setError(getApiErrorMessage(err))}finally{setBusy(false)}
+ }
+ return <div className="payment-panel"><PaymentSummary clientId={clientId} caseId={caseId} revision={revision}/>{admin&&!archived&&<section className="cm-panel"><div className="cm-row"><button onClick={()=>open('fee')}>+ Add fee</button><button onClick={()=>open('expense')}>+ Add expense</button>{!caseId&&<button onClick={()=>open('payment')}>Record advance</button>}</div></section>}
+ {mode&&<div className="cm-modal"><section role="dialog" aria-modal="true" aria-label="Financial record"><form onSubmit={save}><h2>{mode==='fee'?'Add fee agreement':mode==='expense'?'Add expense':'Record client advance'}</h2><fieldset disabled={busy}>
+ {mode==='fee'&&<><label>Fee title<input name="title" required maxLength={255}/></label><label>Payment arrangement<select value={schedule} onChange={e=>setSchedule(e.target.value)}>{Object.entries(schedules).filter(([v])=>caseId||!['hearing_fixed','hearing_additional','completion'].includes(v)).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></>}
+ {mode==='expense'&&<label>Category<input name="category" required maxLength={100}/></label>}
+ <label>Amount (INR)<input name="amount" type="number" min={mode==='fee'?0:0.01} max="999999999999.99" step="0.01" required/></label>
+ {mode==='fee'&&['monthly','hearing_fixed','hearing_additional'].includes(schedule)&&<label>Installment / hearing amount<input name="installment" type="number" min="0.01" step="0.01" required/></label>}
+ {mode==='fee'&&schedule==='custom'&&<div>{custom.map((row,i)=><div className="cm-row" key={i}><label>Amount<input type="number" min="0.01" step="0.01" required value={row.amount} onChange={e=>setCustom(old=>old.map((x,j)=>j===i?{...x,amount:e.target.value}:x))}/></label><label>Due date<input type="date" required value={row.due_date} onChange={e=>setCustom(old=>old.map((x,j)=>j===i?{...x,due_date:e.target.value}:x))}/></label>{custom.length>1&&<button type="button" onClick={()=>setCustom(old=>old.filter((_,j)=>j!==i))}>Remove</button>}</div>)}<button type="button" disabled={custom.length>=600} onClick={()=>setCustom(old=>[...old,{amount:'',due_date:''}])}>Add installment</button></div>}
+ {(mode==='expense'||mode==='fee'&&['once','monthly','hearing_additional'].includes(schedule))&&<label>Due date<input name="due" type="date" required={mode==='fee'&&['once','monthly'].includes(schedule)}/></label>}
+ {mode!=='fee'&&<label>Date<input name="date" type="date" defaultValue={today()} required/></label>}
+ {mode==='expense'&&<label><input type="checkbox" name="billable" defaultChecked/> Billable to client</label>}
+ {mode==='payment'&&<><p>This payment is recorded as unallocated client credit.</p><label>Method<select name="method">{['cash','upi','bank','cheque','card','other'].map(v=><option key={v}>{v}</option>)}</select></label><label>Reference<input name="reference" maxLength={255}/></label></>}
+ <label>{mode==='expense'?'Description':'Notes'}<textarea name="notes" required={mode==='expense'} maxLength={5000}/></label></fieldset>
+ {error&&<p role="alert">{error}</p>}<div className="cm-row"><button className="primary-button" disabled={busy}>{busy?'Saving…':'Save'}</button><button type="button" disabled={busy} onClick={()=>setMode('')}>Cancel</button></div></form></section></div>}</div>
+}
