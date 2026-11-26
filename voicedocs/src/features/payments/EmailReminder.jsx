@@ -5,7 +5,7 @@ export default function EmailReminder({obligation}){
  const [open,setOpen]=useState(false),[info,setInfo]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[confirmed,setConfirmed]=useState(false),[status,setStatus]=useState('')
  const [channel,setChannel]=useState('email')
  const contact=info?.channels.find(c=>c.channel===channel)
- const enabled=Boolean(info?.settings[channel+'_enabled'] && info?.settings.external_delivery_ready)
+ const enabled=Boolean(info?.settings[channel+'_enabled'] && info?.settings.provider_ready?.[channel])
  async function prepare(){
   setOpen(true);setBusy(true);setError('');setInfo(null);setConfirmed(false);setStatus('')
   try{
