@@ -1,3 +1,4 @@
+import PaymentNotifications from '../features/payments/PaymentNotifications'
 import { useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import { AudioLines, BriefcaseBusiness, HardDrive, House, LogOut, UserRound, Trash2, Users, Wallet } from 'lucide-react'
@@ -56,6 +57,7 @@ export default function WorkspaceSidebar() {
             <Icon size={18} /><span>{label}</span>
           </NavLink>
         ))}
+        {isOrganizationAdmin(user) && <PaymentNotifications key={user.id + ':' + user.account_id}/>}
       </nav>
       <div className="workspace-sidebar-bottom">
         <div className="workspace-user-chip">
