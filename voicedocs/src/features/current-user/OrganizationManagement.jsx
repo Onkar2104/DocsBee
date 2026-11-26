@@ -14,6 +14,17 @@ export default function OrganizationManagement({ mode, user }) {
       .catch(e=>{if(active)setError(getApiErrorMessage(e))})
     return()=>{active=false}
   },[mode,revision])
+  async function createLawyerRole(){
+    setBusy(true);setError('')
+    try{
+      const codes=['clients.view','clients.update','cases.view','cases.create','cases.update','client_files.view','client_files.upload']
+      const available=new Set(result.permissions.map(p=>p.code))
+      if(codes.some(c=>!available.has(c)))throw new Error('Required lawyer permissions are missing from the server catalogue.')
+      await logsbeeApi.post('/roles/',{name:'Lawyer',description:'Manage assigned clients and cases and their supporting documents.',permission_codes:codes})
+      notify('success','Lawyer role created');refresh(v=>v+1)
+    }catch(e){setError(e.response?getApiErrorMessage(e):e.message)}
+    finally{setBusy(false)}
+  }
   async function save(e){
     e.preventDefault();setBusy(true);setError('')
     try{
@@ -31,7 +42,7 @@ export default function OrganizationManagement({ mode, user }) {
   const assignable=result.roles.filter(r=>roles.some(x=>x.id===r.id)||(r.is_system_role&&r.name.toLowerCase()==='user'))
   const rows=(mode==='users'?result.users.filter(u=>!u.is_deleted&&u.account_id===user.account_id):result.roles).filter(row=>(mode==='users'?[row.first_name,row.last_name,row.email].join(' '):row.name).toLowerCase().includes(search.toLowerCase()))
   const total=Math.max(1,Math.ceil(rows.length/10)),current=Math.min(page,total)
-  return <section className="cm-panel"><div className="cm-row"><h2>{mode==='users'?'Organization users':'Roles & Permissions'}</h2>{mode==='roles'&&<button className="primary-button" onClick={()=>{setError('');setEdit({name:'',description:'',permission_codes:[]})}}>+ Create role</button>}</div>
+  return <section className="cm-panel"><div className="cm-row"><h2>{mode==='users'?'Organization users':'Roles & Permissions'}</h2>{mode==='roles'&&!result.roles.some(r=>r.name.trim().toLowerCase()==='lawyer')&&<button disabled={busy} onClick={createLawyerRole}>{busy?'Saving…':'Create Lawyer role'}</button>}{mode==='roles'&&<button className="primary-button" onClick={()=>{setError('');setEdit({name:'',description:'',permission_codes:[]})}}>+ Create role</button>}</div>
     <p>{mode==='users'?'Assign custom roles to existing organization members. Client access still requires a client assignment.':'Configure permissions for custom account roles. System roles are read-only.'}</p>
     <div className="cm-row"><input aria-label="Search" placeholder={mode==='users'?'Search users':'Search roles'} value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/></div>
     {error&&!edit&&<p role="alert">{error}</p>}
