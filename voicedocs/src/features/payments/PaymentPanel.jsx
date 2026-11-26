@@ -1,3 +1,4 @@
+import PaymentTargets from './PaymentTargets'
 import PaymentHistory from './PaymentHistory'
 import { useState } from 'react'
 import PaymentSummary from './PaymentSummary'
@@ -26,7 +27,7 @@ export default function PaymentPanel({clientId,caseId,user,archived}){
   }catch(err){setError(getApiErrorMessage(err))}finally{setBusy(false)}
  }
  return <div className="payment-panel"><PaymentSummary clientId={clientId} caseId={caseId} revision={revision}/>{admin&&!archived&&<section className="cm-panel"><div className="cm-row"><button onClick={()=>open('fee')}>+ Add fee</button><button onClick={()=>open('expense')}>+ Add expense</button>{!caseId&&<button onClick={()=>open('payment')}>Record advance</button>}</div></section>}
- <PaymentHistory clientId={clientId} caseId={caseId} user={user} admin={admin} archived={archived} revision={revision} changed={()=>refresh(v=>v+1)}/>{mode&&<div className="cm-modal"><section role="dialog" aria-modal="true" aria-label="Financial record"><form onSubmit={save}><h2>{mode==='fee'?'Add fee agreement':mode==='expense'?'Add expense':'Record client advance'}</h2><fieldset disabled={busy}>
+ <PaymentTargets clientId={clientId} caseId={caseId} user={user} admin={admin&&!archived} revision={revision} changed={()=>refresh(v=>v+1)}/><PaymentHistory clientId={clientId} caseId={caseId} user={user} admin={admin} archived={archived} revision={revision} changed={()=>refresh(v=>v+1)}/>{mode&&<div className="cm-modal"><section role="dialog" aria-modal="true" aria-label="Financial record"><form onSubmit={save}><h2>{mode==='fee'?'Add fee agreement':mode==='expense'?'Add expense':'Record client advance'}</h2><fieldset disabled={busy}>
  {mode==='fee'&&<><label>Fee title<input name="title" required maxLength={255}/></label><label>Payment arrangement<select value={schedule} onChange={e=>setSchedule(e.target.value)}>{Object.entries(schedules).filter(([v])=>caseId||!['hearing_fixed','hearing_additional','completion'].includes(v)).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></>}
  {mode==='expense'&&<label>Category<input name="category" required maxLength={100}/></label>}
  <label>Amount (INR)<input name="amount" type="number" min={mode==='fee'?0:0.01} max="999999999999.99" step="0.01" required/></label>
