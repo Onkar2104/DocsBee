@@ -1,3 +1,4 @@
+import ReceiptActions from '../features/payments/ReceiptActions'
 import { FinancialReport, Collections } from '../features/payments/FinancialReports'
 import { useState, useEffect } from 'react'
 import { Navigate, Link } from 'react-router-dom'
@@ -18,7 +19,7 @@ function Transactions({revision}){
  if(result?.key!==key)return <p role="status">Loading transactions…</p>
  if(result.error)return <p role="alert">{result.error} <button onClick={()=>setRetry(v=>v+1)}>Retry</button></p>
  const {items,pagination}=result.data
- return <section className="cm-panel"><h2>Organization transactions</h2><div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Client</th></tr></thead><tbody>{items.map(x=><tr key={x.id}><td>{x.payment_date}</td><td>{money(x.amount)}</td><td>{x.payment_method}</td><td>{x.transaction_reference||'—'}</td><td>{x.reversed_at?'Reversed':'Recorded'}</td><td><Link to={'/clients/'+x.client_id}>Open client</Link></td></tr>)}{!items.length&&<tr><td colSpan={6}>No payments recorded.</td></tr>}</tbody></table></div><div className="cm-row"><button disabled={page===1} onClick={()=>setPage(v=>v-1)}>Previous</button><span>Page {page} of {Math.max(1,pagination.total_pages)}</span><button disabled={!pagination.has_next} onClick={()=>setPage(v=>v+1)}>Next</button></div></section>
+ return <section className="cm-panel"><h2>Organization transactions</h2><div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Client</th><th>Receipt</th></tr></thead><tbody>{items.map(x=><tr key={x.id}><td>{x.payment_date}</td><td>{money(x.amount)}</td><td>{x.payment_method}</td><td>{x.transaction_reference||'—'}</td><td>{x.reversed_at?'Reversed':'Recorded'}</td><td><Link to={'/clients/'+x.client_id}>Open client</Link></td><td><ReceiptActions transaction={x}/></td></tr>)}{!items.length&&<tr><td colSpan={7}>No payments recorded.</td></tr>}</tbody></table></div><div className="cm-row"><button disabled={page===1} onClick={()=>setPage(v=>v-1)}>Previous</button><span>Page {page} of {Math.max(1,pagination.total_pages)}</span><button disabled={!pagination.has_next} onClick={()=>setPage(v=>v+1)}>Next</button></div></section>
 }
 export default function PaymentsPage(){
  const {user}=useAuth()
