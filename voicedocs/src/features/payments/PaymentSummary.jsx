@@ -16,5 +16,8 @@ export default function PaymentSummary({clientId,caseId,revision=0}){
   },[clientId,caseId,key])
   if(result?.key!==key)return <Loading/>
   if(result.error)return <p role="alert">{result.error} <button onClick={()=>setRetry(v=>v+1)}>Retry</button></p>
-  return <section className="cm-panel"><h2>Payment summary</h2><div className="payment-summary-grid">{fields.filter(([name])=>result.data[name]!=null).map(([name,label])=><div className="payment-summary-item" key={name}><span>{label}</span><strong>{money(result.data[name])}</strong></div>)}</div></section>
+  const primary=["total_fees","total_received","total_outstanding",clientId?"unallocated_credit":"total_overdue"]
+  const card=([name,label])=><div className="payment-summary-item" data-metric={name} key={name}><span>{label}</span><strong>{money(result.data[name])}</strong></div>
+  const visible=fields.filter(([name])=>result.data[name]!=null)
+  return <section className="payment-summary"><h2>Payment summary</h2><div className="payment-summary-grid">{primary.flatMap(name=>visible.filter(([n])=>n===name)).map(card)}</div><details className="cm-panel payment-breakdown"><summary>Detailed financial breakdown</summary><div className="payment-summary-grid">{visible.filter(([name])=>!primary.includes(name)).map(card)}</div></details></section>
 }
