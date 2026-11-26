@@ -1,4 +1,5 @@
-import AllocationPicker, { toPaise } from './AllocationPicker'
+import AllocationPicker from './AllocationPicker'
+import { toPaise } from './paymentUtils'
 import PaymentTargets from './PaymentTargets'
 import PaymentHistory from './PaymentHistory'
 import { useState } from 'react'

@@ -1,4 +1,5 @@
-import InitialPaymentFields, { initialPaymentPayload } from '../features/payments/InitialPaymentFields'
+import InitialPaymentFields from '../features/payments/InitialPaymentFields'
+import { initialPaymentPayload } from '../features/payments/paymentUtils'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import PaymentPanel from '../features/payments/PaymentPanel'
 import { useEffect, useState } from 'react'

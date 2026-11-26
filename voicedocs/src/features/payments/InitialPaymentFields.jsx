@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CalendarDays, Wallet, Plus, X } from 'lucide-react'
-import { toPaise } from './AllocationPicker'
+import { toPaise } from './paymentUtils'
 import './payments.css'
 
 const schedules={
@@ -14,12 +14,7 @@ const schedules={
 }
 const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n/100)
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})
-export function initialPaymentPayload(form){
- const f=new FormData(form),v=k=>String(f.get('initial_'+k)||'').trim()
- if(!f.has('initial_enabled'))return {}
- const schedule=v('schedule')
- return {payment_details:{fee:{title:v('title'),agreed_amount:v('amount'),payment_schedule:schedule,first_due_date:v('due')||null,installment_amount:v('installment')||null,custom_installments:schedule==='custom'?f.getAll('initial_custom_amount').map((amount,i)=>({amount,due_date:f.getAll('initial_custom_date')[i]})):[],notes:v('notes')||null},advance:f.has('initial_advance')?{amount:v('advance_amount'),payment_method:v('method'),payment_date:v('date'),transaction_reference:v('reference')||null,idempotency_key:v('key')}:null}}
-}
+
 
 export default function InitialPaymentFields({caseLevel=false,disabled=false}){
  const [enabled,setEnabled]=useState(false),[advance,setAdvance]=useState(false),[schedule,setSchedule]=useState('once'),[amount,setAmount]=useState(''),[received,setReceived]=useState(''),[installment,setInstallment]=useState(''),[rows,setRows]=useState([{id:0,amount:'',date:''}]),[next,setNext]=useState(1),[key]=useState(()=>crypto.randomUUID())

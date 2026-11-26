@@ -2,12 +2,7 @@ import { useEffect, useState } from 'react'
 import { paymentTargets } from './paymentsApi'
 import { getApiErrorMessage } from '../../lib/api'
 
-export function toPaise(value){
- const s=String(value)
- if(!/^\d+(\.\d{1,2})?$/.test(s))return 0
- const [whole,fraction='']=s.split('.')
- return Number(whole)*100+Number(fraction.padEnd(2,'0'))
-}
+import { toPaise } from './paymentUtils'
 const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n/100)
 export default function AllocationPicker({clientId,amount,allocations,onChange}){
  const [kind,setKind]=useState('fee'),[page,setPage]=useState(1),[result,setResult]=useState(null)

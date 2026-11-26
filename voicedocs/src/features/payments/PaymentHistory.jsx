@@ -1,4 +1,5 @@
-import AllocationPicker, { toPaise } from './AllocationPicker'
+import AllocationPicker from './AllocationPicker'
+import { toPaise } from './paymentUtils'
 import ReceiptActions from './ReceiptActions'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'

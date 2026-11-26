@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import AllocationPicker, { toPaise } from './AllocationPicker'
+import AllocationPicker from './AllocationPicker'
+import { toPaise } from './paymentUtils'
 import { useList } from '../clients/useList'
 import { notify } from '../clients/clientsApi'
 import { recordPayment } from './paymentsApi'
