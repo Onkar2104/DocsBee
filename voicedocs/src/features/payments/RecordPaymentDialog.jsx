@@ -20,7 +20,7 @@ export default function RecordPaymentDialog({close,changed}){
   const f=new FormData(e.currentTarget)
   if(toPaise(amount)<=0||allocations.some(x=>toPaise(x.amount)<=0||toPaise(x.amount)>toPaise(x.outstanding))||allocations.reduce((n,x)=>n+toPaise(x.amount),0)>toPaise(amount)){setError('Check payment and allocation amounts.');return}
   setBusy(true);setError('')
-  try{await recordPayment({client_id:client.id,amount,payment_method:f.get('method'),payment_date:f.get('date'),transaction_reference:String(f.get('reference')||'').trim()||null,notes:String(f.get('notes')||'').trim()||null,idempotency_key:key,allocations:allocations.map(x=>({[x.kind==='fee'?'fee_agreement_id':'expense_id']:x.id,amount:x.amount}))});changed();close();notify('success','Payment recorded')}
+  try{await recordPayment({client_id:client.id,amount,payment_method:f.get('method'),payment_date:f.get('date'),transaction_reference:String(f.get('reference')||'').trim()||null,notes:String(f.get('notes')||'').trim()||null,idempotency_key:key,allocations:allocations.map(x=>({[x.kind==='fee'?'fee_agreement_id':'expense_id']:x.id,amount:x.amount}))});changed();close();notify('success','Payment recorded','','payment')}
   catch(e){setError(getApiErrorMessage(e))}finally{setBusy(false)}
  }
  return <div className="cm-modal payment-modal"><section role="dialog" aria-modal="true" aria-label="Record payment"><header className="payment-heading"><div><h2>Record payment</h2><p>Record money received and choose where to apply it.</p></div><button type="button" aria-label="Close dialog" disabled={busy} onClick={close}>×</button></header><form onSubmit={save}><fieldset disabled={busy}>

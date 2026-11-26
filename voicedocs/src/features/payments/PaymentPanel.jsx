@@ -28,7 +28,7 @@ export default function PaymentPanel({clientId,caseId,user,archived}){
    if(mode==='fee')await createFee({...scope,title:val('title'),agreed_amount:val('amount'),payment_schedule:schedule,first_due_date:val('due')||null,installment_amount:val('installment')||null,custom_installments:schedule==='custom'?custom:[],notes:val('notes')||null})
    if(mode==='expense')await createExpense({...scope,category:val('category'),description:val('notes'),amount:val('amount'),expense_date:val('date'),due_date:val('due')||null,is_billable:f.get('billable')==='on'})
    if(mode==='payment')await recordPayment({client_id:clientId,amount:val('amount'),payment_method:val('method'),payment_date:val('date'),transaction_reference:val('reference')||null,notes:val('notes')||null,idempotency_key:requestKey,allocations:allocations.map(x=>({[x.kind==='fee'?'fee_agreement_id':'expense_id']:x.id,amount:x.amount}))})
-   setMode('');refresh(v=>v+1);notify('success','Financial record saved')
+   setMode('');refresh(v=>v+1);notify('success','Financial record saved','','payment')
   }catch(err){setError(getApiErrorMessage(err))}finally{setBusy(false)}
  }
  return <div className="payment-panel"><PaymentSummary clientId={clientId} caseId={caseId} revision={revision}/>{admin&&!archived&&<section className="payment-heading"><div><h2>Manage payments</h2><p>Add fees, expenses or record money received.</p></div><div className="payment-actions">{!caseId&&<button className="payment-primary" onClick={()=>open('payment')}>+ Record payment</button>}<button onClick={()=>open('fee')}>+ Add fee</button><button onClick={()=>open('expense')}>+ Add expense</button></div></section>}
