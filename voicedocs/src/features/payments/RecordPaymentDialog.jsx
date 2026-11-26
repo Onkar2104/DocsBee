@@ -10,7 +10,11 @@ export default function RecordPaymentDialog({close,changed}){
  const [amount,setAmount]=useState(''),[allocations,setAllocations]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[key]=useState(()=>crypto.randomUUID())
  const query=search.trim()
  const clients=useList(client||!query?null:'/clients/',page,query,'active')
- const activeClients=clients.items.filter(c=>!c.is_archived)
+ const normalizedQuery=query.toLocaleLowerCase().replace(/\s+/g,' ')
+ const activeClients=clients.items.filter(c=>{
+  const name=[c.first_name,c.last_name].filter(Boolean).join(' ').trim().toLocaleLowerCase().replace(/\s+/g,' ')
+  return !c.is_archived&&Boolean(normalizedQuery)&&name.includes(normalizedQuery)
+ })
  async function save(e){
   e.preventDefault();if(busy||!client)return
   const f=new FormData(e.currentTarget)
