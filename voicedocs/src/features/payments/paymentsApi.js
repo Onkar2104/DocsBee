@@ -16,3 +16,5 @@ export const confirmCompletion = caseId => post('/cases/'+caseId+'/payments/conf
 export const paymentTargets = ({clientId,caseId,kind,page=1}) => get('/payments/targets',{client_id:clientId,case_id:caseId,kind,page})
 
 export const financialReport = (kind,page=1,days=30) => get('/payments/'+kind,{page,...(kind==='upcoming'?{days}:{})})
+
+export const adjustmentHistory = (id,page=1) => get('/payments/adjustments',{fee_agreement_id:id,page})
