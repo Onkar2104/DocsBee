@@ -19,9 +19,9 @@ export default function CaseTemplatePreview({preview,language,disabled}){
    return Array.from(doc.body.childNodes,(node,i)=>renderNode(node,i))
  },[html])
  return <div className="case-template-preview">
-   <h3>Document preview</h3>
-   <p>Read-only preview. Apply missing details to update the document.</p>
-   {preview.status==='idle'?<p>Complete the basic case information to see the preview.</p>:preview.status==='loading'?<Loading/>:preview.status==='error'?<><p role="alert">{preview.error}</p><button type="button" disabled={disabled} onClick={preview.retry}>Retry preview</button></>:!content?<p role="alert">Document preview is unavailable.</p>:<>
+   <h3>Live document preview</h3>
+   <p>Read-only · A4-style preview. Apply details to update the document.</p>
+   {preview.status==='idle'?<p>Complete the basic case information to see the preview.</p>:preview.status==='loading'?<div className="legal-preview-stage" role="status"><Loading/><strong>{preview.preparing?'Preparing template fields…':'Preparing document preview…'}</strong><p>Your information will be retained while the document is prepared.</p></div>:preview.status==='error'?<><p role="alert">{preview.error}</p><button type="button" disabled={disabled} onClick={preview.retry}>Retry preview</button></>:!content?<p role="alert">Document preview is unavailable.</p>:<>
      <p role="status">{preview.data.ready_to_finalize?'Required information complete. Review the document before finalizing.':'Draft preview — required information is incomplete or invalid.'}</p>
      {Object.entries(preview.data.errors||{}).map(([key,message])=><p key={key} role="alert">{key}: {String(message)}</p>)}
      <article className="case-template-paper" lang={language} dir="auto" aria-label="Populated legal document">{content}</article>
