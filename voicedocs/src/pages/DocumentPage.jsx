@@ -1,11 +1,12 @@
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
 import DocumentContentTabs from '../components/DocumentContentTabs'
+import WorkspaceActivity from '../components/WorkspaceActivity'
 import DocumentAssociationPicker from '../components/DocumentAssociationPicker'
 import CaseCompletionPanel from '../features/cases/CaseCompletionPanel'
 import { get, can } from '../features/clients/clientsApi'
@@ -15,25 +16,6 @@ import { backupDocument, createDocument, deleteDocument, fetchDocument, requestD
 import { fetchUserPreferences } from '../features/current-user/preferencesApi'
 import { uploadBrowserRecording } from '../features/recordings/recordingsApi'
 
-
-function InlineLoading({ title, detail, progress }) {
-  const activityId = useId()
-  const hasProgress = Number.isFinite(progress)
-
-  useEffect(() => {
-    window.dispatchEvent(new CustomEvent('voicedocs:activity-updated', {
-      detail: { id: activityId, title, message: detail || '', progress: hasProgress ? progress : null },
-    }))
-  }, [activityId, title, detail, progress, hasProgress])
-
-  useEffect(() => () => {
-    window.dispatchEvent(new CustomEvent('voicedocs:activity-finished', {
-      detail: { id: activityId },
-    }))
-  }, [activityId])
-
-  return null
-}
 
 function versionLabel(version) {
   const labels = { pre_template_refresh: 'Preserved manual edits', template_improvement: 'AI improvement', ai_format: 'AI formatting', manual_save: 'Manual save' }
@@ -684,9 +666,9 @@ export default function DocumentPage() {
       <WorkspaceSidebar />
 
       <section className="document-page-content">
-        {(isFormatting || isContinuingLegalDraft) && <InlineLoading title="Preparing your draft" detail={draftProgressMessage} progress={draftProgress} />}
+        {(isFormatting || isContinuingLegalDraft) && <WorkspaceActivity title="Preparing your draft" detail={draftProgressMessage} progress={draftProgress} />}
         {!isFormatting && !isContinuingLegalDraft && (isSaving || isBackingUp || Boolean(downloadFormat) || isSavingVersion || isRequestingAccess || isLoadingVersion) && (
-          <InlineLoading
+          <WorkspaceActivity
             title={isSaving ? 'Saving document…' : isBackingUp ? 'Backing up to Google Drive…' : downloadFormat ? `Preparing ${downloadFormat.toUpperCase()} download…` : isSavingVersion ? 'Saving formatted version…' : isRequestingAccess ? 'Sending access request…' : 'Loading formatted version…'}
             detail="Please wait while VoiceDocs completes this action."
           />
