@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { createTemplateVersion, submitTemplateVersion, reviewTemplateVersion, publishTemplateVersion, translateTemplate } from './templatesApi'
 import { getApiErrorMessage } from '../../lib/api'
 
-export default function TemplateVersionActions({template,version,admin,editMode,busy,refresh}){
+export default function TemplateVersionActions({template,version,admin,editMode,busy,onWorking,refresh}){
  const [language,setLanguage]=useState(version.language_code)
  const [notes,setNotes]=useState('')
  const [working,setWorking]=useState(false)
@@ -14,10 +14,10 @@ export default function TemplateVersionActions({template,version,admin,editMode,
  const valid=/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/.test(target)&&target.length<=35
  async function run(action,warning){
    if(pending.current||busy||!window.confirm(warning))return
-   pending.current=true;setWorking(true);setError('')
+   pending.current=true;onWorking(true);setWorking(true);setError('')
    try{await action();refresh()}
    catch(err){setError(getApiErrorMessage(err))}
-   finally{pending.current=false;setWorking(false)}
+   finally{pending.current=false;onWorking(false);setWorking(false)}
  }
  if(template.status==='archived')return null
  return <section className="cm-panel template-version-actions">
