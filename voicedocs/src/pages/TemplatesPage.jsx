@@ -4,6 +4,7 @@ import { useAuth } from '../context/useAuth'
 import { can } from '../features/clients/clientsApi'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import TemplateCreateForm from '../features/templates/TemplateCreateForm'
+import TemplateEditor from '../features/templates/TemplateEditor'
 import TemplateList from '../features/templates/TemplateList'
 import './clients.css'
 import './templates.css'
@@ -27,7 +28,7 @@ export default function TemplatesPage({ mode = 'list' }) {
           {mode === 'list' && isOrganizationAdmin(user) &&
             <Link className="primary-button" to="/templates/new">+ Create template</Link>}
           {mode === 'list' ? <TemplateList admin={isOrganizationAdmin(user)} /> :
-            mode === 'create' ? <TemplateCreateForm /> : <p>{templateId ? 'Template editor is being prepared.' : 'Template unavailable.'}</p>}
+            mode === 'create' ? <TemplateCreateForm /> : <TemplateEditor key={templateId} templateId={templateId} admin={isOrganizationAdmin(user)} editMode={mode === 'edit'} />}
         </>}
       </section>
     </main>
