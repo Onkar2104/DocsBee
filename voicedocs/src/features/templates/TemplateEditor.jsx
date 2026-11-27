@@ -11,7 +11,7 @@ import RichTextEditor from '../../components/RichTextEditor'
 import VoiceDictation from '../../components/VoiceDictation'
 import WorkspaceActionButton from '../../components/WorkspaceActionButton'
 import DocumentContentTabs from '../../components/DocumentContentTabs'
-import { saveTemplateWorkspace, formatTemplateWorkspace, retryTemplateAnalysis, fetchTemplateAnalysisStatus } from './templatesApi'
+import { saveTemplateWorkspace, formatTemplateWorkspace, retryTemplateAnalysis, fetchTemplateAnalysisStatus, createTemplateRevision } from './templatesApi'
 import WorkspaceActivity from '../../components/WorkspaceActivity'
 
 const tools = [
@@ -209,7 +209,10 @@ export default function TemplateEditor({templateId,admin,editMode}){
   const [revision,setRevision]=useState(0)
   const [notice,setNotice]=useState('')
   const [workspaceDirty,setWorkspaceDirty]=useState(false)
-  const confirmSwitch=message=>!workspaceDirty||window.confirm(message)
+  const [creatingRevision,setCreatingRevision]=useState(false)
+  const [revisionError,setRevisionError]=useState('')
+  const revisionPending=useRef(false)
+  const confirmSwitch=message=>!revisionPending.current&&(!workspaceDirty||window.confirm(message))
   const [language,setLanguage]=useState('')
   const key=JSON.stringify([templateId,admin,page,revision,language])
   useEffect(()=>{
@@ -225,11 +228,29 @@ export default function TemplateEditor({templateId,admin,editMode}){
   const {template,versions}=result
   const version=versions.items.find(v=>v.id===selected)||versions.items[0]
   const editable=Boolean(editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft'&&!version?.activated_at&&!version?.published_at)
+  const canRevise=Boolean(editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.original_content_html&&(version.activated_at||version.published_at))
+  async function editTemplate(){
+    if(!canRevise||revisionPending.current)return
+    if(!window.confirm('Create a new editable revision? Existing cases will retain their original version.'))return
+    revisionPending.current=true;setCreatingRevision(true);setRevisionError('');setNotice('')
+    try{
+      const draft=await createTemplateRevision(template.id,version.id)
+      setSelected(draft.id)
+      setLanguage(draft.language_code)
+      setPage(1)
+      setNotice('New draft created. Edit and save to activate it.')
+      setRevision(v=>v+1)
+    }catch(err){setRevisionError(getApiErrorMessage(err)+' Check version history before retrying.')}
+    finally{revisionPending.current=false;setCreatingRevision(false)}
+  }
   return <>
     <h2>{template.name}</h2><p>{template.status} · {template.template_kind}</p>
     {notice&&<p role="status">{notice}</p>}
-    <label>Filter versions by language <input maxLength={35} value={language} onChange={e=>{if(confirmSwitch('Change language filter? Unsaved edits will be discarded.')){setLanguage(e.target.value);setPage(1);setSelected(null)}}} placeholder="All languages"/></label>
-    {version?<><label>Version <select value={version.id} onChange={e=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
+    {revisionError&&<p role="alert">{revisionError}</p>}
+    {canRevise&&<button type="button" disabled={creatingRevision} onClick={editTemplate}>{creatingRevision?'Creating draft…':'Edit Template'}</button>}
+    {creatingRevision&&<WorkspaceActivity title="Creating template revision" message="Creating an editable draft…"/>}
+    <label>Filter versions by language <input maxLength={35} value={language} disabled={creatingRevision} onChange={e=>{if(confirmSwitch('Change language filter? Unsaved edits will be discarded.')){setLanguage(e.target.value);setPage(1);setSelected(null)}}} placeholder="All languages"/></label>
+    {version?<><label>Version <select value={version.id} disabled={creatingRevision} onChange={e=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
       {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {v.review_status}</option>)}
     </select></label>
     {template.template_scope==='custom' ? <CustomWorkspace key={version.id+':'+editable} template={template} version={version} editable={editable} onDirtyChange={setWorkspaceDirty} refresh={message=>{setNotice(message);setRevision(v=>v+1)}}/> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
