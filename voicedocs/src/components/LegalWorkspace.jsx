@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import './legal-workspace.css'
 
 export function SplitWorkspace({ children, preview, showPreview = true }) {
-  return <div className={`legal-split ${showPreview ? '' : 'legal-split-single'}`}>
+  const [view, setView] = useState('details')
+  return <div className={`legal-split ${showPreview ? `legal-view-${view}` : 'legal-split-single'}`}>
+    {showPreview && <div className="legal-mobile-tabs" role="group" aria-label="Workspace view"><button type="button" aria-pressed={view==='details'} onClick={()=>setView('details')}>Information</button><button type="button" aria-pressed={view==='preview'} onClick={()=>setView('preview')}>Preview</button></div>}
     <div className="legal-details-column" aria-label="Document information">{children}</div>
     {showPreview && <div className="legal-preview-column" aria-label="Document preview">{preview}</div>}
   </div>
