@@ -13,7 +13,7 @@ export default function TemplateCreateForm() {
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
   const pending = useRef(false)
-  const [form,setForm] = useState({name:'',legal_category:'',case_type:'',template_kind:'primary',document_type:'',language_code:'en',body:''})
+  const [form,setForm] = useState({name:'',legal_category:'',case_type:'',template_kind:'primary',document_type:'',language_code:'en'})
   useEffect(()=>{
     let active=true
     fetchLegalDocumentCatalog().then(data=>{if(active)setCatalog(data.categories||[])})
@@ -27,14 +27,13 @@ export default function TemplateCreateForm() {
   async function save(event){
     event.preventDefault()
     if(pending.current)return
-    const name=form.name.trim(),body=form.body.trim(),language=form.language_code.trim().toLowerCase()
+    const name=form.name.trim(),language=form.language_code.trim().toLowerCase()
     const documentType=form.template_kind==='primary'?form.case_type:form.document_type
-    if(!name||!body||!types.some(t=>t.id===form.case_type)||!documentType||!/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/.test(language)){
+    if(!name||!types.some(t=>t.id===form.case_type)||!documentType||language.length>35||!/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/.test(language)){
       setError('Complete all required fields and enter a valid language code.');return
     }
-    if(/[{}]/.test(name+body)){setError('Add dynamic placeholders in the template editor after creating the draft.');return}
-    const content='<h1>'+escapeHtml(name)+'</h1>'+body.split(/\r?\n/).filter(line=>line.trim()).map(line=>'<p>'+escapeHtml(line)+'</p>').join('')
-    if(content.length>200000){setError('Draft content is too long.');return}
+    if (/[{}]/.test(name)) {setError('Template name cannot contain braces.');return}
+    const content='<h1>'+escapeHtml(name)+'</h1>'
     pending.current=true;setBusy(true);setError('')
     try{
       const result=await createTemplate({name,jurisdiction:'IN',legal_category:form.legal_category,case_type:form.case_type,template_kind:form.template_kind,document_type:documentType,version:{language_code:language,content_html:content,field_schema:{schema_version:1,fields:[]}}})
@@ -43,7 +42,7 @@ export default function TemplateCreateForm() {
     finally{pending.current=false;setBusy(false)}
   }
   return <form className="cm-panel template-create-form" onSubmit={save}>
-    <p>Create an unpublished draft for your organization. Legal review is required before publication.</p>
+    <p>Choose the template details, then write or dictate reusable content in the workspace.</p>
     <fieldset disabled={busy||!catalog}>
       <label>Template name *<input required maxLength={255} value={form.name} onChange={e=>set('name',e.target.value)}/></label>
       <label>Legal category *<select required value={form.legal_category} onChange={e=>set('legal_category',e.target.value)}><option value="">Select category</option>{catalog?.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
@@ -51,9 +50,7 @@ export default function TemplateCreateForm() {
       <label>Template type<select value={form.template_kind} onChange={e=>set('template_kind',e.target.value)}><option value="primary">Primary</option><option value="supporting">Supporting</option></select></label>
       {form.template_kind==='supporting'?<label>Supporting document *<select required value={form.document_type} onChange={e=>set('document_type',e.target.value)}><option value="">Select document type</option>{supporting.filter(([id])=>id!==form.case_type).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>:<p>Primary document type matches the selected case type.</p>}
       <label>Language code *<input required maxLength={35} value={form.language_code} onChange={e=>set('language_code',e.target.value)} placeholder="en, mr, hi"/></label>
-      <label>Initial draft content *<textarea required rows={10} maxLength={100000} value={form.body} onChange={e=>set('body',e.target.value)} placeholder="Enter reusable wording without actual client information."/></label>
-      <small>Dynamic placeholders can be added in the template editor.</small>
-      <button className="primary-button" disabled={busy} type="submit">{busy?'Creating draft…':'Create draft'}</button>
+      <button className="primary-button" disabled={busy} type="submit">{busy?'Opening workspace…':'Continue to Workspace'}</button>
     </fieldset>
     {!catalog&&!error&&<p role="status">Loading legal categories…</p>}
     {error&&<p role="alert">{error}</p>}
