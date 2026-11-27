@@ -3,7 +3,7 @@ import { fetchLegalDocumentCatalog } from '../documents/documentsApi'
 
 import { emptyFilters } from './templateFiltersState'
 
-export default function TemplateFilters({ filters, change, disabled }) {
+export default function TemplateFilters({ filters, change, disabled, hideSearch = false }) {
   const [catalog, setCatalog] = useState([])
   const [catalogError, setCatalogError] = useState(false)
   useEffect(() => {
@@ -17,8 +17,8 @@ export default function TemplateFilters({ filters, change, disabled }) {
     ...(key === 'legal_category' ? { case_type: '' } : {}) })
   return <fieldset className="template-filters" disabled={disabled}>
     <legend>Find templates</legend>
-    <label>Search<input type="search" maxLength={255} placeholder="Search by template name"
-      value={filters.search} onChange={e => set('search', e.target.value)} /></label>
+    {!hideSearch&&<label>Search<input type="search" maxLength={255} placeholder="Search by template name"
+      value={filters.search} onChange={e => set('search', e.target.value)} /></label>}
     <label>Legal category<select value={filters.legal_category} onChange={e => set('legal_category', e.target.value)}>
       <option value="">All categories</option>{catalog.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
     </select></label>
