@@ -11,7 +11,7 @@ import RichTextEditor from '../../components/RichTextEditor'
 import VoiceDictation from '../../components/VoiceDictation'
 import WorkspaceActionButton from '../../components/WorkspaceActionButton'
 import DocumentContentTabs from '../../components/DocumentContentTabs'
-import { saveTemplateWorkspace, formatTemplateWorkspace, retryTemplateAnalysis, fetchTemplateAnalysisStatus, createTemplateRevision } from './templatesApi'
+import { saveTemplateWorkspace, formatTemplateWorkspace, createTemplateRevision } from './templatesApi'
 import WorkspaceActivity from '../../components/WorkspaceActivity'
 
 const tools = [
@@ -94,10 +94,8 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
   function handleDictationActivity(active){dictationRef.current=active;setDictating(active)}
   const [error,setError]=useState('')
   const [formatting,setFormatting]=useState(false)
-  const [recovery,setRecovery]=useState(version.analysis_status==='failed'?'failed':'')
-  const [savedSnapshot,setSavedSnapshot]=useState(version.analysis_status==='failed'?JSON.stringify([content,formatted,activeVariant]):null)
   const snapshot=JSON.stringify([content,formatted,activeVariant])
-  const [baseline,setBaseline]=useState(snapshot)
+  const [baseline]=useState(snapshot)
   const dirty=editable&&snapshot!==baseline
   useEffect(()=>{
     onDirtyChange(dirty)
@@ -150,22 +148,6 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     }catch(err){setError(getApiErrorMessage(err))}
     finally{pending.current=false;setBusy(false);setFormatting(false)}
   }
-  async function recover(retry=false){
-    if(!editable||pending.current||dictationRef.current)return
-    if(retry&&savedSnapshot!==snapshot){setError('Content has changed. Save Template to analyze your changes.');return}
-    pending.current=true;setBusy(true);setError('')
-    try{
-      const result=await (retry?retryTemplateAnalysis(template.id,version.id):fetchTemplateAnalysisStatus(template.id,version.id))
-      if(result.activated){
-        if(savedSnapshot!==snapshot&&!window.confirm('A saved version is active. Reload it and discard local changes?'))return
-        refresh('Template saved and available for case creation.')
-      }else{
-        setRecovery(result.analysis_status)
-        setError(result.analysis_status==='failed'?'Saved draft analysis failed. Retry analysis or save your changes.':'Analysis is not yet activated. Check status again.')
-      }
-    }catch(err){setError(getApiErrorMessage(err))}
-    finally{pending.current=false;setBusy(false)}
-  }
   async function save(){
     if(!editable||pending.current||dictationRef.current)return
     const hasText=html=>Boolean(new DOMParser().parseFromString(html,'text/html').body.textContent.trim())
@@ -181,27 +163,23 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
         formatted_content_html:formatted||null,
         active_content_variant:activeVariant,
       })
-      if(result.activated)refresh('Template saved and available for case creation.')
-      else {setBaseline(snapshot);setSavedSnapshot(snapshot);setRecovery('failed');setError('Draft saved, but automatic analysis failed. Retry analysis or save your changes.')}
-    } catch(err){setRecovery('unknown');setSavedSnapshot(null);setError(getApiErrorMessage(err)+' Check saved status before retrying.')}
+      if(result.activated)refresh('Template saved successfully.')
+      else setError('Template was not activated. Reload the version history before retrying.')
+    } catch(err){setError(getApiErrorMessage(err)+' If saving may have completed, reload the version history before retrying.')}
     finally{pending.current=false;setBusy(false)}
   }
   return <div className="document-editor-card">
     <div className="editor-toolbar">
-      <span>{template.status==='archived'?'Archived':version.activated_at?'Active':version.published_at?'Published':recovery==='failed'?'Analysis failed':recovery==='unknown'?'Status unknown':recovery==='pending'?'Analysis pending':'Draft'}{dirty?' · Unsaved changes':''}</span>
+      <span>{template.status==='archived'?'Archived':version.activated_at?'Active':version.published_at?'Published':'Draft'}{dirty?' · Unsaved changes':''}</span>
       <div className="document-toolbar-actions">
         {editable&&<WorkspaceActionButton action="format" label="Format Template" title="Format Template" disabled={busy||dictating} onClick={format}/>}
         {editable&&<WorkspaceActionButton action="save" label="Save Template" title={busy?'Saving template…':'Save Template'} disabled={busy||dictating} onClick={save}/>}
       </div>
     </div>
-    {busy&&<WorkspaceActivity title={formatting?'Formatting template':'Saving template'} message={formatting?'AI is formatting your template…':'Saving and analyzing template…'}/>}
-    {busy&&<p role="status">{formatting?'AI is formatting your template…':'Saving and analyzing template…'}</p>}
+    {busy&&<WorkspaceActivity title={formatting?'Formatting template':'Saving template'} message={formatting?'AI is formatting your template…':'Saving template…'}/>}
+    {busy&&<p role="status">{formatting?'AI is formatting your template…':'Saving template…'}</p>}
     {dictating&&<p role="status">Finish dictation or audio transcription before saving, formatting or switching tabs.</p>}
     {error&&<p role="alert">{error}</p>}
-    {editable&&recovery&&<div className="cm-row">
-      <button type="button" disabled={busy||dictating} onClick={()=>recover(false)}>Check saved status</button>
-      {recovery==='failed'&&savedSnapshot===snapshot&&<button type="button" disabled={busy||dictating} onClick={()=>recover(true)}>Retry Analysis</button>}
-    </div>}
     <DocumentContentTabs activeTab={tab} onChange={next=>{if(!pending.current&&!dictationRef.current)setTab(next)}} originalLabel="Template Document"/>
     {editable&&formattedStale&&<p role="status">The original template has changed since formatting. Review or regenerate the formatted version before using it for cases.</p>}
     {editable&&<label>Use for case creation <select value={activeVariant} disabled={busy||dictating} onChange={e=>setActiveVariant(e.target.value)}>
@@ -217,7 +195,6 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
 function versionStatus(version){
   if(version.activated_at)return 'Activated'
   if(version.published_at)return 'Published'
-  if(version.analysis_status==='failed')return 'Analysis failed'
   if(version.review_status==='pending_review')return 'Pending review'
   if(version.review_status==='approved')return 'Approved'
   return 'Draft'
