@@ -7,3 +7,5 @@
 .template-empty{flex:0 0 auto;text-align:center;padding:32px}
 
 .template-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;border:1px solid #dbe2ea;border-radius:12px;padding:14px;margin:0 0 18px;align-items:end}.template-filters label{display:grid;gap:6px;min-width:0;font-size:14px}.template-filters input,.template-filters select{width:100%;box-sizing:border-box}.template-filters small{grid-column:1/-1;opacity:.8}.template-filters legend{padding:0 6px;font-weight:600}
+
+.template-create-form{flex:0 0 auto;max-width:850px;margin-top:16px}.template-create-form fieldset{display:grid;gap:14px;padding:16px;min-width:0}.template-create-form label{display:grid;gap:6px}.template-create-form textarea{resize:vertical}.template-create-form button{justify-self:start}
