@@ -3,7 +3,7 @@ import { Loading } from '../clients/ClientControls'
 
 const allowed=new Set(['h1','h2','h3','p','strong','em','ol','ul','li','br','u','s','blockquote'])
 function renderNode(node,key){
- if(node.nodeType===3)return node.textContent
+ if(node.nodeType===3)return node.textContent.split(/(\[(?:Required|Not provided): [^\]\n]+\])/g).map((part,i)=>part.startsWith('[Required: ')?createElement('mark',{key:i,className:'legal-placeholder-required'},part):part.startsWith('[Not provided: ')?createElement('span',{key:i,className:'legal-placeholder-optional'},part):part)
  if(node.nodeType!==1)return null
  const tag=node.localName
  if(!allowed.has(tag)||node.namespaceURI!=='http://www.w3.org/1999/xhtml')return null
