@@ -1,13 +1,15 @@
 import { createElement, useMemo } from 'react'
 import { Loading } from '../clients/ClientControls'
 
-const allowed=new Set(['h1','h2','h3','p','strong','em','ol','ul','li','br'])
+const allowed=new Set(['h1','h2','h3','p','strong','em','ol','ul','li','br','u','s','blockquote'])
 function renderNode(node,key){
  if(node.nodeType===3)return node.textContent
  if(node.nodeType!==1)return null
  const tag=node.localName
  if(!allowed.has(tag)||node.namespaceURI!=='http://www.w3.org/1999/xhtml')return null
- return createElement(tag,{key},...Array.from(node.childNodes,(child,i)=>renderNode(child,i)))
+ const align=node.style?.textAlign
+ const props={key,...(['left','right','center','justify'].includes(align)?{style:{textAlign:align}}:{}),...(tag==='ol'&&/^[1-9][0-9]{0,5}$/.test(node.getAttribute('start')||'')?{start:Number(node.getAttribute('start'))}:{})}
+ return createElement(tag,props,...Array.from(node.childNodes,(child,i)=>renderNode(child,i)))
 }
 export default function CaseTemplatePreview({preview,language,disabled}){
  const html=preview.status==='ready'?preview.data.content_html:null
