@@ -1,0 +1,31 @@
+import { Link, useParams } from 'react-router-dom'
+import WorkspaceSidebar from '../components/WorkspaceSidebar'
+import { useAuth } from '../context/useAuth'
+import { can } from '../features/clients/clientsApi'
+import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
+import './clients.css'
+
+export default function TemplatesPage({ mode = 'list' }) {
+  const { user } = useAuth()
+  const { templateId } = useParams()
+  const allowed = can(user, 'cases.view') &&
+    (mode !== 'create' && mode !== 'edit' || isOrganizationAdmin(user))
+  const heading = { list: 'Templates', create: 'Create template', view: 'View template', edit: 'Edit template' }[mode]
+  return (
+    <main className="workspace-with-sidebar">
+      <WorkspaceSidebar />
+      <section className="workspace-page cm">
+        <header className="workspace-page-heading">
+          <h1>{heading}</h1>
+          <p>Browse and manage legal document templates.</p>
+        </header>
+        {!allowed ? <p role="alert">You do not have permission to access this template workspace.</p> : <>
+          {mode !== 'list' && <Link to="/templates">Back to templates</Link>}
+          {mode === 'list' && isOrganizationAdmin(user) &&
+            <Link className="primary-button" to="/templates/new">+ Create template</Link>}
+          <p>{templateId ? 'Template editor is being prepared.' : 'Template workspace is being prepared.'}</p>
+        </>}
+      </section>
+    </main>
+  )
+}
