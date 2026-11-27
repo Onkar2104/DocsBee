@@ -624,10 +624,10 @@ export default function DocumentPage() {
     setError('')
     setNotice('')
     try {
-      const exportTitle = canManage ? title : document.title
-      const exportContent = activeTab === 'formatted' ? formattedContent : (canManage ? content : document.content)
+      const exportTitle = canEdit ? title : document.title
+      const exportContent = activeTab === 'formatted' ? formattedContent : (canEdit ? content : document.content)
       if (format === 'pdf') {
-        await downloadDocumentPdf(exportTitle, exportContent)
+        await downloadDocumentPdf(exportTitle, exportContent, document.document_language || defaultLanguage)
       } else {
         if (!document?.id || document.id === 'new') {
           throw new Error('Save the document before downloading it as Word.')
@@ -635,7 +635,7 @@ export default function DocumentPage() {
         const blob = await exportDocumentDocx(document.id, exportContent)
         downloadBlobFile(blob, exportTitle)
       }
-      setNotice(`Your document was exported as ${format === 'pdf' ? 'PDF' : 'Word'}.`)
+      setNotice(format === 'pdf' ? 'Print window opened. Choose Save as PDF to download.' : 'Word document download started.')
     } catch (downloadError) {
       console.error('Document export failed:', downloadError)
       setError('Could not generate the download. Please try again.')
@@ -658,7 +658,7 @@ export default function DocumentPage() {
     return (
       <main className="document-page-shell">
         <div className="document-editor-card">
-          {!isNewDocument && (associationLocked || document.case_title) && <p className="editor-hint">{document.is_primary_case_document ? 'Primary document · Protected' : isTemplateDocument ? 'Supporting document' : document.source_type === 'blank_case' ? 'Blank case document' : 'Case document'}{document.document_language ? ' · ' + document.document_language.toUpperCase() : ''}{document.case_title ? ' · ' + document.case_title : ''}{associationLocked ? ' · Case association locked' : ''}</p>}
+          {document && !isNewDocument && (associationLocked || document.case_title) && <p className="editor-hint">{document.is_primary_case_document ? 'Primary document · Protected' : isTemplateDocument ? 'Supporting document' : document.source_type === 'blank_case' ? 'Blank case document' : 'Case document'}{document.document_language ? ' · ' + document.document_language.toUpperCase() : ''}{document.case_title ? ' · ' + document.case_title : ''}{associationLocked ? ' · Case association locked' : ''}</p>}
           <p className="alert alert-error" role="alert">{error}</p>
           <Link className="back-link" to="/"><ArrowLeft size={16} /> Back to documents</Link>
         </div>
