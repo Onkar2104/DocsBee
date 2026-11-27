@@ -212,7 +212,7 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
           </div>
         </div>
       )}
-      <EditorContent editor={editor} />
+      <EditorContent className="tiptap-canvas" editor={editor} />
       {editable && <div className="rich-text-status"><span>{counts.words} words</span><span>{counts.characters} characters</span></div>}
     </div>
   )
