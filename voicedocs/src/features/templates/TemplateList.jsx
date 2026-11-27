@@ -3,7 +3,8 @@ import { Loading, Pager } from '../clients/ClientControls'
 import { getApiErrorMessage } from '../../lib/api'
 import { archiveTemplate, fetchTemplates } from './templatesApi'
 import TemplateCard from './TemplateCard'
-import TemplateFilters, { emptyFilters } from './TemplateFilters'
+import TemplateFilters from './TemplateFilters'
+import { emptyFilters } from './templateFiltersState'
 
 export default function TemplateList({ admin }) {
   const [scope, setScope] = useState('system')
