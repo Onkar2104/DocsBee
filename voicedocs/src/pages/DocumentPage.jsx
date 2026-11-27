@@ -1,3 +1,4 @@
+import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -125,7 +126,7 @@ export default function DocumentPage() {
   }
   const legalSelectionIsValid = formattingMode === 'general' || Boolean(jurisdiction === 'IN' && legalCategory && legalDocumentType)
 
-  const isAccountAdmin = user?.role?.name?.trim().toLowerCase() === 'admin'
+  const isAccountAdmin = isOrganizationAdmin(user)
   // A newly opened draft belongs to the current user and must be editable
   // before it has a persisted owner_user_id from the API.
   const canManage = Boolean(isNewDocument || (document && (isAccountAdmin || document.owner_user_id === user?.id)))
