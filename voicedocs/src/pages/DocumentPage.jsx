@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
+import DocumentContentTabs from '../components/DocumentContentTabs'
 import DocumentAssociationPicker from '../components/DocumentAssociationPicker'
 import CaseCompletionPanel from '../features/cases/CaseCompletionPanel'
 import { get, can } from '../features/clients/clientsApi'
@@ -913,10 +914,7 @@ export default function DocumentPage() {
               {!associationLocked && <DocumentAssociationPicker key={documentId || 'new'} user={user} documentId={isNewDocument ? null : documentId} value={association} change={setAssociation} disabled={isSaving} />}
               <label htmlFor="edit-document-content">Content</label>
               {!isNewDocument && (
-                <div className="document-content-tabs" role="tablist" aria-label="Document content">
-                  <button type="button" role="tab" aria-selected={activeTab === 'original'} className={activeTab === 'original' ? 'active' : ''} onClick={() => setActiveTab('original')}>{originalTabLabel}</button>
-                  <button type="button" role="tab" aria-selected={activeTab === 'formatted'} className={activeTab === 'formatted' ? 'active' : ''} onClick={() => setActiveTab('formatted')}>Formatted Version</button>
-                </div>
+                <DocumentContentTabs activeTab={activeTab} onChange={setActiveTab} originalLabel={originalTabLabel} />
               )}
               {activeTab === 'original' || isNewDocument ? (
                 <>
@@ -964,10 +962,7 @@ export default function DocumentPage() {
               <div className="readonly-notice">You have view access to this document. Request edit access from its owner if you need to make changes.</div>
               <div className="readonly-actions"><button className="primary-button save-button" type="button" onClick={handleRequestEditAccess} disabled={isRequestingAccess}>{isRequestingAccess ? 'Sending request…' : 'Request edit access'}</button></div>
               <h2>{document.title}</h2>
-              <div className="document-content-tabs" role="tablist" aria-label="Document content">
-                <button type="button" role="tab" aria-selected={activeTab === 'original'} className={activeTab === 'original' ? 'active' : ''} onClick={() => setActiveTab('original')}>{originalTabLabel}</button>
-                <button type="button" role="tab" aria-selected={activeTab === 'formatted'} className={activeTab === 'formatted' ? 'active' : ''} onClick={() => setActiveTab('formatted')}>Formatted Version</button>
-              </div>
+              <DocumentContentTabs activeTab={activeTab} onChange={setActiveTab} originalLabel={originalTabLabel} />
               {activeTab === 'original' ? (
                 <RichTextEditor value={document.content || ''} editable={false} documentMode={document.formatting_mode || 'general'} />
               ) : (
