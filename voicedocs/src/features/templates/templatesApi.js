@@ -63,3 +63,12 @@ export const refreshCaseTemplateDocument = caseId =>
   data(api.post(casePath(caseId) + '/template-refresh', null, { timeout: 120000 }))
 export const finalizeTemplateCase = caseId =>
   data(api.post(casePath(caseId) + '/finalize'))
+
+export const fetchSupportingTemplates = (caseId, {page=1, language_code, template_scope, search, signal}={}) =>
+  data(api.get(casePath(caseId) + '/supporting-templates', {signal, params:{page,page_size:10,language_code,template_scope:template_scope||undefined,search:search||undefined}}))
+export const previewSupportingDocument = (caseId,payload,signal) =>
+  data(api.post(casePath(caseId) + '/supporting-documents/preview',payload,{signal}))
+export const createSupportingDocument = (caseId,payload) =>
+  data(api.post(casePath(caseId) + '/supporting-documents',payload,{timeout:120000}))
+export const createBlankCaseDocument = (caseId,payload) =>
+  data(api.post(casePath(caseId) + '/blank-documents',payload,{timeout:120000}))
