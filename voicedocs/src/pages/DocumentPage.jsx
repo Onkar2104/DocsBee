@@ -643,7 +643,7 @@ export default function DocumentPage() {
   if (error && !document) {
     return (
       <main className="document-page-shell">
-        <div className="document-editor-card legal-word-workspace">
+        <div className="document-editor-card">
           {document && !isNewDocument && (associationLocked || document.case_title) && <p className="editor-hint">{document.is_primary_case_document ? 'Primary document · Protected' : isTemplateDocument ? 'Supporting document' : document.source_type === 'blank_case' ? 'Blank case document' : 'Case document'}{document.document_language ? ' · ' + document.document_language.toUpperCase() : ''}{document.case_title ? ' · ' + document.case_title : ''}{associationLocked ? ' · Case association locked' : ''}</p>}
           <p className="alert alert-error" role="alert">{error}</p>
           <Link className="back-link" to="/"><ArrowLeft size={16} /> Back to documents</Link>
@@ -679,7 +679,7 @@ export default function DocumentPage() {
           <div className="document-title-icon"><FileText size={21} /></div>
           <div><p className="eyebrow">DOCUMENT WORKSPACE</p><h1>{isNewDocument ? 'Untitled document' : document.title}</h1></div>
         </div>
-        <div className="document-editor-card">
+        <div className="document-editor-card legal-word-workspace">
           <div className="editor-toolbar">
             <span className="document-updated"><Clock3 size={14} /> Last updated {formatDate(document.updated_at)}</span>
             {!isNewDocument && (
