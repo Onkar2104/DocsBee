@@ -101,8 +101,21 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
   useEffect(()=>{
     if(!dirty&&!busy)return
     const warn=event=>{event.preventDefault();event.returnValue=''}
+    const guard=event=>{
+      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
+      const link=event.target instanceof Element?event.target.closest('a[href]'):null
+      if(!link||link.target==='_blank'||link.hasAttribute('download')||link.href===window.location.href)return
+      if(!window.confirm('Leave this template? Unsaved changes may be lost.')){
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
     window.addEventListener('beforeunload',warn)
-    return ()=>window.removeEventListener('beforeunload',warn)
+    document.addEventListener('click',guard,true)
+    return ()=>{
+      window.removeEventListener('beforeunload',warn)
+      document.removeEventListener('click',guard,true)
+    }
   },[dirty,busy])
   const pending=useRef(false)
   const editorRef=useRef(null)
