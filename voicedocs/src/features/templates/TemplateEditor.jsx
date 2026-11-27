@@ -87,6 +87,9 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
   const [tab,setTab]=useState(version.active_content_variant==='formatted'&&version.formatted_content_html?'formatted':'original')
   const [activeVariant,setActiveVariant]=useState(version.active_content_variant==='formatted'&&version.formatted_content_html?'formatted':'original')
   const [busy,setBusy]=useState(false)
+  const [dictating,setDictating]=useState(false)
+  const dictationRef=useRef(false)
+  function handleDictationActivity(active){dictationRef.current=active;setDictating(active)}
   const [error,setError]=useState('')
   const [formatting,setFormatting]=useState(false)
   const [recovery,setRecovery]=useState(version.analysis_status==='failed'?'failed':'')
@@ -95,11 +98,11 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
   const [baseline,setBaseline]=useState(snapshot)
   const dirty=editable&&snapshot!==baseline
   useEffect(()=>{
-    onDirtyChange(dirty||busy)
+    onDirtyChange(dirty||busy||dictating)
     return ()=>onDirtyChange(false)
-  },[dirty,busy,onDirtyChange])
+  },[dirty,busy,dictating,onDirtyChange])
   useEffect(()=>{
-    if(!dirty&&!busy)return
+    if(!dirty&&!busy&&!dictating)return
     const warn=event=>{event.preventDefault();event.returnValue=''}
     const guard=event=>{
       if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
@@ -116,7 +119,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
       window.removeEventListener('beforeunload',warn)
       document.removeEventListener('click',guard,true)
     }
-  },[dirty,busy])
+  },[dirty,busy,dictating])
   const pending=useRef(false)
   const editorRef=useRef(null)
   function insertTranscript(text){
@@ -128,7 +131,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
     if(!options.alreadyInserted)insertTranscript(transcript)
   }
   async function format(){
-    if(!editable||pending.current)return
+    if(!editable||pending.current||dictationRef.current)return
     if(!new DOMParser().parseFromString(content,'text/html').body.textContent.trim()){
       setError('Enter template content before formatting.');return
     }
@@ -144,7 +147,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
     finally{pending.current=false;setBusy(false);setFormatting(false)}
   }
   async function recover(retry=false){
-    if(!editable||pending.current)return
+    if(!editable||pending.current||dictationRef.current)return
     if(retry&&savedSnapshot!==snapshot){setError('Content has changed. Save Template to analyze your changes.');return}
     pending.current=true;setBusy(true);setError('')
     try{
@@ -160,7 +163,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
     finally{pending.current=false;setBusy(false)}
   }
   async function save(){
-    if(!editable||pending.current)return
+    if(!editable||pending.current||dictationRef.current)return
     const hasText=html=>Boolean(new DOMParser().parseFromString(html,'text/html').body.textContent.trim())
     if(!hasText(content)||(formatted&&!hasText(formatted))||(activeVariant==='formatted'&&!hasText(formatted))){setError('Enter non-empty content in each saved template version.');return}
     if([content,formatted].some(html=>html.length>200000)){setError('Each template version must be at most 200,000 characters.');return}
@@ -182,23 +185,24 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
     <div className="editor-toolbar">
       <span>{template.status==='archived'?'Archived':version.activated_at?'Active':version.published_at?'Published':recovery==='failed'?'Analysis failed':recovery==='unknown'?'Status unknown':recovery==='pending'?'Analysis pending':'Draft'}{dirty?' · Unsaved changes':''}</span>
       <div className="document-toolbar-actions">
-        {editable&&<WorkspaceActionButton action="format" label="Format Template" title="Format Template" disabled={busy} onClick={format}/>}
-        {editable&&<WorkspaceActionButton action="save" label="Save Template" title={busy?'Saving template…':'Save Template'} disabled={busy} onClick={save}/>}
+        {editable&&<WorkspaceActionButton action="format" label="Format Template" title="Format Template" disabled={busy||dictating} onClick={format}/>}
+        {editable&&<WorkspaceActionButton action="save" label="Save Template" title={busy?'Saving template…':'Save Template'} disabled={busy||dictating} onClick={save}/>}
       </div>
     </div>
     {busy&&<WorkspaceActivity title={formatting?'Formatting template':'Saving template'} message={formatting?'AI is formatting your template…':'Saving and analyzing template…'}/>}
     {busy&&<p role="status">{formatting?'AI is formatting your template…':'Saving and analyzing template…'}</p>}
+    {dictating&&<p role="status">Finish dictation or audio transcription before saving, formatting or switching tabs.</p>}
     {error&&<p role="alert">{error}</p>}
     {editable&&recovery&&<div className="cm-row">
-      <button type="button" disabled={busy} onClick={()=>recover(false)}>Check saved status</button>
-      {recovery==='failed'&&savedSnapshot===snapshot&&<button type="button" disabled={busy} onClick={()=>recover(true)}>Retry Analysis</button>}
+      <button type="button" disabled={busy||dictating} onClick={()=>recover(false)}>Check saved status</button>
+      {recovery==='failed'&&savedSnapshot===snapshot&&<button type="button" disabled={busy||dictating} onClick={()=>recover(true)}>Retry Analysis</button>}
     </div>}
-    <DocumentContentTabs activeTab={tab} onChange={next=>{if(!pending.current)setTab(next)}} originalLabel="Template Document"/>
-    {editable&&<label>Use for case creation <select value={activeVariant} disabled={busy} onChange={e=>setActiveVariant(e.target.value)}>
+    <DocumentContentTabs activeTab={tab} onChange={next=>{if(!pending.current&&!dictationRef.current)setTab(next)}} originalLabel="Template Document"/>
+    {editable&&<label>Use for case creation <select value={activeVariant} disabled={busy||dictating} onChange={e=>setActiveVariant(e.target.value)}>
       <option value="original">Template Document</option>
       <option value="formatted" disabled={!formatted}>Formatted Version</option>
     </select></label>}
-    {editable&&!busy&&tab==='original'&&<VoiceDictation defaultLanguage={version.language_code} onTranscript={handleTranscript} onLiveTranscript={insertTranscript}/>}
+    {editable&&!busy&&tab==='original'&&<VoiceDictation defaultLanguage={version.language_code} onTranscript={handleTranscript} onLiveTranscript={insertTranscript} onActivityChange={handleDictationActivity}/>}
     {tab==='original'?<RichTextEditor key="original" value={content} onChange={setContent} editorRef={editorRef} editable={editable&&!busy} templateMode documentMode="legal" placeholder="Start writing your template…"/>:
       formatted?<RichTextEditor key="formatted" value={formatted} onChange={setFormatted} editable={editable&&!busy} templateMode documentMode="legal"/>:
       <p>No formatted version yet. Select Format Template to generate one.</p>}
