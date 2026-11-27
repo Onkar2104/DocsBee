@@ -9,7 +9,7 @@ import CaseCompletionPanel from '../features/cases/CaseCompletionPanel'
 import { get, can } from '../features/clients/clientsApi'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import { downloadDocumentPdf, downloadBlobFile } from '../features/documents/documentExport'
-import { backupDocument, createDocument, deleteDocument, fetchDocument, requestDocumentEditAccess, updateDocument, formatDocument, checkLegalDraftCompleteness, fetchDocumentVersions, fetchDocumentVersion, replaceDocumentVersion, backupDocumentVersion, exportDocumentDocx, fetchLegalDocumentCatalog, fetchDeletedDocumentVersions, deleteDocumentVersion, restoreDocumentVersion, permanentlyDeleteDocumentVersion } from '../features/documents/documentsApi'
+import { backupDocument, createDocument, deleteDocument, fetchDocument, requestDocumentEditAccess, updateDocument, formatDocument, checkLegalDraftCompleteness, fetchDocumentVersions, fetchDocumentVersion, createDocumentVersion, replaceDocumentVersion, backupDocumentVersion, exportDocumentDocx, fetchLegalDocumentCatalog, fetchDeletedDocumentVersions, deleteDocumentVersion, restoreDocumentVersion, permanentlyDeleteDocumentVersion } from '../features/documents/documentsApi'
 import { fetchUserPreferences } from '../features/current-user/preferencesApi'
 import { uploadBrowserRecording } from '../features/recordings/recordingsApi'
 
@@ -31,6 +31,11 @@ function InlineLoading({ title, detail, progress }) {
   }, [activityId])
 
   return null
+}
+
+function versionLabel(version) {
+  const labels = { pre_template_refresh: 'Preserved manual edits', template_improvement: 'AI improvement', ai_format: 'AI formatting', manual_save: 'Manual save' }
+  return 'Version ' + version.version_number + ' · ' + (labels[version.version_source] || 'Saved version')
 }
 
 function formatDate(value) {
@@ -128,6 +133,7 @@ export default function DocumentPage() {
   const isTemplateDocument = document?.source_type === 'template'
   const originalTabLabel = isTemplateDocument ? 'Template Document' : document?.source_type === 'blank_case' ? 'Document' : 'Original Transcript'
   const canDelete = !isNewDocument && !document?.is_primary_case_document && (document?.can_delete ?? canManage)
+  const selectedIsPreserved = versions.some(v => v.id === selectedVersionId && v.version_source === 'pre_template_refresh')
   const associationLocked = !isNewDocument && (isTemplateDocument || document?.source_type === 'blank_case')
 
   const loadDocument = useCallback(async () => {
@@ -303,7 +309,9 @@ export default function DocumentPage() {
         const updatedOriginal = await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
         setDocument(updatedOriginal)
         const audioBackupPending = await savePendingRecordings(updatedOriginal.id)
-        const savedVersion = await replaceDocumentVersion(documentId, selectedVersionId, formattedContent)
+        const savedVersion = isTemplateDocument || selectedIsPreserved
+          ? await createDocumentVersion(documentId, formattedContent)
+          : await replaceDocumentVersion(documentId, selectedVersionId, formattedContent)
         setFormattedContent(savedVersion.content_html || formattedContent)
         setIsFormattedContentDirty(false)
         setSelectedVersionId(savedVersion.id)
@@ -481,6 +489,7 @@ export default function DocumentPage() {
 
   async function handleSelectVersion(versionId) {
     if (!versionId || versionId === selectedVersionId) return
+    if (isFormattedContentDirty && !window.confirm('Discard unsaved formatted edits and open another version?')) return
     setError('')
     setIsLoadingVersion(true)
     try {
@@ -697,7 +706,7 @@ export default function DocumentPage() {
                 <a className="icon-button" href={document.drive_web_view_link} target="_blank" rel="noreferrer" title="Open in Google Drive" aria-label="Open in Google Drive"><ExternalLink size={17} /></a>
               )}
               {!isNewDocument && canEdit && activeTab !== 'formatted' && (
-                <button className="icon-button" type="button" onClick={handleFormatDocument} disabled={isFormatting || !content.trim() || !legalSelectionIsValid} title={isFormatting ? 'Preparing document…' : formattingMode === 'legal' ? 'Draft legal document' : 'Draft or format document'} aria-label={formattingMode === 'legal' ? 'Draft legal document' : 'Draft or format document'}>
+                <button className="icon-button" type="button" onClick={handleFormatDocument} disabled={isFormatting || !content.trim() || !legalSelectionIsValid} title={isFormatting ? 'Preparing document…' : isTemplateDocument ? 'Improve document' : formattingMode === 'legal' ? 'Draft legal document' : 'Draft or format document'} aria-label={formattingMode === 'legal' ? 'Draft legal document' : 'Draft or format document'}>
                   <Sparkles size={17} />
                 </button>
               )}
@@ -921,7 +930,7 @@ export default function DocumentPage() {
                   <div className="formatted-version-toolbar">
                     <label htmlFor="formatted-version-select"><History size={15} /> Saved versions</label>
                     <select id="formatted-version-select" value={selectedVersionId || ''} onChange={(event) => void handleSelectVersion(event.target.value)}>
-                      {versions.map((version) => <option key={version.id} value={version.id}>Version {version.version_number} · {formatDate(version.created_at)}</option>)}
+                      {versions.map((version) => <option key={version.id} value={version.id}>{versionLabel(version)} · {formatDate(version.created_at)}</option>)}
                     </select>
                     <div className="formatted-version-actions">
                       <button className="icon-button" type="button" onClick={handleFormatDocument} disabled={isFormatting || !content.trim()} title={isFormatting ? 'Preparing document…' : 'Format again'} aria-label="Format again"><Sparkles size={17} /></button>
@@ -941,6 +950,7 @@ export default function DocumentPage() {
                       )}
                     </div>
                   </div>
+                  {selectedIsPreserved && <p className="editor-hint">Preserved content. Saving changes creates a new version; the preserved copy stays unchanged.</p>}
                   <RichTextEditor value={formattedContent} onChange={(value) => { setFormattedContent(value); setIsFormattedContentDirty(true) }} documentMode={formattingMode} />
                   <div className="editor-actions">
                     <span className="editor-hint">The source document remains unchanged.</span>
@@ -965,7 +975,7 @@ export default function DocumentPage() {
                     <div className="formatted-version-toolbar">
                       <label htmlFor="readonly-version-select"><History size={15} /> Saved versions</label>
                       <select id="readonly-version-select" value={selectedVersionId || ''} onChange={(event) => void handleViewVersion(event.target.value)}>
-                        {versions.map((version) => <option key={version.id} value={version.id}>Version {version.version_number} · {formatDate(version.created_at)}</option>)}
+                        {versions.map((version) => <option key={version.id} value={version.id}>{versionLabel(version)} · {formatDate(version.created_at)}</option>)}
                       </select>
                     </div>
                   )}
