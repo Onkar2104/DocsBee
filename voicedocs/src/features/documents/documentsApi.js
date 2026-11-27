@@ -9,6 +9,7 @@ export async function fetchDocuments(scope = 'my', page = 1, pageSize = 10, filt
       search: filters.search || undefined,
       legal_category: filters.legalCategory || undefined,
       document_type: filters.documentType || undefined,
+      case_id: filters.caseId || undefined,
     },
   })
   return response.data
