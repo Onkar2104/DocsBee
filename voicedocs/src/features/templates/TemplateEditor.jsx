@@ -118,7 +118,9 @@ function CustomWorkspace({template,version,editable,refresh}) {
   async function save(){
     if(!editable||pending.current)return
     const hasText=html=>Boolean(new DOMParser().parseFromString(html,'text/html').body.textContent.trim())
-    if(!hasText(content)||(activeVariant==='formatted'&&!hasText(formatted))){setError('Enter template content before saving.');return}
+    if(!hasText(content)||(formatted&&!hasText(formatted))||(activeVariant==='formatted'&&!hasText(formatted))){setError('Enter non-empty content in each saved template version.');return}
+    if([content,formatted].some(html=>html.length>200000)){setError('Each template version must be at most 200,000 characters.');return}
+    if([content,formatted].some(html=>/[{}]/.test(new DOMParser().parseFromString(html,'text/html').body.textContent))){setError('Remove curly braces and internal placeholders. Fields are identified automatically.');return}
     pending.current=true;setBusy(true);setError('')
     try {
       const result=await saveTemplateWorkspace(template.id,{
@@ -127,14 +129,14 @@ function CustomWorkspace({template,version,editable,refresh}) {
         formatted_content_html:formatted||null,
         active_content_variant:activeVariant,
       })
-      if(result.activated)refresh()
+      if(result.activated)refresh('Template saved and available for case creation.')
       else setError('Draft saved, but automatic analysis failed. Save again to retry.')
     } catch(err){setError(getApiErrorMessage(err))}
     finally{pending.current=false;setBusy(false)}
   }
   return <div className="document-editor-card">
     <div className="editor-toolbar">
-      <span>{version.activated_at?'Active version': 'Template Document'}</span>
+      <span>{version.activated_at?'Active version':version.published_at?'Published version':'Template Document'}</span>
       <div className="document-toolbar-actions">
         {editable&&<WorkspaceActionButton action="format" label="Format Template" title="Format Template" disabled={busy} onClick={format}/>}
         {editable&&<WorkspaceActionButton action="save" label="Save Template" title={busy?'Saving template…':'Save Template'} disabled={busy} onClick={save}/>}
@@ -157,6 +159,7 @@ function CustomWorkspace({template,version,editable,refresh}) {
 export default function TemplateEditor({templateId,admin,editMode}){
   const [result,setResult]=useState(null),[page,setPage]=useState(1),[selected,setSelected]=useState(null)
   const [revision,setRevision]=useState(0)
+  const [notice,setNotice]=useState('')
   const [language,setLanguage]=useState('')
   const key=JSON.stringify([templateId,admin,page,revision,language])
   useEffect(()=>{
@@ -171,14 +174,15 @@ export default function TemplateEditor({templateId,admin,editMode}){
   if(result.error)return <div role="alert"><p>{result.error}</p><button type="button" onClick={()=>setRevision(v=>v+1)}>Retry</button></div>
   const {template,versions}=result
   const version=versions.items.find(v=>v.id===selected)||versions.items[0]
-  const editable=Boolean(editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft'&&!version?.activated_at)
+  const editable=Boolean(editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft'&&!version?.activated_at&&!version?.published_at)
   return <>
     <h2>{template.name}</h2><p>{template.status} · {template.template_kind}</p>
+    {notice&&<p role="status">{notice}</p>}
     <label>Filter versions by language <input maxLength={35} value={language} onChange={e=>{if(window.confirm('Change language filter? Unsaved edits will be discarded.')){setLanguage(e.target.value);setPage(1);setSelected(null)}}} placeholder="All languages"/></label>
     {version?<><label>Version <select value={version.id} onChange={e=>{if(window.confirm('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
       {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {v.review_status}</option>)}
     </select></label>
-    {template.template_scope==='custom' ? <CustomWorkspace key={version.id+':'+editable} template={template} version={version} editable={editable} refresh={()=>setRevision(v=>v+1)}/> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
+    {template.template_scope==='custom' ? <CustomWorkspace key={version.id+':'+editable} template={template} version={version} editable={editable} refresh={message=>{setNotice(message);setRevision(v=>v+1)}}/> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
     <Pager page={page} pagination={versions.pagination} change={next=>{if(window.confirm('Change version page? Unsaved edits will be discarded.')){setSelected(null);setPage(next)}}}/>
   </>
 }
