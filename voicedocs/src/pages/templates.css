@@ -1,0 +1,7 @@
+.template-card{display:flex;flex-direction:column;gap:8px;background:Canvas}
+.template-card-heading{display:flex;align-items:flex-start;gap:12px}
+.template-card-heading>svg{flex-shrink:0;color:#6366f1}
+.template-card-heading>div{min-width:0}
+.template-card .cm-status{align-self:flex-start}
+.template-card-actions{margin-top:auto;padding-top:10px}
+.template-empty{flex:0 0 auto;text-align:center;padding:32px}
