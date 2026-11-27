@@ -1,4 +1,4 @@
-import { SplitWorkspace, CompletionProgress, LanguageSuggestions } from '../../components/LegalWorkspace'
+import { SplitWorkspace, CompletionProgress, LanguageSelector, WorkspaceSteps } from '../../components/LegalWorkspace'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Loading, Pager } from '../clients/ClientControls'
@@ -46,10 +46,10 @@ export default function CaseDocumentCreator({item,close}){
   finally{pending.current=false;setBusy(false)}
  }
  return <section className="cm-panel case-content legal-supporting-workspace"><div className="case-heading"><h2>New case document</h2><button type="button" disabled={busy} onClick={close}>Close</button></div>
- <form onSubmit={submit}><fieldset disabled={busy}><SplitWorkspace showPreview={mode==='template'&&Boolean(version)} preview={<CaseTemplatePreview preview={preview} language={lang} disabled={busy}/>}><div>
+ <form onSubmit={submit}><fieldset disabled={busy}>{mode==='template'&&<WorkspaceSteps basicReady={Boolean(title.trim()&&validLanguage)} templateReady={Boolean(version)} previewReady={Boolean(preview.data?.ready_to_finalize)}/>}<SplitWorkspace showPreview={mode==='template'} preview={<CaseTemplatePreview preview={preview} language={lang} disabled={busy}/>}><div>
  <label>Creation method<select value={mode} onChange={e=>changeMode(e.target.value)}><option value="blank">Create blank document</option><option value="template">Use supporting template</option></select></label>
  <label>Document title<input required maxLength={255} value={title} onChange={e=>setTitle(e.target.value)}/></label>
- <label>Document language<input list="supporting-document-languages" required maxLength={35} value={language} onChange={e=>{setLanguage(e.target.value);setPage(1);resetSelection()}}/><LanguageSuggestions id="supporting-document-languages"/></label>
+ <label htmlFor="supporting-language">Document language</label><LanguageSelector id="supporting-language" value={language} onChange={value=>{setLanguage(value);setPage(1);resetSelection()}} disabled={busy}/>
  {!validLanguage&&<p role="alert">Enter a valid language code.</p>}
  {mode==='template'&&validLanguage&&<>
  <label>Template source<select value={scope} onChange={e=>{setScope(e.target.value);setPage(1);resetSelection()}}><option value="">All templates</option><option value="system">System</option><option value="custom">Organization</option></select></label>
@@ -60,6 +60,6 @@ export default function CaseDocumentCreator({item,close}){
  </>}
  {error&&<p role="alert">{error}</p>}
  {busy&&<Loading/>}
- </div></SplitWorkspace><div className="legal-workspace-footer">{mode==='blank'?<button className="primary-button" type="submit" disabled={!title.trim()||!validLanguage||busy}>Create blank document</button>:<><button type="submit" value="draft" disabled={!ready||!title.trim()||busy}>Save draft</button> <button className="primary-button" type="submit" value="finalize" disabled={!ready||!preview.data?.ready_to_finalize||!title.trim()||busy}>Generate document</button></>}
+ </div></SplitWorkspace><div className="legal-workspace-footer">{mode==='template'&&preview.status==='ready'&&<p className={preview.data.ready_to_finalize?'legal-auto-label':'legal-missing'}>{preview.data.ready_to_finalize?'Required information complete':(preview.data.missing_required_count??preview.data.missing_required_fields.length)+' required fields remaining'}</p>}{mode==='blank'?<button className="primary-button" type="submit" disabled={!title.trim()||!validLanguage||busy}>Create blank document</button>:<><button type="submit" value="draft" disabled={!ready||!title.trim()||busy}>Save draft</button> <button className="primary-button" type="submit" value="finalize" disabled={!ready||!preview.data?.ready_to_finalize||!title.trim()||busy}>Generate document</button></>}
  </div></fieldset></form></section>
 }
