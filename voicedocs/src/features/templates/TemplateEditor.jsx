@@ -11,7 +11,8 @@ import RichTextEditor from '../../components/RichTextEditor'
 import VoiceDictation from '../../components/VoiceDictation'
 import WorkspaceActionButton from '../../components/WorkspaceActionButton'
 import DocumentContentTabs from '../../components/DocumentContentTabs'
-import { saveTemplateWorkspace } from './templatesApi'
+import { saveTemplateWorkspace, formatTemplateWorkspace } from './templatesApi'
+import WorkspaceActivity from '../../components/WorkspaceActivity'
 
 const tools = [
   ['Paragraph', c=>c.setParagraph()], ['Heading 1', c=>c.toggleHeading({level:1})],
@@ -87,6 +88,7 @@ function CustomWorkspace({template,version,editable,refresh}) {
   const [activeVariant,setActiveVariant]=useState(version.active_content_variant==='formatted'&&version.formatted_content_html?'formatted':'original')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
+  const [formatting,setFormatting]=useState(false)
   const pending=useRef(false)
   const editorRef=useRef(null)
   function insertTranscript(text){
@@ -96,6 +98,22 @@ function CustomWorkspace({template,version,editable,refresh}) {
   }
   function handleTranscript(transcript, _recording, options={}){
     if(!options.alreadyInserted)insertTranscript(transcript)
+  }
+  async function format(){
+    if(!editable||pending.current)return
+    if(!new DOMParser().parseFromString(content,'text/html').body.textContent.trim()){
+      setError('Enter template content before formatting.');return
+    }
+    if(formatted&&!window.confirm('Replace the existing formatted version? The original template will be preserved.'))return
+    pending.current=true;setBusy(true);setFormatting(true);setError('')
+    try{
+      const result=await formatTemplateWorkspace(template.id,content)
+      if(!result.formatted_content_html)throw new Error('No formatted content returned.')
+      setFormatted(result.formatted_content_html)
+      setTab('formatted')
+      setActiveVariant('formatted')
+    }catch(err){setError(getApiErrorMessage(err))}
+    finally{pending.current=false;setBusy(false);setFormatting(false)}
   }
   async function save(){
     if(!editable||pending.current)return
@@ -118,10 +136,12 @@ function CustomWorkspace({template,version,editable,refresh}) {
     <div className="editor-toolbar">
       <span>{version.activated_at?'Active version': 'Template Document'}</span>
       <div className="document-toolbar-actions">
+        {editable&&<WorkspaceActionButton action="format" label="Format Template" title="Format Template" disabled={busy} onClick={format}/>}
         {editable&&<WorkspaceActionButton action="save" label="Save Template" title={busy?'Saving template…':'Save Template'} disabled={busy} onClick={save}/>}
       </div>
     </div>
-    {busy&&<p role="status">Saving and analyzing template…</p>}
+    {busy&&<WorkspaceActivity title={formatting?'Formatting template':'Saving template'} message={formatting?'AI is formatting your template…':'Saving and analyzing template…'}/>}
+    {busy&&<p role="status">{formatting?'AI is formatting your template…':'Saving and analyzing template…'}</p>}
     {error&&<p role="alert">{error}</p>}
     <DocumentContentTabs activeTab={tab} onChange={next=>{if(!pending.current)setTab(next)}} originalLabel="Template Document"/>
     {editable&&<label>Use for case creation <select value={activeVariant} disabled={busy} onChange={e=>setActiveVariant(e.target.value)}>
@@ -131,7 +151,7 @@ function CustomWorkspace({template,version,editable,refresh}) {
     {editable&&!busy&&tab==='original'&&<VoiceDictation defaultLanguage={version.language_code} onTranscript={handleTranscript} onLiveTranscript={insertTranscript}/>}
     {tab==='original'?<RichTextEditor key="original" value={content} onChange={setContent} editorRef={editorRef} editable={editable&&!busy} templateMode documentMode="legal" placeholder="Start writing your template…"/>:
       formatted?<RichTextEditor key="formatted" value={formatted} onChange={setFormatted} editable={editable&&!busy} templateMode documentMode="legal"/>:
-      <p>No formatted version yet. AI formatting will be available in the next integration step.</p>}
+      <p>No formatted version yet. Select Format Template to generate one.</p>}
   </div>
 }
 export default function TemplateEditor({templateId,admin,editMode}){
