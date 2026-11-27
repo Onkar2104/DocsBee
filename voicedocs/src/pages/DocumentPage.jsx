@@ -1,3 +1,4 @@
+import '../components/legal-workspace.css'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle } from 'lucide-react'
@@ -642,7 +643,7 @@ export default function DocumentPage() {
   if (error && !document) {
     return (
       <main className="document-page-shell">
-        <div className="document-editor-card">
+        <div className="document-editor-card legal-word-workspace">
           {document && !isNewDocument && (associationLocked || document.case_title) && <p className="editor-hint">{document.is_primary_case_document ? 'Primary document · Protected' : isTemplateDocument ? 'Supporting document' : document.source_type === 'blank_case' ? 'Blank case document' : 'Case document'}{document.document_language ? ' · ' + document.document_language.toUpperCase() : ''}{document.case_title ? ' · ' + document.case_title : ''}{associationLocked ? ' · Case association locked' : ''}</p>}
           <p className="alert alert-error" role="alert">{error}</p>
           <Link className="back-link" to="/"><ArrowLeft size={16} /> Back to documents</Link>
@@ -800,7 +801,8 @@ export default function DocumentPage() {
             </div>
           )}
 
-          {!isNewDocument && document.is_primary_case_document && document.case_id && <CaseCompletionPanel key={document.id} document={document} user={user} dirty={content !== (document.content || '') || title !== document.title || isFormattedContentDirty || pendingRecordings.length > 0} disabled={isSaving || isFormatting || isBackingUp || isSavingVersion || isContinuingLegalDraft} onRefresh={loadDocument} onStatus={status=>setDocument(old=>({...old,template_completion_status:status}))}/>}
+          <div className="legal-editor-layout">
+          {!isNewDocument && document.is_primary_case_document && document.case_id && <details className="legal-case-sidebar" open><summary>Case details</summary><CaseCompletionPanel key={document.id} document={document} user={user} dirty={content !== (document.content || '') || title !== document.title || isFormattedContentDirty || pendingRecordings.length > 0} disabled={isSaving || isFormatting || isBackingUp || isSavingVersion || isContinuingLegalDraft} onRefresh={loadDocument} onStatus={status=>setDocument(old=>({...old,template_completion_status:status}))}/></details>}
           {canEdit ? (
             <form id="document-editor-form" onSubmit={handleSave} className="document-editor-form">
               {!isNewDocument && !isTemplateDocument && !isDocumentTypePanelOpen && (
@@ -959,6 +961,7 @@ export default function DocumentPage() {
               )}
             </div>
           )}
+          </div>
         </div>
       </section>
     </main>
