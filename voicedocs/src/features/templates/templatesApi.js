@@ -72,3 +72,6 @@ export const createSupportingDocument = (caseId,payload) =>
   data(api.post(casePath(caseId) + '/supporting-documents',payload,{timeout:120000}))
 export const createBlankCaseDocument = (caseId,payload) =>
   data(api.post(casePath(caseId) + '/blank-documents',payload,{timeout:120000}))
+
+export const saveTemplateWorkspace = (id, payload) =>
+  data(api.put(templatePath(id) + '/workspace', payload, { timeout: 150000 }))
