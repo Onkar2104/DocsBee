@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
-import { AudioLines, BriefcaseBusiness, HardDrive, House, LogOut, UserRound, Trash2, Users, Wallet } from 'lucide-react'
+import { AudioLines, Files, BriefcaseBusiness, HardDrive, House, LogOut, UserRound, Trash2, Users, Wallet } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 import { fetchUserPreferences } from '../features/current-user/preferencesApi'
 import { fetchGoogleDriveStatus, backupPendingFiles } from '../features/recordings/recordingsApi'
@@ -12,6 +12,7 @@ const links = [
   { to: '/', label: 'Home', icon: House, end: true },
   { to: '/cases', label: 'Cases', icon: BriefcaseBusiness },
   { to: '/clients', label: 'Clients', icon: Users },
+  { to: '/templates', label: 'Templates', icon: Files },
   { to: '/payments', label: 'Payments', icon: Wallet },
   { to: '/employees', label: 'Employees', icon: Users },
   { to: '/audio', label: 'Audio', icon: AudioLines },
@@ -51,7 +52,7 @@ export default function WorkspaceSidebar() {
         <span className="brand-mark brand-mark-small">V</span><span>VoiceDocs</span>
       </NavLink>
       <nav className="workspace-sidebar-nav" aria-label="Main navigation">
-        {links.filter(link => (!['/employees','/payments'].includes(link.to) || isOrganizationAdmin(user)) && (link.to !== '/clients' || can(user, 'clients.view') || can(user, 'clients.create'))).map(({ to, label, icon: Icon, end }) => (
+        {links.filter(link => (link.to !== '/templates' || can(user, 'cases.view')) && (!['/employees','/payments'].includes(link.to) || isOrganizationAdmin(user)) && (link.to !== '/clients' || can(user, 'clients.view') || can(user, 'clients.create'))).map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => `workspace-sidebar-link ${isActive ? 'active' : ''}`}>
             <Icon size={18} /><span>{label}</span>
           </NavLink>
