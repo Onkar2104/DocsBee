@@ -8,6 +8,7 @@ import { Loading, Pager } from '../clients/ClientControls'
 import TemplateVersionActions from './TemplateVersionActions'
 import PlaceholderPicker from './PlaceholderPicker'
 import RichTextEditor from '../../components/RichTextEditor'
+import VoiceDictation from '../../components/VoiceDictation'
 import WorkspaceActionButton from '../../components/WorkspaceActionButton'
 import { saveTemplateWorkspace } from './templatesApi'
 
@@ -84,6 +85,14 @@ function CustomWorkspace({template,version,editable,refresh}) {
   const [error,setError]=useState('')
   const pending=useRef(false)
   const editorRef=useRef(null)
+  function insertTranscript(text){
+    const editor=editorRef.current
+    if(!editable||pending.current||!editor?.isEditable||!text?.trim())return
+    editor.chain().focus().insertContent({type:'text',text:text.trim()+' '}).run()
+  }
+  function handleTranscript(transcript, _recording, options={}){
+    if(!options.alreadyInserted)insertTranscript(transcript)
+  }
   async function save(){
     if(!editable||pending.current||!editorRef.current?.getText().trim())return
     pending.current=true;setBusy(true);setError('')
@@ -108,6 +117,7 @@ function CustomWorkspace({template,version,editable,refresh}) {
     </div>
     {busy&&<p role="status">Saving and analyzing template…</p>}
     {error&&<p role="alert">{error}</p>}
+    {editable&&!busy&&<VoiceDictation defaultLanguage={version.language_code} onTranscript={handleTranscript} onLiveTranscript={insertTranscript}/>}
     <RichTextEditor value={content} onChange={setContent} editorRef={editorRef} editable={editable&&!busy} templateMode documentMode="legal" placeholder="Start writing your template…"/>
   </div>
 }
