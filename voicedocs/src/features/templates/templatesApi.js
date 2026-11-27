@@ -59,8 +59,8 @@ export const fetchCaseTemplateDetails = (caseId, signal) =>
   data(api.get(casePath(caseId) + '/template-details', { signal }))
 export const updateCaseTemplateDetails = (caseId, values) =>
   data(api.patch(casePath(caseId) + '/template-details', { values }))
-export const refreshCaseTemplateDocument = (caseId, refreshToken) =>
-  data(api.post(casePath(caseId) + '/template-refresh', {refresh_token: refreshToken}, { timeout: 120000 }))
+export const refreshCaseTemplateDocument = (caseId, refreshToken, preserveManualEdits = false) =>
+  data(api.post(casePath(caseId) + '/template-refresh', {refresh_token: refreshToken, preserve_manual_edits: preserveManualEdits}, { timeout: 120000 }))
 export const finalizeTemplateCase = caseId =>
   data(api.post(casePath(caseId) + '/finalize'))
 
