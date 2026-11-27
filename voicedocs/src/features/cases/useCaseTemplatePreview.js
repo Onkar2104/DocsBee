@@ -1,10 +1,24 @@
 import { useEffect, useState } from 'react'
-import { previewCaseTemplate } from '../templates/templatesApi'
+import { previewCaseTemplate, prepareCaseTemplate } from '../templates/templatesApi'
 import { getApiErrorMessage } from '../../lib/api'
 
 export function useCaseTemplatePreview(clientId,caseValues,selection,enabled,details={}){
  const [result,setResult]=useState(null)
  const [revision,setRevision]=useState(0)
+ const [preparation,setPreparation]=useState(null)
+ const [prepareRevision,setPrepareRevision]=useState(0)
+ const preparationPayload=JSON.stringify({case_title:'Template preparation',case_type:caseValues.case_type?.trim()||'',legal_category:caseValues.legal_category||null,template:{template_id:selection?.template?.id,version_id:selection?.version?.id,document_language:selection?.version?.language_code}})
+ const prepareEligible=Boolean(enabled&&clientId&&selection?.template?.id&&selection?.version?.id&&caseValues.case_type?.trim())
+ const prepareKey=JSON.stringify([clientId,preparationPayload,prepareRevision])
+ useEffect(()=>{
+   if(!prepareEligible)return
+   const controller=new AbortController()
+   prepareCaseTemplate(clientId,JSON.parse(preparationPayload),controller.signal)
+     .then(()=>{if(!controller.signal.aborted)setPreparation({key:prepareKey,status:'ready'})})
+     .catch(err=>{if(!controller.signal.aborted)setPreparation({key:prepareKey,status:'error',error:getApiErrorMessage(err)})})
+   return()=>controller.abort()
+ },[prepareEligible,clientId,preparationPayload,prepareKey])
+ const prepared=prepareEligible&&preparation?.key===prepareKey&&preparation.status==='ready'
  const payload=JSON.stringify({
    case_title:caseValues.case_title?.trim()||'',
    case_type:caseValues.case_type?.trim()||'',
@@ -18,7 +32,7 @@ export function useCaseTemplatePreview(clientId,caseValues,selection,enabled,det
    template:{template_id:selection?.template?.id,version_id:selection?.version?.id,
      document_language:selection?.version?.language_code,values:details,mode:'draft'}
  })
- const eligible=Boolean(enabled&&clientId&&selection?.template?.id&&selection?.version?.id&&caseValues.case_title?.trim()&&caseValues.case_type?.trim())
+ const eligible=Boolean(prepared&&enabled&&clientId&&selection?.template?.id&&selection?.version?.id&&caseValues.case_title?.trim()&&caseValues.case_type?.trim())
  const key=JSON.stringify([clientId,payload,revision])
  useEffect(()=>{
    if(!eligible)return
@@ -30,5 +44,6 @@ export function useCaseTemplatePreview(clientId,caseValues,selection,enabled,det
    },400)
    return()=>{clearTimeout(timer);controller.abort()}
  },[eligible,clientId,payload,key])
+ if(prepareEligible&&!prepared)return preparation?.key===prepareKey&&preparation.status==='error'?{status:'error',error:preparation.error,retry:()=>setPrepareRevision(v=>v+1)}:{status:'loading',preparing:true}
  return {...(!eligible?{status:'idle'}:result?.key===key?result:{status:'loading'}),retry:()=>setRevision(v=>v+1)}
 }
