@@ -7,6 +7,7 @@ import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
 import DocumentContentTabs from '../components/DocumentContentTabs'
 import WorkspaceActivity from '../components/WorkspaceActivity'
+import WorkspaceActionButton from '../components/WorkspaceActionButton'
 import DocumentAssociationPicker from '../components/DocumentAssociationPicker'
 import CaseCompletionPanel from '../features/cases/CaseCompletionPanel'
 import { get, can } from '../features/clients/clientsApi'
@@ -690,14 +691,10 @@ export default function DocumentPage() {
                 <a className="icon-button" href={document.drive_web_view_link} target="_blank" rel="noreferrer" title="Open in Google Drive" aria-label="Open in Google Drive"><ExternalLink size={17} /></a>
               )}
               {!isNewDocument && canEdit && activeTab !== 'formatted' && (
-                <button className="icon-button" type="button" onClick={handleFormatDocument} disabled={isFormatting || !content.trim() || !legalSelectionIsValid} title={isFormatting ? 'Preparing document…' : isTemplateDocument ? 'Improve document' : formattingMode === 'legal' ? 'Draft legal document' : 'Draft or format document'} aria-label={formattingMode === 'legal' ? 'Draft legal document' : 'Draft or format document'}>
-                  <Sparkles size={17} />
-                </button>
+                <WorkspaceActionButton action="format" type="button" onClick={handleFormatDocument} disabled={isFormatting || !content.trim() || !legalSelectionIsValid} title={isFormatting ? 'Preparing document…' : isTemplateDocument ? 'Improve document' : formattingMode === 'legal' ? 'Draft legal document' : 'Draft or format document'} label={formattingMode === 'legal' ? 'Draft legal document' : 'Draft or format document'} />
               )}
               {canEdit && (activeTab !== 'formatted' || isFormattedContentDirty) && (
-                <button className="icon-button" type="submit" form="document-editor-form" disabled={isSaving || !title.trim() || !legalSelectionIsValid} title={isSaving ? 'Saving document…' : activeTab === 'formatted' ? 'Save formatted document' : isNewDocument ? 'Create document' : 'Save document'} aria-label={activeTab === 'formatted' ? 'Save formatted document' : isNewDocument ? 'Create document' : 'Save document'}>
-                  <Save size={17} />
-                </button>
+                <WorkspaceActionButton action="save" type="submit" form="document-editor-form" disabled={isSaving || !title.trim() || !legalSelectionIsValid} title={isSaving ? 'Saving document…' : activeTab === 'formatted' ? 'Save formatted document' : isNewDocument ? 'Create document' : 'Save document'} label={activeTab === 'formatted' ? 'Save formatted document' : isNewDocument ? 'Create document' : 'Save document'} />
               )}
               {!isNewDocument && canManage && (document.backup_status !== 'backed_up' || document.audio_backup_status === 'not_backed_up') && (
                 <button className="icon-button" type="button" onClick={handleBackup} disabled={isBackingUp} title={isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'} aria-label={isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'}>
