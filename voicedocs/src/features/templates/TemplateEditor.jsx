@@ -5,6 +5,7 @@ import { fetchTemplate, fetchTemplateVersions, updateTemplateVersion } from './t
 import { getApiErrorMessage } from '../../lib/api'
 import { Loading, Pager } from '../clients/ClientControls'
 
+import TemplateVersionActions from './TemplateVersionActions'
 import PlaceholderPicker from './PlaceholderPicker'
 
 const tools = [
@@ -14,7 +15,7 @@ const tools = [
   ['Bullets', c=>c.toggleBulletList()], ['Numbering', c=>c.toggleOrderedList()],
   ['Undo', c=>c.undo()], ['Redo', c=>c.redo()],
 ]
-function DraftEditor({template,version,editable}) {
+function DraftEditor({template,version,editable,admin,editMode,refresh}) {
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('')
   const [tab,setTab]=useState('document')
   const [fields,setFields]=useState(version.field_schema.fields)
@@ -49,6 +50,7 @@ function DraftEditor({template,version,editable}) {
     try{
       await updateTemplateVersion(template.id,version.id,{language_code:version.language_code,content_html:html,field_schema:{schema_version:1,fields}})
       setMessage('Draft saved.')
+      refresh()
     }catch(err){setError(getApiErrorMessage(err))}
     finally{pending.current=false;setBusy(false)}
   }
@@ -68,19 +70,22 @@ function DraftEditor({template,version,editable}) {
       <PlaceholderPicker editor={editor} fields={fields} change={setFields} editable={editable} busy={busy}/>
       {message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}
     </div>
+    <TemplateVersionActions template={template} version={version} admin={admin} editMode={editMode} busy={busy} refresh={refresh}/>
   </div>
 }
 export default function TemplateEditor({templateId,admin,editMode}){
   const [result,setResult]=useState(null),[page,setPage]=useState(1),[selected,setSelected]=useState(null)
-  const key=JSON.stringify([templateId,admin,page])
+  const [revision,setRevision]=useState(0)
+  const [language,setLanguage]=useState('')
+  const key=JSON.stringify([templateId,admin,page,revision,language])
   useEffect(()=>{
     const controller=new AbortController()
     const options={include_managed:admin,signal:controller.signal}
-    Promise.all([fetchTemplate(templateId,options),fetchTemplateVersions(templateId,{...options,page})])
+    Promise.all([fetchTemplate(templateId,options),fetchTemplateVersions(templateId,{...options,page,language_code:language})])
       .then(([template,versions])=>{if(!controller.signal.aborted)setResult({key,template,versions})})
       .catch(err=>{if(!controller.signal.aborted)setResult({key,error:getApiErrorMessage(err)})})
     return()=>controller.abort()
-  },[templateId,admin,page,key])
+  },[templateId,admin,page,key,language])
   if(result?.key!==key)return <Loading/>
   if(result.error)return <p role="alert">{result.error}</p>
   const {template,versions}=result
@@ -88,10 +93,11 @@ export default function TemplateEditor({templateId,admin,editMode}){
   const editable=Boolean(editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft')
   return <>
     <h2>{template.name}</h2><p>{template.status} · {template.template_kind}</p>
+    <label>Filter versions by language <input maxLength={35} value={language} onChange={e=>{setLanguage(e.target.value);setPage(1);setSelected(null)}} placeholder="All languages"/></label>
     {version?<><label>Version <select value={version.id} onChange={e=>{if(window.confirm('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
       {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {v.review_status}</option>)}
     </select></label>
-    <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable}/></>:<p>No accessible versions.</p>}
+    <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} refresh={()=>setRevision(v=>v+1)}/></>:<p>No accessible versions.</p>}
     <Pager page={page} pagination={versions.pagination} change={next=>{if(window.confirm('Change version page? Unsaved edits will be discarded.')){setSelected(null);setPage(next)}}}/>
   </>
 }
