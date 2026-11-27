@@ -3,7 +3,9 @@ import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import { useAuth } from '../context/useAuth'
 import { can } from '../features/clients/clientsApi'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
+import TemplateList from '../features/templates/TemplateList'
 import './clients.css'
+import './templates.css'
 
 export default function TemplatesPage({ mode = 'list' }) {
   const { user } = useAuth()
@@ -23,7 +25,8 @@ export default function TemplatesPage({ mode = 'list' }) {
           {mode !== 'list' && <Link to="/templates">Back to templates</Link>}
           {mode === 'list' && isOrganizationAdmin(user) &&
             <Link className="primary-button" to="/templates/new">+ Create template</Link>}
-          <p>{templateId ? 'Template editor is being prepared.' : 'Template workspace is being prepared.'}</p>
+          {mode === 'list' ? <TemplateList admin={isOrganizationAdmin(user)} /> :
+            <p>{templateId ? 'Template editor is being prepared.' : 'Template creation is being prepared.'}</p>}
         </>}
       </section>
     </main>
