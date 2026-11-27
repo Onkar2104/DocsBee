@@ -1,0 +1,49 @@
+import { useEffect, useState } from 'react'
+import { fetchTemplates, fetchTemplateVersions } from '../templates/templatesApi'
+import { getApiErrorMessage } from '../../lib/api'
+import { Loading } from '../clients/ClientControls'
+
+export default function CaseTemplatePicker({category,caseType,language,defaultTemplate,choice,onChoice,disabled}){
+ const [page,setPage]=useState(1),[result,setResult]=useState(null),[revision,setRevision]=useState(0)
+ const [versionResult,setVersionResult]=useState(null)
+ const normalized=language.trim().toLowerCase()
+ const custom=choice?.scope==='custom'
+ const id=custom?choice.id:null
+ const key=JSON.stringify([category,caseType,normalized,page,revision])
+ const versionKey=JSON.stringify([category,caseType,normalized,id,revision])
+ useEffect(()=>{
+   if(!custom)return
+   const controller=new AbortController()
+   fetchTemplates({page,page_size:10,legal_category:category,case_type:caseType,template_kind:'primary',template_scope:'custom',language_code:normalized,signal:controller.signal})
+     .then(data=>{if(!controller.signal.aborted)setResult({key,data})})
+     .catch(err=>{if(!controller.signal.aborted)setResult({key,error:getApiErrorMessage(err)})})
+   return()=>controller.abort()
+ },[custom,page,category,caseType,normalized,key])
+ useEffect(()=>{
+   if(!id)return
+   const controller=new AbortController()
+   fetchTemplateVersions(id,{page:1,page_size:10,language_code:normalized,signal:controller.signal})
+     .then(data=>{if(!controller.signal.aborted)setVersionResult({key:versionKey,data})})
+     .catch(err=>{if(!controller.signal.aborted)setVersionResult({key:versionKey,error:getApiErrorMessage(err)})})
+   return()=>controller.abort()
+ },[id,normalized,versionKey])
+ const list=result?.key===key?result:null
+ const versions=versionResult?.key===versionKey?versionResult:null
+ return <fieldset disabled={disabled} className="cm-panel">
+   <legend>Case template</legend>
+   <label><input type="radio" checked={!custom} onChange={()=>onChoice(null)}/> Default system template</label>
+   {!custom&&<>{defaultTemplate.status==='loading'&&<Loading/>}{defaultTemplate.status==='ready'&&<p>{defaultTemplate.selection.template.name} · v{defaultTemplate.selection.version.version_number}</p>}{defaultTemplate.status==='unavailable'&&<p>No published system template in this language.</p>}{defaultTemplate.status==='error'&&<><p role="alert">{defaultTemplate.error}</p><button type="button" onClick={defaultTemplate.retry}>Retry</button></>}</>}
+   <label><input type="radio" checked={custom} onChange={()=>onChoice({scope:'custom'})}/> Organization custom template</label>
+   {custom&&<>
+     {!list?<Loading/>:list.error?<p role="alert">{list.error}</p>:<>
+       {list.data.items.length===0&&<p>No matching published custom templates.</p>}
+       {list.data.items.map(t=><label key={t.id}><input type="radio" checked={id===t.id} onChange={()=>onChoice({scope:'custom',id:t.id,template:t})}/>{t.name}</label>)}
+       <button type="button" disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</button>
+       <span> Page {page} </span><button type="button" disabled={!list.data.pagination.has_next} onClick={()=>setPage(p=>p+1)}>Next</button>
+     </>}
+     {id&&<>{!versions?<Loading/>:versions.error?<p role="alert">{versions.error}</p>:<label>Approved version<select value={choice.version?.id||''} onChange={e=>onChoice({...choice,version:versions.data.items.find(v=>v.id===e.target.value)})}><option value="">Select version</option>{versions.data.items.filter(v=>v.review_status==='approved').map(v=><option key={v.id} value={v.id}>Version {v.version_number} · {v.language_code}</option>)}</select></label>}</>}
+     <button type="button" onClick={()=>{onChoice({scope:'custom'});setRevision(v=>v+1)}}>Reload custom templates</button>
+   </>}
+   <small>Selection only. Document creation will be connected in a later step.</small>
+ </fieldset>
+}
