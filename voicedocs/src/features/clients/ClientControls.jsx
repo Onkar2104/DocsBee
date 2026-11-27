@@ -1,3 +1,5 @@
+import InitialPaymentFields from '../payments/InitialPaymentFields'
+import { initialPaymentPayload } from '../payments/paymentUtils'
 import { useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { getApiErrorMessage } from '../../lib/api'
@@ -10,15 +12,15 @@ export function Pager({ page, pagination, change }) {
 export function Filters({ search, setSearch, archived, setArchived }) {
   return <div className="cm-row"><input aria-label="Search" placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} /><select aria-label="Archive filter" value={archived} onChange={e => setArchived(e.target.value)}><option value="active">Not archived</option><option value="archived">Archived</option><option value="all">All</option></select></div>
 }
-export function RecordForm({ fields, initial, submit, close }) {
+export function RecordForm({ fields, initial, submit, close, initialPayments=false, caseLevel=false }) {
   const [values, setValues] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function save(e) {
     e.preventDefault(); setBusy(true); setError('')
-    try { await submit(Object.fromEntries(fields.map(([key]) => [key, values[key] || null]))); close() }
+    try { await submit({...Object.fromEntries(fields.map(([key]) => [key, values[key] || null])), ...(initialPayments&&!initial.id?initialPaymentPayload(e.currentTarget):{})}); close() }
     catch (err) { setError(getApiErrorMessage(err)); notify('error', 'Unable to save', getApiErrorMessage(err)) }
     finally { setBusy(false) }
   }
-  return <div className="cm-modal"><section role="dialog" aria-modal="true" aria-label="Edit record"><form onSubmit={save}><h2>{initial.id ? 'Edit record' : 'Add record'}</h2>{fields.map(([key, label, type, required]) => <label key={key}>{label}{required && ' *'}{type === 'status' ? <select value={values[key] || 'pending'} onChange={e => setValues({...values, [key]: e.target.value})}>{['pending','active','on_hold','closed'].map(s => <option key={s} value={s}>{s.replace('_',' ')}</option>)}</select> : type === 'textarea' ? <textarea value={values[key] || ''} onChange={e => setValues({...values, [key]: e.target.value})}/> : <input type={type || 'text'} required={required} value={values[key] || ''} onChange={e => setValues({...values, [key]: e.target.value})}/>}</label>)}{error && <p role="alert">{error}</p>}<div className="cm-row"><button className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button><button type="button" disabled={busy} onClick={close}>Cancel</button></div></form></section></div>
+  return <div className="cm-modal"><section role="dialog" aria-modal="true" aria-label="Edit record"><form onSubmit={save}><h2>{initial.id ? 'Edit record' : 'Add record'}</h2>{fields.map(([key, label, type, required]) => <label key={key}>{label}{required && ' *'}{type === 'status' ? <select value={values[key] || 'pending'} onChange={e => setValues({...values, [key]: e.target.value})}>{['pending','active','on_hold','closed'].map(s => <option key={s} value={s}>{s.replace('_',' ')}</option>)}</select> : type === 'textarea' ? <textarea value={values[key] || ''} onChange={e => setValues({...values, [key]: e.target.value})}/> : <input type={type || 'text'} required={required} value={values[key] || ''} onChange={e => setValues({...values, [key]: e.target.value})}/>}</label>)}{initialPayments&&!initial.id&&<InitialPaymentFields caseLevel={caseLevel} disabled={busy}/>}{error && <p role="alert">{error}</p>}<div className="cm-row"><button className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button><button type="button" disabled={busy} onClick={close}>Cancel</button></div></form></section></div>
 }

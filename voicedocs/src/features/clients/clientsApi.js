@@ -11,6 +11,6 @@ export function can(user, permission) {
   return Boolean(user?.account_id && user?.account?.is_active && !user?.account?.is_deleted &&
     ((user.role?.is_system_role && user.role?.name?.toLowerCase() === 'admin') || user.permission_codes?.includes(permission)))
 }
-export function notify(type, title, message = '') {
-  window.dispatchEvent(new CustomEvent('voicedocs:notification', { detail: { type, title, message } }))
+export function notify(type, title, message = '', category = 'general') {
+  window.dispatchEvent(new CustomEvent('voicedocs:notification', { detail: { type, title, message, category } }))
 }

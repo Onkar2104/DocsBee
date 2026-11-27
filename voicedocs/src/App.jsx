@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext.jsx'
 import ProtectedRoute from './components/ProtectedRoute'
+import PaymentsPage from './pages/PaymentsPage'
 import EmployeesPage from './pages/EmployeesPage'
 import CasesPage from './pages/CasesPage'
 import ClientsPage from './pages/ClientsPage'
@@ -26,6 +27,7 @@ function App() {
           <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/payments" element={<ProtectedRoute><PaymentsPage /></ProtectedRoute>} />
           <Route path="/employees" element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>} />
           <Route path="/cases" element={<ProtectedRoute><CasesPage /></ProtectedRoute>} />
           <Route path="/cases/:caseId" element={<ProtectedRoute><CasesPage /></ProtectedRoute>} />

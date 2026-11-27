@@ -1,0 +1,55 @@
+import { useState } from 'react'
+import { api, getApiErrorMessage } from '../../lib/api'
+
+export default function ReceiptActions({transaction,disabled=false}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState(null),[details,setDetails]=useState(null)
+ const [history,setHistory]=useState(null),[confirmed,setConfirmed]=useState(false),[resend,setResend]=useState(false),[requestKey,setRequestKey]=useState(null),[notice,setNotice]=useState('')
+ async function loadHistory(id,page=1){
+  const {data}=await api.get('/payments/receipts/'+id+'/email-history',{params:{page}})
+  setHistory(data)
+ }
+ async function changePage(page){
+  setBusy(true);setError('')
+  try{await loadHistory(receipt.id,page)}catch(e){setError(getApiErrorMessage(e))}finally{setBusy(false)}
+ }
+ async function send(){
+  if(busy||disabled||transaction.reversed_at||!confirmed||!history?.enabled||!history.recipient)return
+  const key=requestKey||crypto.randomUUID()
+  setRequestKey(key);setBusy(true);setError('');setNotice('')
+  try{
+   const {data}=await api.post('/payments/receipts/'+receipt.id+'/send',{recipient:history.recipient,request_key:key,confirm_resend:resend})
+   setNotice(data.status==='accepted'?'Email provider accepted the receipt. Inbox delivery is not confirmed.':data.status==='pending'?'Delivery pending. Administrator review required.':'Delivery uncertain. Check with the client before resending.')
+   setConfirmed(false);setResend(false);setRequestKey(null)
+   await loadHistory(receipt.id)
+  }catch(e){setError(getApiErrorMessage(e))}
+  finally{setBusy(false)}
+ }
+ async function run(mode){
+  if(busy||disabled)return
+  setBusy(true);setError('')
+  try{
+   const {data:issued}=await api.post('/payments/transactions/'+transaction.id+'/receipt')
+   setReceipt(issued)
+   if(mode==='email'){
+    setConfirmed(false);setResend(false);setNotice('')
+    await loadHistory(issued.id)
+   }else if(mode==='view'){
+    const {data}=await api.get('/payments/receipts/'+issued.id)
+    setDetails(data)
+   }else{
+    const {data}=await api.get('/payments/receipts/'+issued.id+'/download',{responseType:'blob'})
+    if(data.type!=='application/pdf')throw new Error('The server did not return a PDF.')
+    const url=URL.createObjectURL(data)
+    const a=document.createElement('a')
+    a.href=url;a.download=issued.receipt_number+'.pdf'
+    document.body.appendChild(a);a.click();a.remove()
+    setTimeout(()=>URL.revokeObjectURL(url),1000)
+   }
+  }catch(e){
+   let message=getApiErrorMessage(e)
+   if(e.response?.data instanceof Blob){try{const body=JSON.parse(await e.response.data.text());if(typeof body.detail==='string')message=body.detail}catch{ /* retain fallback */ }}
+   setError(message)
+  }finally{setBusy(false)}
+ }
+ return <div className="payment-receipt-actions"><button type="button" disabled={busy||disabled} onClick={()=>run('view')}>{busy?'Working…':transaction.reversed_at?'View existing receipt':receipt?'View receipt':'Generate / view receipt'}</button><button type="button" disabled={busy||disabled} onClick={()=>run('download')}>Download PDF</button><button type="button" disabled={busy||disabled} onClick={()=>run('email')}>Email receipt / history</button>{error&&<p role="alert">{error}</p>}{history&&<section className="cm-panel" aria-label="Receipt email"><h3>Email receipt</h3><p>Registered recipient: {history.recipient||'No email registered'}</p>{!history.enabled&&<p>Email delivery is disabled.</p>}{transaction.reversed_at&&<p>Reversed receipts cannot be emailed.</p>}{history.items.length>0&&<><h4>Delivery attempts</h4><ul>{history.items.map(x=><li key={x.id}>{new Date(x.created_at).toLocaleString()} · {x.recipient} · {x.status}</li>)}</ul><button type="button" disabled={busy||history.pagination.page<=1} onClick={()=>changePage(history.pagination.page-1)}>Previous</button><button type="button" disabled={busy||!history.pagination.has_next} onClick={()=>changePage(history.pagination.page+1)}>Next</button></>}{!history.items.length&&<p>No delivery attempts on this page.</p>}{history.enabled&&history.recipient&&!transaction.reversed_at&&<><label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/> I confirm this is the correct client email address.</label><label><input type="checkbox" checked={resend} disabled={busy} onChange={e=>setResend(e.target.checked)}/> Authorize resend if a previous attempt exists; it may already have arrived.</label><button type="button" disabled={busy||disabled||!confirmed} onClick={send}>{busy?'Working…':'Send PDF receipt'}</button></>}{notice&&<p role="status">{notice}</p>}<button type="button" disabled={busy} onClick={()=>setHistory(null)}>Close email panel</button></section>}{details&&<div className="cm-panel"><h3>Receipt {details.receipt_number}</h3>{(details.reversed_at||transaction.reversed_at)&&<p role="alert">Reversed payment — not a valid payment acknowledgement.</p>}<p>{details.snapshot.organization} · {details.snapshot.client_name}</p><p>Received: INR {details.snapshot.amount} · {details.snapshot.payment_date}</p><p>Method: {details.snapshot.method}</p><p>Outstanding at issuance: INR {details.snapshot.outstanding_at_issue}</p><button type="button" onClick={()=>setDetails(null)}>Close receipt</button></div>}</div>
+}
