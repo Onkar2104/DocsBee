@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchLegalDocumentCatalog } from '../documents/documentsApi'
 
-export const emptyFilters = { search: '', legal_category: '', case_type: '', template_kind: '', language_code: '' }
+import { emptyFilters } from './templateFiltersState'
 
 export default function TemplateFilters({ filters, change, disabled }) {
   const [catalog, setCatalog] = useState([])
