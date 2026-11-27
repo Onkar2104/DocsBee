@@ -1,0 +1,81 @@
+import { useEffect, useState, useRef } from 'react'
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import { fetchTemplate, fetchTemplateVersions, updateTemplateVersion } from './templatesApi'
+import { getApiErrorMessage } from '../../lib/api'
+import { Loading, Pager } from '../clients/ClientControls'
+
+const tools = [
+  ['Paragraph', c=>c.setParagraph()], ['Heading 1', c=>c.toggleHeading({level:1})],
+  ['Heading 2', c=>c.toggleHeading({level:2})], ['Heading 3', c=>c.toggleHeading({level:3})],
+  ['Bold', c=>c.toggleBold()], ['Italic', c=>c.toggleItalic()],
+  ['Bullets', c=>c.toggleBulletList()], ['Numbering', c=>c.toggleOrderedList()],
+  ['Undo', c=>c.undo()], ['Redo', c=>c.redo()],
+]
+function DraftEditor({template,version,editable}) {
+  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('')
+  const [tab,setTab]=useState('document')
+  const pending=useRef(false)
+  const editor=useEditor({
+    extensions:[StarterKit.configure({heading:{levels:[1,2,3]},link:false,underline:false,strike:false,code:false,codeBlock:false,blockquote:false,horizontalRule:false,trailingNode:false})],
+    content:version.content_html,editable,
+    editorProps:{attributes:{class:'rich-text-content legal-document-content','aria-label':'Template document'}},
+  })
+  useEffect(()=>{editor?.setEditable(editable&&!busy)},[editor,editable,busy])
+  async function save(){
+    if(!editor||!editable||pending.current)return
+    const html=editor.getHTML()
+    const parsed=new DOMParser().parseFromString(html,'text/html')
+    const allowed=new Set(['H1','H2','H3','P','STRONG','EM','OL','UL','LI','BR'])
+    if([...parsed.body.querySelectorAll('*')].some(el=>!allowed.has(el.tagName)||el.attributes.length)){
+      setError('Unsupported formatting. Use paragraphs, headings, bold, italic and standard lists only.');return
+    }
+    pending.current=true;setBusy(true);setError('');setMessage('')
+    try{
+      await updateTemplateVersion(template.id,version.id,{language_code:version.language_code,content_html:html,field_schema:version.field_schema})
+      setMessage('Draft saved.')
+    }catch(err){setError(getApiErrorMessage(err))}
+    finally{pending.current=false;setBusy(false)}
+  }
+  return <div className="cm-panel template-editor">
+    <div className="cm-tabs" role="group" aria-label="Document view">
+      <button type="button" aria-pressed={tab==='document'} onClick={()=>setTab('document')}>Template Document</button>
+      <button type="button" aria-pressed={tab==='formatted'} onClick={()=>setTab('formatted')}>Formatted Version</button>
+    </div>
+    {tab==='formatted'&&<p>AI formatting for templates is not available yet.</p>}
+    <div hidden={tab!=='document'}>
+      {editable&&<div className="template-editor-toolbar" role="toolbar" aria-label="Template formatting">
+        {tools.map(([label,run])=><button key={label} type="button" disabled={!editor||busy} onMouseDown={e=>e.preventDefault()} onClick={()=>run(editor.chain().focus()).run()}>{label}</button>)}
+        <button type="button" className="primary-button" disabled={!editor||busy} onClick={save}>{busy?'Saving…':'Save draft'}</button>
+      </div>}
+      {!editable&&<p>Read-only version</p>}
+      {editor?<EditorContent editor={editor}/>:<Loading/>}
+      {message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}
+    </div>
+  </div>
+}
+export default function TemplateEditor({templateId,admin,editMode}){
+  const [result,setResult]=useState(null),[page,setPage]=useState(1),[selected,setSelected]=useState(null)
+  const key=JSON.stringify([templateId,admin,page])
+  useEffect(()=>{
+    const controller=new AbortController()
+    const options={include_managed:admin,signal:controller.signal}
+    Promise.all([fetchTemplate(templateId,options),fetchTemplateVersions(templateId,{...options,page})])
+      .then(([template,versions])=>{if(!controller.signal.aborted)setResult({key,template,versions})})
+      .catch(err=>{if(!controller.signal.aborted)setResult({key,error:getApiErrorMessage(err)})})
+    return()=>controller.abort()
+  },[templateId,admin,page,key])
+  if(result?.key!==key)return <Loading/>
+  if(result.error)return <p role="alert">{result.error}</p>
+  const {template,versions}=result
+  const version=versions.items.find(v=>v.id===selected)||versions.items[0]
+  const editable=Boolean(editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft')
+  return <>
+    <h2>{template.name}</h2><p>{template.status} · {template.template_kind}</p>
+    {version?<><label>Version <select value={version.id} onChange={e=>{if(window.confirm('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
+      {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {v.review_status}</option>)}
+    </select></label>
+    <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable}/></>:<p>No accessible versions.</p>}
+    <Pager page={page} pagination={versions.pagination} change={next=>{if(window.confirm('Change version page? Unsaved edits will be discarded.')){setSelected(null);setPage(next)}}}/>
+  </>
+}
