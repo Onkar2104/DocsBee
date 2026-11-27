@@ -168,7 +168,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     } catch(err){setError(getApiErrorMessage(err)+' If saving may have completed, reload the version history before retrying.')}
     finally{pending.current=false;setBusy(false)}
   }
-  return <div className="document-editor-card">
+  return <div className="document-editor-card legal-word-workspace">
     <div className="editor-toolbar">
       <span>{template.status==='archived'?'Archived':version.activated_at?'Active':version.published_at?'Published':'Draft'}{dirty?' · Unsaved changes':''}</span>
       <div className="document-toolbar-actions">
