@@ -29,6 +29,10 @@ export default function CaseTemplatePicker({category,caseType,language,defaultTe
  },[id,normalized,versionKey])
  const list=result?.key===key?result:null
  const versions=versionResult?.key===versionKey?versionResult:null
+ const latest=versions?.data?.items.find(v=>v.version_number===versions.data.latest_usable_versions?.[normalized])
+ useEffect(()=>{
+   if(!disabled&&id&&latest&&!choice?.version)onChoice({...choice,version:latest})
+ },[disabled,id,latest,choice,onChoice])
  return <fieldset disabled={disabled} className="cm-panel">
    <legend>Case template</legend>
    <label><input type="radio" checked={!custom} onChange={()=>onChoice(null)}/> Default system template</label>
@@ -41,9 +45,9 @@ export default function CaseTemplatePicker({category,caseType,language,defaultTe
        <button type="button" disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</button>
        <span> Page {page} </span><button type="button" disabled={!list.data.pagination.has_next} onClick={()=>setPage(p=>p+1)}>Next</button>
      </>}
-     {id&&<>{!versions?<Loading/>:versions.error?<p role="alert">{versions.error}</p>:<label>Available version<select value={choice.version?.id||''} onChange={e=>onChoice({...choice,version:versions.data.items.find(v=>v.id===e.target.value)})}><option value="">Select version</option>{versions.data.items.map(v=><option key={v.id} value={v.id}>Version {v.version_number} · {v.language_code}{versions.data.latest_usable_versions?.[v.language_code]===v.version_number?' · Latest':''}</option>)}</select></label>}</>}
+     {id&&<>{!versions?<Loading/>:versions.error?<p role="alert">{versions.error}</p>:<label>Available version<select value={choice.version?.id||''} onChange={e=>onChoice({...choice,version:versions.data.items.find(v=>v.id===e.target.value)})}><option value="" disabled>Select version</option>{versions.data.items.map(v=><option key={v.id} value={v.id}>Version {v.version_number} · {v.language_code}{versions.data.latest_usable_versions?.[v.language_code]===v.version_number?' · Latest':''}</option>)}</select></label>}</>}
      <button type="button" onClick={()=>{onChoice({scope:'custom'});setRevision(v=>v+1)}}>Reload custom templates</button>
    </>}
-   <small>Selection only. Document creation will be connected in a later step.</small>
+   <small>The latest available version is selected automatically. You can choose an older available version if needed.</small>
  </fieldset>
 }
