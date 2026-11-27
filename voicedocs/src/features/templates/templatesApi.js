@@ -83,3 +83,6 @@ export const retryTemplateAnalysis = (id, versionId) =>
   data(api.post(versionPath(id, versionId) + '/analyze', null, { timeout: 150000 }))
 export const fetchTemplateAnalysisStatus = (id, versionId, signal) =>
   data(api.get(versionPath(id, versionId) + '/analysis-status', { signal }))
+
+export const createTemplateRevision = (id, versionId) =>
+  data(api.post(versionPath(id, versionId) + '/revision'))
