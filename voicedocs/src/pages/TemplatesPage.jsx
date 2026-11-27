@@ -8,6 +8,7 @@ import TemplateEditor from '../features/templates/TemplateEditor'
 import TemplateList from '../features/templates/TemplateList'
 import './clients.css'
 import './templates.css'
+import '../components/legal-workspace.css'
 
 export default function TemplatesPage({ mode = 'list' }) {
   const { user } = useAuth()
@@ -18,7 +19,7 @@ export default function TemplatesPage({ mode = 'list' }) {
   return (
     <main className="workspace-with-sidebar">
       <WorkspaceSidebar />
-      <section className="workspace-page cm">
+      <section className="workspace-page cm legal-template-workspace">
         <header className="workspace-page-heading">
           <h1>{heading}</h1>
           <p>Browse and manage legal document templates.</p>
