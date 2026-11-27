@@ -364,9 +364,9 @@ export default function DocumentPage() {
     try {
       const result = await formatDocument(document.id, {
         ...legalMetadata,
-        drafting_mode: formattingMode === 'legal' && documentMode === 'draft',
-        document_mode: documentMode,
-        legal_draft_details: legalDraftDetails,
+        drafting_mode: !isTemplateDocument && formattingMode === 'legal' && documentMode === 'draft',
+        document_mode: isTemplateDocument ? 'format' : documentMode,
+        legal_draft_details: isTemplateDocument ? {} : legalDraftDetails,
       })
       publishDraftProgress(90, 'Applying document formatting…')
       setFormattedContent(result.content_html || '')
@@ -408,7 +408,7 @@ export default function DocumentPage() {
       publishDraftProgress(32, 'Preparing attached audio…')
       await savePendingRecordings(savedOriginal.id)
       publishDraftProgress(48, 'Checking required legal information…')
-      if (formattingMode === 'legal' && documentMode === 'draft') {
+      if (!isTemplateDocument && formattingMode === 'legal' && documentMode === 'draft') {
         const assessment = await checkLegalDraftCompleteness(document.id)
         publishDraftProgress(58, 'Completeness check finished…')
         if (assessment.status === 'needs_information') { window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-dismissed', { detail: { documentId: document.id } })); setLegalPreflight(assessment); setLegalPreflightAnswers({}); setIsLegalDetailsModalOpen(false); setNotice(''); return }
