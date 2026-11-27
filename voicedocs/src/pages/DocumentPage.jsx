@@ -123,7 +123,11 @@ export default function DocumentPage() {
   // A newly opened draft belongs to the current user and must be editable
   // before it has a persisted owner_user_id from the API.
   const canManage = Boolean(isNewDocument || (document && (isAccountAdmin || document.owner_user_id === user?.id)))
-  const canEdit = Boolean(canManage || document?.can_edit)
+  const canEdit = Boolean(isNewDocument || (document?.can_edit ?? canManage))
+  const isTemplateDocument = document?.source_type === 'template'
+  const originalTabLabel = isTemplateDocument ? 'Template Document' : document?.source_type === 'blank_case' ? 'Document' : 'Original Transcript'
+  const canDelete = !isNewDocument && !document?.is_primary_case_document && (document?.can_delete ?? canManage)
+  const associationLocked = !isNewDocument && (isTemplateDocument || document?.source_type === 'blank_case')
 
   const loadDocument = useCallback(async () => {
     setIsLoading(true)
@@ -595,6 +599,7 @@ export default function DocumentPage() {
   }
 
   async function handleDelete() {
+    if (!canDelete) return
     if (!window.confirm('Move this document to Trash? You can restore it later. Its Google Drive backups will be removed.')) return
     try {
       await deleteDocument(documentId)
@@ -643,6 +648,7 @@ export default function DocumentPage() {
     return (
       <main className="document-page-shell">
         <div className="document-editor-card">
+          {!isNewDocument && (associationLocked || document.case_title) && <p className="editor-hint">{document.is_primary_case_document ? 'Primary document · Protected' : isTemplateDocument ? 'Supporting document' : document.source_type === 'blank_case' ? 'Blank case document' : 'Case document'}{document.document_language ? ' · ' + document.document_language.toUpperCase() : ''}{document.case_title ? ' · ' + document.case_title : ''}{associationLocked ? ' · Case association locked' : ''}</p>}
           <p className="alert alert-error" role="alert">{error}</p>
           <Link className="back-link" to="/"><ArrowLeft size={16} /> Back to documents</Link>
         </div>
@@ -726,7 +732,7 @@ export default function DocumentPage() {
                   </div>
                 )}
               </div>
-              {canManage && (
+              {canDelete && (
                 <button className="icon-button delete-button" type="button" onClick={handleDelete} title="Delete document" aria-label="Delete document">
                   <Trash2 size={17} />
                 </button>
@@ -805,13 +811,13 @@ export default function DocumentPage() {
 
           {canEdit ? (
             <form id="document-editor-form" onSubmit={handleSave} className="document-editor-form">
-              {!isNewDocument && !isDocumentTypePanelOpen && (
+              {!isNewDocument && !isTemplateDocument && !isDocumentTypePanelOpen && (
                 <div className="document-type-change-row">
                   <span>Document type and formatting preferences are hidden after creation.</span>
                   <button className="secondary-button" type="button" onClick={() => setIsDocumentTypePanelOpen(true)}>Change Document Type</button>
                 </div>
               )}
-              {(isNewDocument || isDocumentTypePanelOpen) && (
+              {(isNewDocument || (!isTemplateDocument && isDocumentTypePanelOpen)) && (
                 <div className={isNewDocument ? 'document-type-setup-inline' : 'document-type-modal-backdrop'}>
                   <section className={isNewDocument ? 'document-format-mode-panel' : 'document-format-mode-panel document-type-modal'} role={isNewDocument ? undefined : 'dialog'} aria-modal={isNewDocument ? undefined : 'true'} aria-labelledby={isNewDocument ? undefined : 'change-document-type-title'}>
                     {!isNewDocument && (
@@ -892,20 +898,20 @@ export default function DocumentPage() {
               {formattingMode === 'legal' && isNewDocument && <p className="legal-review-note">Review the formatted document with a qualified legal professional before use.</p>}
               <label htmlFor="edit-document-title">Document title <span className="required-label">*</span></label>
               <input id="edit-document-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={255} required placeholder="Enter a document title" />
-              <DocumentAssociationPicker key={documentId || 'new'} user={user} documentId={isNewDocument ? null : documentId} value={association} change={setAssociation} disabled={isSaving} />
+              {!associationLocked && <DocumentAssociationPicker key={documentId || 'new'} user={user} documentId={isNewDocument ? null : documentId} value={association} change={setAssociation} disabled={isSaving} />}
               <label htmlFor="edit-document-content">Content</label>
               {!isNewDocument && (
                 <div className="document-content-tabs" role="tablist" aria-label="Document content">
-                  <button type="button" role="tab" aria-selected={activeTab === 'original'} className={activeTab === 'original' ? 'active' : ''} onClick={() => setActiveTab('original')}>Original Transcript</button>
-                  <button type="button" role="tab" aria-selected={activeTab === 'formatted'} className={activeTab === 'formatted' ? 'active' : ''} onClick={() => setActiveTab('formatted')}>Formatted Document</button>
+                  <button type="button" role="tab" aria-selected={activeTab === 'original'} className={activeTab === 'original' ? 'active' : ''} onClick={() => setActiveTab('original')}>{originalTabLabel}</button>
+                  <button type="button" role="tab" aria-selected={activeTab === 'formatted'} className={activeTab === 'formatted' ? 'active' : ''} onClick={() => setActiveTab('formatted')}>Formatted Version</button>
                 </div>
               )}
               {activeTab === 'original' || isNewDocument ? (
                 <>
-                  <VoiceDictation key={documentId} defaultLanguage={defaultLanguage} onTranscript={handleTranscriptInsert} onLiveTranscript={handleLiveTranscriptInsert} />
+                  <VoiceDictation key={documentId} defaultLanguage={document?.document_language || defaultLanguage} onTranscript={handleTranscriptInsert} onLiveTranscript={handleLiveTranscriptInsert} />
                   <RichTextEditor editorRef={contentTextareaRef} value={content} onChange={setContent} documentMode={formattingMode} />
                   <div className="editor-actions">
-                    <span className="editor-hint">{isNewDocument ? 'A title is required to create this document.' : 'The original transcript is kept separately from formatted versions.'}</span>
+                    <span className="editor-hint">{isNewDocument ? 'A title is required to create this document.' : 'The source document is kept separately from formatted versions.'}</span>
                   </div>
                 </>
               ) : (
@@ -935,7 +941,7 @@ export default function DocumentPage() {
                   </div>
                   <RichTextEditor value={formattedContent} onChange={(value) => { setFormattedContent(value); setIsFormattedContentDirty(true) }} documentMode={formattingMode} />
                   <div className="editor-actions">
-                    <span className="editor-hint">The original transcript remains unchanged.</span>
+                    <span className="editor-hint">The source document remains unchanged.</span>
                   </div>
                 </>
               )}
@@ -946,8 +952,8 @@ export default function DocumentPage() {
               <div className="readonly-actions"><button className="primary-button save-button" type="button" onClick={handleRequestEditAccess} disabled={isRequestingAccess}>{isRequestingAccess ? 'Sending request…' : 'Request edit access'}</button></div>
               <h2>{document.title}</h2>
               <div className="document-content-tabs" role="tablist" aria-label="Document content">
-                <button type="button" role="tab" aria-selected={activeTab === 'original'} className={activeTab === 'original' ? 'active' : ''} onClick={() => setActiveTab('original')}>Original Transcript</button>
-                <button type="button" role="tab" aria-selected={activeTab === 'formatted'} className={activeTab === 'formatted' ? 'active' : ''} onClick={() => setActiveTab('formatted')}>Formatted Document</button>
+                <button type="button" role="tab" aria-selected={activeTab === 'original'} className={activeTab === 'original' ? 'active' : ''} onClick={() => setActiveTab('original')}>{originalTabLabel}</button>
+                <button type="button" role="tab" aria-selected={activeTab === 'formatted'} className={activeTab === 'formatted' ? 'active' : ''} onClick={() => setActiveTab('formatted')}>Formatted Version</button>
               </div>
               {activeTab === 'original' ? (
                 <RichTextEditor value={document.content || ''} editable={false} documentMode={document.formatting_mode || 'general'} />
