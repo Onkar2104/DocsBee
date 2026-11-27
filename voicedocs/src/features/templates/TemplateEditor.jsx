@@ -7,6 +7,9 @@ import { Loading, Pager } from '../clients/ClientControls'
 
 import TemplateVersionActions from './TemplateVersionActions'
 import PlaceholderPicker from './PlaceholderPicker'
+import RichTextEditor from '../../components/RichTextEditor'
+import WorkspaceActionButton from '../../components/WorkspaceActionButton'
+import { saveTemplateWorkspace } from './templatesApi'
 
 const tools = [
   ['Paragraph', c=>c.setParagraph()], ['Heading 1', c=>c.toggleHeading({level:1})],
@@ -75,6 +78,39 @@ function DraftEditor({template,version,editable,admin,editMode,refresh}) {
     <TemplateVersionActions template={template} version={version} admin={admin} editMode={editMode} busy={busy} onWorking={setWorkflowBusy} refresh={refresh}/>
   </div>
 }
+function CustomWorkspace({template,version,editable,refresh}) {
+  const [content,setContent]=useState(version.original_content_html ?? version.content_html)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const pending=useRef(false)
+  const editorRef=useRef(null)
+  async function save(){
+    if(!editable||pending.current||!editorRef.current?.getText().trim())return
+    pending.current=true;setBusy(true);setError('')
+    try {
+      const result=await saveTemplateWorkspace(template.id,{
+        version_id:version.id,language_code:version.language_code,
+        original_content_html:editorRef.current.getHTML(),
+        formatted_content_html:version.formatted_content_html ?? null,
+        active_content_variant:'original',
+      })
+      if(result.activated)refresh()
+      else setError('Draft saved, but automatic analysis failed. Save again to retry.')
+    } catch(err){setError(getApiErrorMessage(err))}
+    finally{pending.current=false;setBusy(false)}
+  }
+  return <div className="document-editor-card">
+    <div className="editor-toolbar">
+      <span>{version.activated_at?'Active version': 'Template Document'}</span>
+      <div className="document-toolbar-actions">
+        {editable&&<WorkspaceActionButton action="save" label="Save Template" title={busy?'Saving template…':'Save Template'} disabled={busy} onClick={save}/>}
+      </div>
+    </div>
+    {busy&&<p role="status">Saving and analyzing template…</p>}
+    {error&&<p role="alert">{error}</p>}
+    <RichTextEditor value={content} onChange={setContent} editorRef={editorRef} editable={editable&&!busy} templateMode documentMode="legal" placeholder="Start writing your template…"/>
+  </div>
+}
 export default function TemplateEditor({templateId,admin,editMode}){
   const [result,setResult]=useState(null),[page,setPage]=useState(1),[selected,setSelected]=useState(null)
   const [revision,setRevision]=useState(0)
@@ -92,14 +128,14 @@ export default function TemplateEditor({templateId,admin,editMode}){
   if(result.error)return <div role="alert"><p>{result.error}</p><button type="button" onClick={()=>setRevision(v=>v+1)}>Retry</button></div>
   const {template,versions}=result
   const version=versions.items.find(v=>v.id===selected)||versions.items[0]
-  const editable=Boolean(editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft')
+  const editable=Boolean(editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft'&&!version?.activated_at)
   return <>
     <h2>{template.name}</h2><p>{template.status} · {template.template_kind}</p>
     <label>Filter versions by language <input maxLength={35} value={language} onChange={e=>{if(window.confirm('Change language filter? Unsaved edits will be discarded.')){setLanguage(e.target.value);setPage(1);setSelected(null)}}} placeholder="All languages"/></label>
     {version?<><label>Version <select value={version.id} onChange={e=>{if(window.confirm('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
       {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {v.review_status}</option>)}
     </select></label>
-    <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} refresh={()=>setRevision(v=>v+1)}/></>:<p>No accessible versions.</p>}
+    {template.template_scope==='custom' ? <CustomWorkspace key={version.id+':'+editable} template={template} version={version} editable={editable} refresh={()=>setRevision(v=>v+1)}/> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
     <Pager page={page} pagination={versions.pagination} change={next=>{if(window.confirm('Change version page? Unsaved edits will be discarded.')){setSelected(null);setPage(next)}}}/>
   </>
 }
