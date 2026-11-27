@@ -7,6 +7,7 @@ export default function TemplateCard({ template, admin, busy, onArchive }) {
   const manageable = admin && template.template_scope === 'custom' && template.status !== 'archived'
   const path = '/templates/' + encodeURIComponent(template.id)
   return <article className="cm-card template-card">
+    <div className="legal-template-thumbnail" aria-hidden="true"><span><FileText size={32}/></span></div>
     <div className="template-card-heading">
       <FileText size={24} aria-hidden="true" />
       <div><h3>{template.name}</h3><p>{label(template.legal_category)}</p></div>
