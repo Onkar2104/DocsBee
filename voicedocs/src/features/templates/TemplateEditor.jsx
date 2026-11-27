@@ -204,6 +204,20 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
       <p>No formatted version yet. Select Format Template to generate one.</p>}
   </div>
 }
+function versionStatus(version){
+  if(version.activated_at)return 'Activated'
+  if(version.published_at)return 'Published'
+  if(version.analysis_status==='failed')return 'Analysis failed'
+  if(version.review_status==='pending_review')return 'Pending review'
+  if(version.review_status==='approved')return 'Approved'
+  return 'Draft'
+}
+function versionDate(value){
+  if(!value)return '—'
+  const date=new Date(value)
+  return Number.isNaN(date.getTime())?'—':date.toLocaleString()
+}
+
 export default function TemplateEditor({templateId,admin,editMode}){
   const [result,setResult]=useState(null),[page,setPage]=useState(1),[selected,setSelected]=useState(null)
   const [revision,setRevision]=useState(0)
@@ -251,9 +265,21 @@ export default function TemplateEditor({templateId,admin,editMode}){
     {creatingRevision&&<WorkspaceActivity title="Creating template revision" message="Creating an editable draft…"/>}
     <label>Filter versions by language <input maxLength={35} value={language} disabled={creatingRevision} onChange={e=>{if(confirmSwitch('Change language filter? Unsaved edits will be discarded.')){setLanguage(e.target.value);setPage(1);setSelected(null)}}} placeholder="All languages"/></label>
     {version?<><label>Version <select value={version.id} disabled={creatingRevision} onChange={e=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
-      {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {v.review_status}</option>)}
+      {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {versionStatus(v)}</option>)}
     </select></label>
     {template.template_scope==='custom' ? <CustomWorkspace key={version.id+':'+editable} template={template} version={version} editable={editable} onDirtyChange={setWorkspaceDirty} refresh={message=>{setNotice(message);setRevision(v=>v+1)}}/> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
+    <section className="cm-panel" aria-label="Version history">
+      <h3>Version history</h3>
+      <p>Activated and published versions are retained for existing cases.</p>
+      {versions.items.map(v=><div className="cm-card" key={v.id}>
+        <div className="cm-row">
+          <strong>Version {v.version_number} · {v.language_code}</strong>
+          <span>{versionStatus(v)}</span>
+          <button type="button" disabled={creatingRevision||v.id===version?.id} onClick={()=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(v.id)}}>{v.id===version?.id?'Viewing':'View version'}</button>
+        </div>
+        <p>Created: {versionDate(v.created_at)}{(v.activated_at||v.published_at)&&<> · Available since: {versionDate(v.activated_at||v.published_at)}</>}</p>
+      </div>)}
+    </section>
     <Pager page={page} pagination={versions.pagination} change={next=>{if(confirmSwitch('Change version page? Unsaved edits will be discarded.')){setSelected(null);setPage(next)}}}/>
   </>
 }
