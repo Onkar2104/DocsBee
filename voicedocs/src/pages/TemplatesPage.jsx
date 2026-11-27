@@ -20,14 +20,13 @@ export default function TemplatesPage({ mode = 'list' }) {
     <main className="workspace-with-sidebar">
       <WorkspaceSidebar />
       <section className="workspace-page cm legal-template-workspace">
-        <header className="workspace-page-heading">
+        <header className="workspace-page-heading legal-library-header"><div>
           <h1>{heading}</h1>
-          <p>Browse and manage legal document templates.</p>
+          <p>Browse and manage legal document templates.</p></div>
+          {allowed && mode === 'list' && isOrganizationAdmin(user) && <Link className="primary-button" to="/templates/new">+ Create template</Link>}
         </header>
         {!allowed ? <p role="alert">You do not have permission to access this template workspace.</p> : <>
           {mode !== 'list' && <Link to="/templates">Back to templates</Link>}
-          {mode === 'list' && isOrganizationAdmin(user) &&
-            <Link className="primary-button" to="/templates/new">+ Create template</Link>}
           {mode === 'list' ? <TemplateList admin={isOrganizationAdmin(user)} /> :
             mode === 'create' ? <TemplateCreateForm /> : <TemplateEditor key={templateId} templateId={templateId} admin={isOrganizationAdmin(user)} editMode={mode === 'edit'} />}
         </>}
