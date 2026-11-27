@@ -5,6 +5,7 @@ import { useAuth } from '../context/useAuth'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
 import DocumentAssociationPicker from '../components/DocumentAssociationPicker'
+import CaseCompletionPanel from '../features/cases/CaseCompletionPanel'
 import { get, can } from '../features/clients/clientsApi'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import { downloadDocumentPdf, downloadBlobFile } from '../features/documents/documentExport'
@@ -809,6 +810,7 @@ export default function DocumentPage() {
             </div>
           )}
 
+          {!isNewDocument && document.is_primary_case_document && document.case_id && <CaseCompletionPanel key={document.id} document={document} user={user} dirty={content !== (document.content || '') || title !== document.title || isFormattedContentDirty || pendingRecordings.length > 0} disabled={isSaving || isFormatting || isBackingUp || isSavingVersion || isContinuingLegalDraft} onRefresh={loadDocument} onStatus={status=>setDocument(old=>({...old,template_completion_status:status}))}/>}
           {canEdit ? (
             <form id="document-editor-form" onSubmit={handleSave} className="document-editor-form">
               {!isNewDocument && !isTemplateDocument && !isDocumentTypePanelOpen && (
