@@ -274,7 +274,7 @@ export default function TemplateEditor({templateId,admin,editMode}){
       {versions.items.map(v=><div className="cm-card" key={v.id}>
         <div className="cm-row">
           <strong>Version {v.version_number} · {v.language_code}</strong>
-          <span>{versionStatus(v)}</span>
+          <span>{versionStatus(v)}{template.status==='published'&&versions.latest_usable_versions?.[v.language_code]===v.version_number?' · Latest available':''}</span>
           <button type="button" disabled={creatingRevision||v.id===version?.id} onClick={()=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(v.id)}}>{v.id===version?.id?'Viewing':'View version'}</button>
         </div>
         <p>Created: {versionDate(v.created_at)}{(v.activated_at||v.published_at)&&<> · Available since: {versionDate(v.activated_at||v.published_at)}</>}</p>
