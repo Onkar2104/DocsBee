@@ -11,7 +11,7 @@ import RichTextEditor from '../../components/RichTextEditor'
 import VoiceDictation from '../../components/VoiceDictation'
 import WorkspaceActionButton from '../../components/WorkspaceActionButton'
 import DocumentContentTabs from '../../components/DocumentContentTabs'
-import { saveTemplateWorkspace, formatTemplateWorkspace } from './templatesApi'
+import { saveTemplateWorkspace, formatTemplateWorkspace, retryTemplateAnalysis, fetchTemplateAnalysisStatus } from './templatesApi'
 import WorkspaceActivity from '../../components/WorkspaceActivity'
 
 const tools = [
@@ -89,6 +89,9 @@ function CustomWorkspace({template,version,editable,refresh}) {
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [formatting,setFormatting]=useState(false)
+  const [recovery,setRecovery]=useState(version.analysis_status==='failed'?'failed':'')
+  const [savedSnapshot,setSavedSnapshot]=useState(version.analysis_status==='failed'?JSON.stringify([content,formatted,activeVariant]):null)
+  const snapshot=JSON.stringify([content,formatted,activeVariant])
   const pending=useRef(false)
   const editorRef=useRef(null)
   function insertTranscript(text){
@@ -115,6 +118,22 @@ function CustomWorkspace({template,version,editable,refresh}) {
     }catch(err){setError(getApiErrorMessage(err))}
     finally{pending.current=false;setBusy(false);setFormatting(false)}
   }
+  async function recover(retry=false){
+    if(!editable||pending.current)return
+    if(retry&&savedSnapshot!==snapshot){setError('Content has changed. Save Template to analyze your changes.');return}
+    pending.current=true;setBusy(true);setError('')
+    try{
+      const result=await (retry?retryTemplateAnalysis(template.id,version.id):fetchTemplateAnalysisStatus(template.id,version.id))
+      if(result.activated){
+        if(savedSnapshot!==snapshot&&!window.confirm('A saved version is active. Reload it and discard local changes?'))return
+        refresh('Template saved and available for case creation.')
+      }else{
+        setRecovery(result.analysis_status)
+        setError(result.analysis_status==='failed'?'Saved draft analysis failed. Retry analysis or save your changes.':'Analysis is not yet activated. Check status again.')
+      }
+    }catch(err){setError(getApiErrorMessage(err))}
+    finally{pending.current=false;setBusy(false)}
+  }
   async function save(){
     if(!editable||pending.current)return
     const hasText=html=>Boolean(new DOMParser().parseFromString(html,'text/html').body.textContent.trim())
@@ -130,8 +149,8 @@ function CustomWorkspace({template,version,editable,refresh}) {
         active_content_variant:activeVariant,
       })
       if(result.activated)refresh('Template saved and available for case creation.')
-      else setError('Draft saved, but automatic analysis failed. Save again to retry.')
-    } catch(err){setError(getApiErrorMessage(err))}
+      else {setSavedSnapshot(snapshot);setRecovery('failed');setError('Draft saved, but automatic analysis failed. Retry analysis or save your changes.')}
+    } catch(err){setRecovery('unknown');setSavedSnapshot(null);setError(getApiErrorMessage(err)+' Check saved status before retrying.')}
     finally{pending.current=false;setBusy(false)}
   }
   return <div className="document-editor-card">
@@ -145,6 +164,10 @@ function CustomWorkspace({template,version,editable,refresh}) {
     {busy&&<WorkspaceActivity title={formatting?'Formatting template':'Saving template'} message={formatting?'AI is formatting your template…':'Saving and analyzing template…'}/>}
     {busy&&<p role="status">{formatting?'AI is formatting your template…':'Saving and analyzing template…'}</p>}
     {error&&<p role="alert">{error}</p>}
+    {editable&&recovery&&<div className="cm-row">
+      <button type="button" disabled={busy} onClick={()=>recover(false)}>Check saved status</button>
+      {recovery==='failed'&&savedSnapshot===snapshot&&<button type="button" disabled={busy} onClick={()=>recover(true)}>Retry Analysis</button>}
+    </div>}
     <DocumentContentTabs activeTab={tab} onChange={next=>{if(!pending.current)setTab(next)}} originalLabel="Template Document"/>
     {editable&&<label>Use for case creation <select value={activeVariant} disabled={busy} onChange={e=>setActiveVariant(e.target.value)}>
       <option value="original">Template Document</option>
