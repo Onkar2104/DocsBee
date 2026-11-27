@@ -5,3 +5,5 @@
 .template-card .cm-status{align-self:flex-start}
 .template-card-actions{margin-top:auto;padding-top:10px}
 .template-empty{flex:0 0 auto;text-align:center;padding:32px}
+
+.template-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;border:1px solid #dbe2ea;border-radius:12px;padding:14px;margin:0 0 18px;align-items:end}.template-filters label{display:grid;gap:6px;min-width:0;font-size:14px}.template-filters input,.template-filters select{width:100%;box-sizing:border-box}.template-filters small{grid-column:1/-1;opacity:.8}.template-filters legend{padding:0 6px;font-weight:600}
