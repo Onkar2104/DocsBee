@@ -20,14 +20,16 @@ function DraftEditor({template,version,editable,admin,editMode,refresh}) {
   const [tab,setTab]=useState('document')
   const [fields,setFields]=useState(version.field_schema.fields)
   const pending=useRef(false)
+  const [workflowBusy,setWorkflowBusy]=useState(false)
+  const locked=busy||workflowBusy
   const editor=useEditor({
     extensions:[StarterKit.configure({heading:{levels:[1,2,3]},link:false,underline:false,strike:false,code:false,codeBlock:false,blockquote:false,horizontalRule:false,trailingNode:false})],
     content:version.content_html,editable,
     editorProps:{attributes:{class:'rich-text-content legal-document-content','aria-label':'Template document'}},
   })
-  useEffect(()=>{editor?.setEditable(editable&&!busy)},[editor,editable,busy])
+  useEffect(()=>{editor?.setEditable(editable&&!locked)},[editor,editable,locked])
   async function save(){
-    if(!editor||!editable||pending.current)return
+    if(!editor||!editable||locked||pending.current)return
     const html=editor.getHTML()
     const parsed=new DOMParser().parseFromString(html,'text/html')
     const allowed=new Set(['H1','H2','H3','P','STRONG','EM','OL','UL','LI','BR'])
@@ -62,15 +64,15 @@ function DraftEditor({template,version,editable,admin,editMode,refresh}) {
     {tab==='formatted'&&<p>AI formatting for templates is not available yet.</p>}
     <div hidden={tab!=='document'}>
       {editable&&<div className="template-editor-toolbar" role="toolbar" aria-label="Template formatting">
-        {tools.map(([label,run])=><button key={label} type="button" disabled={!editor||busy} onMouseDown={e=>e.preventDefault()} onClick={()=>run(editor.chain().focus()).run()}>{label}</button>)}
-        <button type="button" className="primary-button" disabled={!editor||busy} onClick={save}>{busy?'Saving…':'Save draft'}</button>
+        {tools.map(([label,run])=><button key={label} type="button" disabled={!editor||locked} onMouseDown={e=>e.preventDefault()} onClick={()=>run(editor.chain().focus()).run()}>{label}</button>)}
+        <button type="button" className="primary-button" disabled={!editor||locked} onClick={save}>{busy?'Saving…':'Save draft'}</button>
       </div>}
       {!editable&&<p>Read-only version</p>}
       {editor?<EditorContent editor={editor}/>:<Loading/>}
-      <PlaceholderPicker editor={editor} fields={fields} change={setFields} editable={editable} busy={busy}/>
+      <PlaceholderPicker editor={editor} fields={fields} change={setFields} editable={editable} busy={locked}/>
       {message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}
     </div>
-    <TemplateVersionActions template={template} version={version} admin={admin} editMode={editMode} busy={busy} refresh={refresh}/>
+    <TemplateVersionActions template={template} version={version} admin={admin} editMode={editMode} busy={busy} onWorking={setWorkflowBusy} refresh={refresh}/>
   </div>
 }
 export default function TemplateEditor({templateId,admin,editMode}){
@@ -87,13 +89,13 @@ export default function TemplateEditor({templateId,admin,editMode}){
     return()=>controller.abort()
   },[templateId,admin,page,key,language])
   if(result?.key!==key)return <Loading/>
-  if(result.error)return <p role="alert">{result.error}</p>
+  if(result.error)return <div role="alert"><p>{result.error}</p><button type="button" onClick={()=>setRevision(v=>v+1)}>Retry</button></div>
   const {template,versions}=result
   const version=versions.items.find(v=>v.id===selected)||versions.items[0]
   const editable=Boolean(editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft')
   return <>
     <h2>{template.name}</h2><p>{template.status} · {template.template_kind}</p>
-    <label>Filter versions by language <input maxLength={35} value={language} onChange={e=>{setLanguage(e.target.value);setPage(1);setSelected(null)}} placeholder="All languages"/></label>
+    <label>Filter versions by language <input maxLength={35} value={language} onChange={e=>{if(window.confirm('Change language filter? Unsaved edits will be discarded.')){setLanguage(e.target.value);setPage(1);setSelected(null)}}} placeholder="All languages"/></label>
     {version?<><label>Version <select value={version.id} onChange={e=>{if(window.confirm('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
       {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {v.review_status}</option>)}
     </select></label>
