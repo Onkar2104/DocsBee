@@ -5,6 +5,8 @@ import { fetchTemplate, fetchTemplateVersions, updateTemplateVersion } from './t
 import { getApiErrorMessage } from '../../lib/api'
 import { Loading, Pager } from '../clients/ClientControls'
 
+import PlaceholderPicker from './PlaceholderPicker'
+
 const tools = [
   ['Paragraph', c=>c.setParagraph()], ['Heading 1', c=>c.toggleHeading({level:1})],
   ['Heading 2', c=>c.toggleHeading({level:2})], ['Heading 3', c=>c.toggleHeading({level:3})],
@@ -15,6 +17,7 @@ const tools = [
 function DraftEditor({template,version,editable}) {
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('')
   const [tab,setTab]=useState('document')
+  const [fields,setFields]=useState(version.field_schema.fields)
   const pending=useRef(false)
   const editor=useEditor({
     extensions:[StarterKit.configure({heading:{levels:[1,2,3]},link:false,underline:false,strike:false,code:false,codeBlock:false,blockquote:false,horizontalRule:false,trailingNode:false})],
@@ -30,9 +33,21 @@ function DraftEditor({template,version,editable}) {
     if([...parsed.body.querySelectorAll('*')].some(el=>!allowed.has(el.tagName)||el.attributes.length)){
       setError('Unsupported formatting. Use paragraphs, headings, bold, italic and standard lists only.');return
     }
+    const found=new Set()
+    const walker=parsed.createTreeWalker(parsed.body,NodeFilter.SHOW_TEXT)
+    while(walker.nextNode()){
+      const text=walker.currentNode.nodeValue
+      for(const match of text.matchAll(/\{\{([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)\}\}/g))found.add(match[1])
+      if(/[{}]/.test(text.replace(/\{\{[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\}\}/g,''))){
+        setError('Invalid or split placeholder. Insert it again using the field picker.');return
+      }
+    }
+    if([...found].some(k=>!fields.some(f=>f.key===k))||fields.some(f=>!found.has(f.key))){
+      setError('Every placeholder must have a matching field definition, and every defined field must appear in the document.');return
+    }
     pending.current=true;setBusy(true);setError('');setMessage('')
     try{
-      await updateTemplateVersion(template.id,version.id,{language_code:version.language_code,content_html:html,field_schema:version.field_schema})
+      await updateTemplateVersion(template.id,version.id,{language_code:version.language_code,content_html:html,field_schema:{schema_version:1,fields}})
       setMessage('Draft saved.')
     }catch(err){setError(getApiErrorMessage(err))}
     finally{pending.current=false;setBusy(false)}
@@ -50,6 +65,7 @@ function DraftEditor({template,version,editable}) {
       </div>}
       {!editable&&<p>Read-only version</p>}
       {editor?<EditorContent editor={editor}/>:<Loading/>}
+      <PlaceholderPicker editor={editor} fields={fields} change={setFields} editable={editable} busy={busy}/>
       {message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}
     </div>
   </div>
