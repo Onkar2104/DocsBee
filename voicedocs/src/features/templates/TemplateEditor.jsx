@@ -81,7 +81,7 @@ function DraftEditor({template,version,editable,admin,editMode,refresh}) {
     <TemplateVersionActions template={template} version={version} admin={admin} editMode={editMode} busy={busy} onWorking={setWorkflowBusy} refresh={refresh}/>
   </div>
 }
-function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
+function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusyChange}) {
   const [content,setContent]=useState(version.original_content_html ?? version.content_html)
   const [formatted,setFormatted]=useState(version.formatted_content_html ?? '')
   const [formattedFrom,setFormattedFrom]=useState(version.original_content_html ?? version.content_html)
@@ -100,9 +100,10 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
   const [baseline,setBaseline]=useState(snapshot)
   const dirty=editable&&snapshot!==baseline
   useEffect(()=>{
-    onDirtyChange(dirty||busy||dictating)
-    return ()=>onDirtyChange(false)
-  },[dirty,busy,dictating,onDirtyChange])
+    onDirtyChange(dirty)
+    onBusyChange(busy||dictating)
+    return ()=>{onDirtyChange(false);onBusyChange(false)}
+  },[dirty,busy,dictating,onDirtyChange,onBusyChange])
   useEffect(()=>{
     if(!dirty&&!busy&&!dictating)return
     const warn=event=>{event.preventDefault();event.returnValue=''}
@@ -110,7 +111,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
       if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
       const link=event.target instanceof Element?event.target.closest('a[href]'):null
       if(!link||link.target==='_blank'||link.hasAttribute('download')||link.href===window.location.href)return
-      if(!window.confirm('Leave this template? Unsaved changes may be lost.')){
+      if(busy||dictating||!window.confirm('Leave this template? Unsaved changes may be lost.')){
         event.preventDefault()
         event.stopPropagation()
       }
@@ -232,10 +233,22 @@ export default function TemplateEditor({templateId,admin,editMode}){
   const [revision,setRevision]=useState(0)
   const [notice,setNotice]=useState('')
   const [workspaceDirty,setWorkspaceDirty]=useState(false)
+  const [workspaceBusy,setWorkspaceBusy]=useState(false)
   const [creatingRevision,setCreatingRevision]=useState(false)
   const [revisionError,setRevisionError]=useState('')
   const revisionPending=useRef(false)
-  const confirmSwitch=message=>!revisionPending.current&&(!workspaceDirty||window.confirm(message))
+  const confirmSwitch=message=>!revisionPending.current&&!workspaceBusy&&(!workspaceDirty||window.confirm(message))
+  useEffect(()=>{
+    if(!creatingRevision)return
+    const warn=event=>{event.preventDefault();event.returnValue=''}
+    const guard=event=>{
+      const link=event.target instanceof Element?event.target.closest('a[href]'):null
+      if(link&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey&&link.target!=='_blank'&&!link.hasAttribute('download')&&link.href!==window.location.href){event.preventDefault();event.stopPropagation()}
+    }
+    window.addEventListener('beforeunload',warn)
+    document.addEventListener('click',guard,true)
+    return()=>{window.removeEventListener('beforeunload',warn);document.removeEventListener('click',guard,true)}
+  },[creatingRevision])
   const [language,setLanguage]=useState('')
   const key=JSON.stringify([templateId,admin,page,revision,language])
   useEffect(()=>{
@@ -270,13 +283,13 @@ export default function TemplateEditor({templateId,admin,editMode}){
     <h2>{template.name}</h2><p>{template.status} · {template.template_kind}</p>
     {notice&&<p role="status">{notice}</p>}
     {revisionError&&<p role="alert">{revisionError}</p>}
-    {canRevise&&<button type="button" disabled={creatingRevision} onClick={editTemplate}>{creatingRevision?'Creating draft…':'Edit Template'}</button>}
+    {canRevise&&<button type="button" disabled={creatingRevision||workspaceBusy} onClick={editTemplate}>{creatingRevision?'Creating draft…':'Edit Template'}</button>}
     {creatingRevision&&<WorkspaceActivity title="Creating template revision" message="Creating an editable draft…"/>}
-    <label>Filter versions by language <input maxLength={35} value={language} disabled={creatingRevision} onChange={e=>{if(confirmSwitch('Change language filter? Unsaved edits will be discarded.')){setLanguage(e.target.value);setPage(1);setSelected(null)}}} placeholder="All languages"/></label>
-    {version?<><label>Version <select value={version.id} disabled={creatingRevision} onChange={e=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
+    <label>Filter versions by language <input maxLength={35} value={language} disabled={creatingRevision||workspaceBusy} onChange={e=>{if(confirmSwitch('Change language filter? Unsaved edits will be discarded.')){setLanguage(e.target.value);setPage(1);setSelected(null)}}} placeholder="All languages"/></label>
+    {version?<><label>Version <select value={version.id} disabled={creatingRevision||workspaceBusy} onChange={e=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
       {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {versionStatus(v)}</option>)}
     </select></label>
-    {template.template_scope==='custom' ? <CustomWorkspace key={version.id+':'+editable} template={template} version={version} editable={editable} onDirtyChange={setWorkspaceDirty} refresh={message=>{setNotice(message);setRevision(v=>v+1)}}/> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
+    {template.template_scope==='custom' ? <CustomWorkspace key={version.id+':'+editable} template={template} version={version} editable={editable} onDirtyChange={setWorkspaceDirty} onBusyChange={setWorkspaceBusy} refresh={message=>{setNotice(message);setRevision(v=>v+1)}}/> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
     <section className="cm-panel" aria-label="Version history">
       <h3>Version history</h3>
       <p>Activated and published versions are retained for existing cases.</p>
@@ -284,11 +297,12 @@ export default function TemplateEditor({templateId,admin,editMode}){
         <div className="cm-row">
           <strong>Version {v.version_number} · {v.language_code}</strong>
           <span>{versionStatus(v)}{template.status==='published'&&versions.latest_usable_versions?.[v.language_code]===v.version_number?' · Latest available':''}</span>
-          <button type="button" disabled={creatingRevision||v.id===version?.id} onClick={()=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(v.id)}}>{v.id===version?.id?'Viewing':'View version'}</button>
+          <button type="button" disabled={creatingRevision||workspaceBusy||v.id===version?.id} onClick={()=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(v.id)}}>{v.id===version?.id?'Viewing':'View version'}</button>
         </div>
         <p>Created: {versionDate(v.created_at)}{(v.activated_at||v.published_at)&&<> · Available since: {versionDate(v.activated_at||v.published_at)}</>}</p>
       </div>)}
     </section>
+    {(workspaceBusy||creatingRevision)&&<p role="status">Finish the active operation before switching versions or leaving the workspace.</p>}
     <Pager page={page} pagination={versions.pagination} change={next=>{if(confirmSwitch('Change version page? Unsaved edits will be discarded.')){setSelected(null);setPage(next)}}}/>
   </>
 }
