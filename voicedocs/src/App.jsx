@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext.jsx'
 import ProtectedRoute from './components/ProtectedRoute'
 import PaymentsPage from './pages/PaymentsPage'
 import EmployeesPage from './pages/EmployeesPage'
+import TemplatesPage from './pages/TemplatesPage'
 import CasesPage from './pages/CasesPage'
 import ClientsPage from './pages/ClientsPage'
 import ClientDetailPage from './pages/ClientDetailPage'
@@ -31,6 +32,10 @@ function App() {
           <Route path="/employees" element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>} />
           <Route path="/cases" element={<ProtectedRoute><CasesPage /></ProtectedRoute>} />
           <Route path="/cases/:caseId" element={<ProtectedRoute><CasesPage /></ProtectedRoute>} />
+          <Route path="/templates" element={<ProtectedRoute><TemplatesPage /></ProtectedRoute>} />
+          <Route path="/templates/new" element={<ProtectedRoute><TemplatesPage mode="create" /></ProtectedRoute>} />
+          <Route path="/templates/:templateId" element={<ProtectedRoute><TemplatesPage mode="view" /></ProtectedRoute>} />
+          <Route path="/templates/:templateId/edit" element={<ProtectedRoute><TemplatesPage mode="edit" /></ProtectedRoute>} />
           <Route path="/clients" element={<ProtectedRoute><ClientsPage /></ProtectedRoute>} />
           <Route path="/clients/:clientId" element={<ProtectedRoute><ClientDetailPage /></ProtectedRoute>} />
           <Route path="/documents" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
