@@ -10,6 +10,7 @@ import PlaceholderPicker from './PlaceholderPicker'
 import RichTextEditor from '../../components/RichTextEditor'
 import VoiceDictation from '../../components/VoiceDictation'
 import WorkspaceActionButton from '../../components/WorkspaceActionButton'
+import DocumentContentTabs from '../../components/DocumentContentTabs'
 import { saveTemplateWorkspace } from './templatesApi'
 
 const tools = [
@@ -81,6 +82,9 @@ function DraftEditor({template,version,editable,admin,editMode,refresh}) {
 }
 function CustomWorkspace({template,version,editable,refresh}) {
   const [content,setContent]=useState(version.original_content_html ?? version.content_html)
+  const [formatted,setFormatted]=useState(version.formatted_content_html ?? '')
+  const [tab,setTab]=useState(version.active_content_variant==='formatted'&&version.formatted_content_html?'formatted':'original')
+  const [activeVariant,setActiveVariant]=useState(version.active_content_variant==='formatted'&&version.formatted_content_html?'formatted':'original')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const pending=useRef(false)
@@ -94,14 +98,16 @@ function CustomWorkspace({template,version,editable,refresh}) {
     if(!options.alreadyInserted)insertTranscript(transcript)
   }
   async function save(){
-    if(!editable||pending.current||!editorRef.current?.getText().trim())return
+    if(!editable||pending.current)return
+    const hasText=html=>Boolean(new DOMParser().parseFromString(html,'text/html').body.textContent.trim())
+    if(!hasText(content)||(activeVariant==='formatted'&&!hasText(formatted))){setError('Enter template content before saving.');return}
     pending.current=true;setBusy(true);setError('')
     try {
       const result=await saveTemplateWorkspace(template.id,{
         version_id:version.id,language_code:version.language_code,
-        original_content_html:editorRef.current.getHTML(),
-        formatted_content_html:version.formatted_content_html ?? null,
-        active_content_variant:'original',
+        original_content_html:content,
+        formatted_content_html:formatted||null,
+        active_content_variant:activeVariant,
       })
       if(result.activated)refresh()
       else setError('Draft saved, but automatic analysis failed. Save again to retry.')
@@ -117,8 +123,15 @@ function CustomWorkspace({template,version,editable,refresh}) {
     </div>
     {busy&&<p role="status">Saving and analyzing template…</p>}
     {error&&<p role="alert">{error}</p>}
-    {editable&&!busy&&<VoiceDictation defaultLanguage={version.language_code} onTranscript={handleTranscript} onLiveTranscript={insertTranscript}/>}
-    <RichTextEditor value={content} onChange={setContent} editorRef={editorRef} editable={editable&&!busy} templateMode documentMode="legal" placeholder="Start writing your template…"/>
+    <DocumentContentTabs activeTab={tab} onChange={next=>{if(!pending.current)setTab(next)}} originalLabel="Template Document"/>
+    {editable&&<label>Use for case creation <select value={activeVariant} disabled={busy} onChange={e=>setActiveVariant(e.target.value)}>
+      <option value="original">Template Document</option>
+      <option value="formatted" disabled={!formatted}>Formatted Version</option>
+    </select></label>}
+    {editable&&!busy&&tab==='original'&&<VoiceDictation defaultLanguage={version.language_code} onTranscript={handleTranscript} onLiveTranscript={insertTranscript}/>}
+    {tab==='original'?<RichTextEditor key="original" value={content} onChange={setContent} editorRef={editorRef} editable={editable&&!busy} templateMode documentMode="legal" placeholder="Start writing your template…"/>:
+      formatted?<RichTextEditor key="formatted" value={formatted} onChange={setFormatted} editable={editable&&!busy} templateMode documentMode="legal"/>:
+      <p>No formatted version yet. AI formatting will be available in the next integration step.</p>}
   </div>
 }
 export default function TemplateEditor({templateId,admin,editMode}){
