@@ -41,6 +41,8 @@ export default function DashboardPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [legalCategory, setLegalCategory] = useState('')
   const [documentType, setDocumentType] = useState('')
+  const [caseId, setCaseId] = useState('')
+  const [caseLabel, setCaseLabel] = useState('')
   const [availableFilters, setAvailableFilters] = useState({ legal_categories: [], document_types: [] })
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
@@ -64,7 +66,7 @@ export default function DashboardPage() {
     setIsLoading(true)
     setError('')
     try {
-      const result = await fetchDocuments(currentSection, page, 10, { search: debouncedSearch, legalCategory, documentType })
+      const result = await fetchDocuments(currentSection, page, 10, { search: debouncedSearch, legalCategory, documentType, caseId })
       setDocuments(Array.isArray(result?.items) ? result.items : Array.isArray(result) ? result : [])
       setPagination(result?.pagination || { page: 1, total_pages: 1, total_records: Array.isArray(result) ? result.length : 0, has_next: false, has_previous: false })
       setAvailableFilters(result?.filters || { legal_categories: [], document_types: [] })
@@ -73,7 +75,7 @@ export default function DashboardPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [currentSection, page, debouncedSearch, legalCategory, documentType])
+  }, [currentSection, page, debouncedSearch, legalCategory, documentType, caseId])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 350)
@@ -206,8 +208,8 @@ export default function DashboardPage() {
                   <span>Search by title or words inside a document</span>
                 </div>
               </div>
-              {(search || legalCategory || documentType) && (
-                <button className="clear-document-filters" type="button" onClick={() => { setSearch(''); setDebouncedSearch(''); setLegalCategory(''); setDocumentType(''); setPage(1) }}>
+              {(search || legalCategory || documentType || caseId) && (
+                <button className="clear-document-filters" type="button" onClick={() => { setSearch(''); setDebouncedSearch(''); setLegalCategory(''); setDocumentType(''); setCaseId(''); setCaseLabel(''); setPage(1) }}>
                   <X size={14} /> Clear all
                 </button>
               )}
@@ -233,6 +235,7 @@ export default function DashboardPage() {
                 </select>
               </label>
             </div>
+            {caseId && <p>Case: {caseLabel} <button type="button" onClick={() => { setCaseId(''); setCaseLabel(''); setPage(1) }}>Clear case filter</button></p>}
             <div className="document-query-footer">
               <span>{isLoading ? 'Updating results…' : `${pagination.total_records} ${pagination.total_records === 1 ? 'document' : 'documents'} found`}</span>
               <span>Search applies across all pages</span>
@@ -246,8 +249,8 @@ export default function DashboardPage() {
           ) : visibleDocuments.length === 0 ? (
             <div className="documents-empty">
               <span className="empty-icon"><Files size={25} /></span>
-              <h3>{search || legalCategory || documentType ? 'No matching documents' : activeSection === 'my' ? 'No documents yet' : activeSection === 'shared' ? 'Nothing shared with you yet' : 'No documents shared by you'}</h3>
-              <p>{search || legalCategory || documentType ? 'Try changing your search or filters.' : activeSection === 'my' ? 'Create your first document to get started.' : activeSection === 'shared' ? 'Documents shared with you by your teammates will appear here.' : 'Documents you have shared with teammates will appear here.'}</p>
+              <h3>{search || legalCategory || documentType || caseId ? 'No matching documents' : activeSection === 'my' ? 'No documents yet' : activeSection === 'shared' ? 'Nothing shared with you yet' : 'No documents shared by you'}</h3>
+              <p>{search || legalCategory || documentType || caseId ? 'Try changing your search or filters.' : activeSection === 'my' ? 'Create your first document to get started.' : activeSection === 'shared' ? 'Documents shared with you by your teammates will appear here.' : 'Documents you have shared with teammates will appear here.'}</p>
               {activeSection === 'my' && !search && <button className="primary-button empty-create-button" type="button" onClick={() => navigate('/documents/new')}><Plus size={16} /> Create your first document</button>}
             </div>
           ) : (
@@ -256,7 +259,7 @@ export default function DashboardPage() {
                 <article className="document-card" key={document.id}>
                   <div className="document-card-top">
                     <span className="document-icon"><FileText size={20} /></span>
-                    {(isAccountAdmin || document.owner_user_id === user?.id) && (
+                    {!document.is_primary_case_document && (document.can_delete ?? (isAccountAdmin || document.owner_user_id === user?.id)) && (
                       <button className="icon-button delete-button" type="button" onClick={() => handleDelete(document.id)} aria-label={`Delete ${document.title}`} title="Delete document">
                         <Trash2 size={16} />
                       </button>
@@ -265,6 +268,8 @@ export default function DashboardPage() {
                   <Link className="document-open-link" to={`/documents/${document.id}`} aria-label={`Open ${document.title}`}>
                     <h3>{document.title}</h3>
                   </Link>
+                  <p className="shared-by-label">{document.is_primary_case_document ? 'Primary document · Protected' : document.source_type === 'template' ? 'Supporting document' : document.source_type === 'blank_case' ? 'Blank document' : 'Document'}{document.document_language ? ' · ' + document.document_language.toUpperCase() : ''}</p>
+                  {document.case_id && <div className="shared-by-label"><span>{document.client_name} · </span><Link to={'/cases/' + document.case_id}>{document.case_title}</Link> <button type="button" className="secondary-button" onClick={() => { setCaseId(document.case_id); setCaseLabel(document.case_title); setPage(1) }}>Filter by case</button></div>}
                   <p className="document-preview">{getDocumentPreview(document.content) || (activeSection === 'my' ? 'No content yet. Open this document to add your notes.' : 'No content yet. Open this document to view it.')}</p>
                   <div className="document-card-footer">
                     <span><Clock3 size={14} /> {formatDate(document.updated_at)}</span>
