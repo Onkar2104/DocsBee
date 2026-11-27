@@ -84,6 +84,8 @@ function DraftEditor({template,version,editable,admin,editMode,refresh}) {
 function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
   const [content,setContent]=useState(version.original_content_html ?? version.content_html)
   const [formatted,setFormatted]=useState(version.formatted_content_html ?? '')
+  const [formattedFrom,setFormattedFrom]=useState(version.original_content_html ?? version.content_html)
+  const formattedStale=Boolean(formatted&&content!==formattedFrom)
   const [tab,setTab]=useState(version.active_content_variant==='formatted'&&version.formatted_content_html?'formatted':'original')
   const [activeVariant,setActiveVariant]=useState(version.active_content_variant==='formatted'&&version.formatted_content_html?'formatted':'original')
   const [busy,setBusy]=useState(false)
@@ -141,6 +143,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
       const result=await formatTemplateWorkspace(template.id,content)
       if(!result.formatted_content_html)throw new Error('No formatted content returned.')
       setFormatted(result.formatted_content_html)
+      setFormattedFrom(content)
       setTab('formatted')
       setActiveVariant('formatted')
     }catch(err){setError(getApiErrorMessage(err))}
@@ -168,6 +171,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
     if(!hasText(content)||(formatted&&!hasText(formatted))||(activeVariant==='formatted'&&!hasText(formatted))){setError('Enter non-empty content in each saved template version.');return}
     if([content,formatted].some(html=>html.length>200000)){setError('Each template version must be at most 200,000 characters.');return}
     if([content,formatted].some(html=>/[{}]/.test(new DOMParser().parseFromString(html,'text/html').body.textContent))){setError('Remove curly braces and internal placeholders. Fields are identified automatically.');return}
+    if(activeVariant==='formatted'&&formattedStale&&!window.confirm('The original template has changed since formatting. Save using the existing formatted version anyway?'))return
     pending.current=true;setBusy(true);setError('')
     try {
       const result=await saveTemplateWorkspace(template.id,{
@@ -198,6 +202,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange}) {
       {recovery==='failed'&&savedSnapshot===snapshot&&<button type="button" disabled={busy||dictating} onClick={()=>recover(true)}>Retry Analysis</button>}
     </div>}
     <DocumentContentTabs activeTab={tab} onChange={next=>{if(!pending.current&&!dictationRef.current)setTab(next)}} originalLabel="Template Document"/>
+    {editable&&formattedStale&&<p role="status">The original template has changed since formatting. Review or regenerate the formatted version before using it for cases.</p>}
     {editable&&<label>Use for case creation <select value={activeVariant} disabled={busy||dictating} onChange={e=>setActiveVariant(e.target.value)}>
       <option value="original">Template Document</option>
       <option value="formatted" disabled={!formatted}>Formatted Version</option>
