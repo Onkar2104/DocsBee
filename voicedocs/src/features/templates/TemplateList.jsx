@@ -7,7 +7,8 @@ import TemplateFilters from './TemplateFilters'
 import { emptyFilters } from './templateFiltersState'
 
 export default function TemplateList({ admin }) {
-  const [scope, setScope] = useState('system')
+  const [scope, setScope] = useState('')
+  const [showFilters, setShowFilters] = useState(false)
   const [filters, setFilters] = useState(emptyFilters)
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
@@ -21,7 +22,7 @@ export default function TemplateList({ admin }) {
   useEffect(() => {
     const controller = new AbortController()
     if (!languageValid) return () => controller.abort()
-    const timer = setTimeout(() => fetchTemplates({ ...filters, search: filters.search.trim(), language_code: filters.language_code.trim().toLowerCase(), page, template_scope: scope, include_managed: admin && scope === 'custom', signal: controller.signal })
+    const timer = setTimeout(() => fetchTemplates({ ...filters, search: filters.search.trim(), language_code: filters.language_code.trim().toLowerCase(), page, template_scope: scope || undefined, include_managed: admin && scope !== 'system', signal: controller.signal })
       .then(data => { if (!controller.signal.aborted) setResult({ key, data }) })
       .catch(error => { if (!controller.signal.aborted) setResult({ key, error: getApiErrorMessage(error) }) })
     , 300)
@@ -39,23 +40,26 @@ export default function TemplateList({ admin }) {
     finally { setBusy(false) }
   }
   return <>
-    <div className="cm-tabs" role="group" aria-label="Template scope">
-      {['system', 'custom'].map(value => <button key={value} type="button"
+    <label className="legal-library-search">Search templates<input type="search" maxLength={255} placeholder="Search templates..." value={filters.search} onChange={e=>changeFilters({...filters,search:e.target.value})}/></label>
+    <div className="cm-tabs legal-library-tabs" role="group" aria-label="Template scope">
+      {['', 'system', 'custom'].map(value => <button key={value} type="button"
         aria-pressed={scope === value} className={scope === value ? 'active' : ''}
         disabled={busy} onClick={() => { setScope(value); setPage(1); setActionError('') }}>
-        {value === 'system' ? 'System Templates' : 'Custom Templates'}
+        {value === '' ? 'All templates' : value === 'system' ? 'System' : 'Organization'}
       </button>)}
+      <button type="button" className="legal-filter-toggle" aria-expanded={showFilters} onClick={()=>setShowFilters(v=>!v)}>Filters{filtered?' · Active':''}</button>
     </div>
-    <TemplateFilters filters={filters} change={changeFilters} disabled={busy} />
+    {showFilters && <TemplateFilters filters={filters} change={changeFilters} disabled={busy} hideSearch />}
     {actionError && <p role="alert">{actionError}</p>}
     {!languageValid ? <p role="alert">Enter a valid language code, such as en, mr or hi.</p> : !current ? <Loading /> : current.error ? <div role="alert"><p>{current.error}</p>
       <button type="button" onClick={() => setRevision(v => v + 1)}>Retry</button></div> : <>
-      {current.data.items.length ? <div className="cm-grid">
+      {current.data.items.length ? <div className="cm-grid legal-library-grid">
         {current.data.items.map(template => <TemplateCard key={template.id} template={template}
           admin={admin} busy={busy} onArchive={archive} />)}
       </div> : <div className="cm-panel template-empty"><h2>No templates available</h2>
         <p>{filtered ? 'No templates match your filters. Try clearing or changing them.' : scope === 'system' ? 'Published system templates will appear here after legal review.' :
-          admin ? 'Create a custom template to get started.' : 'No published custom templates are available.'}</p></div>}
+          scope === 'custom' ? (admin ? 'Create a custom template to get started.' : 'No published custom templates are available.') : 'No templates are available for this account yet.'}</p>
+        {filtered ? <button type="button" onClick={()=>changeFilters({...emptyFilters})}>Clear filters</button> : scope && <button type="button" onClick={()=>{setScope('');setPage(1);setActionError('')}}>View all templates</button>}</div>}
       <p role="status">{current.data.pagination.total_records} matching templates</p>
       <Pager page={page} pagination={current.data.pagination} change={setPage} />
     </>}

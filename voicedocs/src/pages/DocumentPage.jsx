@@ -1,3 +1,4 @@
+import '../components/legal-workspace.css'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle } from 'lucide-react'
@@ -675,10 +676,10 @@ export default function DocumentPage() {
           />
         )}
         <div className="document-page-meta">
-          <div className="document-title-icon"><FileText size={21} /></div>
-          <div><p className="eyebrow">DOCUMENT WORKSPACE</p><h1>{isNewDocument ? 'Untitled document' : document.title}</h1></div>
+          <Link className="legal-back-link" to={document.case_id?'/cases/'+document.case_id:'/documents'} aria-label="Back"><ArrowLeft size={21}/></Link><div className="document-title-icon"><FileText size={21} /></div>
+          <div><h1>{isNewDocument ? 'Untitled document' : document.title}</h1><p className="legal-doc-subtitle">{document.is_primary_case_document?'Primary case document':isTemplateDocument?'Supporting document':'Document'}{document.template_completion_status?' · '+document.template_completion_status.replaceAll('_',' '):''}</p></div>
         </div>
-        <div className="document-editor-card">
+        <div className="document-editor-card legal-word-workspace">
           <div className="editor-toolbar">
             <span className="document-updated"><Clock3 size={14} /> Last updated {formatDate(document.updated_at)}</span>
             {!isNewDocument && (
@@ -691,7 +692,7 @@ export default function DocumentPage() {
                 <a className="icon-button" href={document.drive_web_view_link} target="_blank" rel="noreferrer" title="Open in Google Drive" aria-label="Open in Google Drive"><ExternalLink size={17} /></a>
               )}
               {!isNewDocument && canEdit && activeTab !== 'formatted' && (
-                <WorkspaceActionButton action="format" type="button" onClick={handleFormatDocument} disabled={isFormatting || !content.trim() || !legalSelectionIsValid} title={isFormatting ? 'Preparing document…' : isTemplateDocument ? 'Improve document' : formattingMode === 'legal' ? 'Draft legal document' : 'Draft or format document'} label={formattingMode === 'legal' ? 'Draft legal document' : 'Draft or format document'} />
+                <WorkspaceActionButton action="format" type="button" onClick={handleFormatDocument} disabled={isFormatting || !content.trim() || !legalSelectionIsValid} title={isFormatting ? 'Preparing document…' : isTemplateDocument ? 'Improve document' : formattingMode === 'legal' ? 'Draft legal document' : 'Draft or format document'} label={isTemplateDocument ? 'Improve document' : formattingMode === 'legal' ? 'Draft legal document' : 'Format document'} />
               )}
               {canEdit && (activeTab !== 'formatted' || isFormattedContentDirty) && (
                 <WorkspaceActionButton action="save" type="submit" form="document-editor-form" disabled={isSaving || !title.trim() || !legalSelectionIsValid} title={isSaving ? 'Saving document…' : activeTab === 'formatted' ? 'Save formatted document' : isNewDocument ? 'Create document' : 'Save document'} label={activeTab === 'formatted' ? 'Save formatted document' : isNewDocument ? 'Create document' : 'Save document'} />
@@ -710,7 +711,7 @@ export default function DocumentPage() {
                   aria-haspopup="menu"
                   disabled={Boolean(downloadFormat)}
                 >
-                  <Download size={17} />
+                  <Download size={17} /> <span>Export</span>
                 </button>
                 {isDownloadMenuOpen && (
                   <div className="document-download-menu" role="menu" aria-label="Choose download format">
@@ -800,7 +801,8 @@ export default function DocumentPage() {
             </div>
           )}
 
-          {!isNewDocument && document.is_primary_case_document && document.case_id && <CaseCompletionPanel key={document.id} document={document} user={user} dirty={content !== (document.content || '') || title !== document.title || isFormattedContentDirty || pendingRecordings.length > 0} disabled={isSaving || isFormatting || isBackingUp || isSavingVersion || isContinuingLegalDraft} onRefresh={loadDocument} onStatus={status=>setDocument(old=>({...old,template_completion_status:status}))}/>}
+          <div className="legal-editor-layout">
+          {!isNewDocument && document.is_primary_case_document && document.case_id && <details className="legal-case-sidebar" open><summary>Case details</summary><CaseCompletionPanel key={document.id} document={document} user={user} dirty={content !== (document.content || '') || title !== document.title || isFormattedContentDirty || pendingRecordings.length > 0} disabled={isSaving || isFormatting || isBackingUp || isSavingVersion || isContinuingLegalDraft} onRefresh={loadDocument} onStatus={status=>setDocument(old=>({...old,template_completion_status:status}))}/></details>}
           {canEdit ? (
             <form id="document-editor-form" onSubmit={handleSave} className="document-editor-form">
               {!isNewDocument && !isTemplateDocument && !isDocumentTypePanelOpen && (
@@ -959,6 +961,7 @@ export default function DocumentPage() {
               )}
             </div>
           )}
+          </div>
         </div>
       </section>
     </main>

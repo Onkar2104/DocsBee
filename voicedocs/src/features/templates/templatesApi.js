@@ -83,6 +83,6 @@ export const createTemplateRevision = (id, versionId) =>
   data(api.post(versionPath(id, versionId) + '/revision'))
 
 export const prepareCaseTemplate = (clientId, payload, signal) =>
-  data(api.post(clientCasesPath(clientId) + '/template-prepare', payload, {signal, timeout:120000}))
+  data(api.post(clientCasesPath(clientId) + '/template-prepare', payload, {signal, timeout:360000}))
 export const prepareSupportingTemplate = (caseId, payload, signal) =>
-  data(api.post(casePath(caseId) + '/supporting-documents/prepare', payload, {signal, timeout:120000}))
+  data(api.post(casePath(caseId) + '/supporting-documents/prepare', payload, {signal, timeout:360000}))
