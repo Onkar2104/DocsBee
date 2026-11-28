@@ -8,8 +8,8 @@ export const put = async (path, data) => (await api.put(path, data)).data
 export const members = async (page, search) => (await logsbeeApi.get('/users/assignment-members', { params: { page, page_size: 10, search } })).data
 export const member = async (id) => (await logsbeeApi.get('/users/membership/' + id)).data
 export function can(user, permission) {
-  return Boolean(user?.account_id && user?.account?.is_active && !user?.account?.is_deleted &&
-    ((user.role?.is_system_role && user.role?.name?.toLowerCase() === 'admin') || user.permission_codes?.includes(permission)))
+  return Boolean(user?.account_id && user?.account?.id === user.account_id && user?.account?.is_active && !user?.account?.is_deleted &&
+    ((user.role?.is_system_role === true && user.role?.name?.trim().toLowerCase() === 'admin') || user.permission_codes?.includes(permission)))
 }
 export function notify(type, title, message = '', category = 'general') {
   window.dispatchEvent(new CustomEvent('voicedocs:notification', { detail: { type, title, message, category } }))

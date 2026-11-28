@@ -21,7 +21,7 @@ function getErrorMessage(requestError) {
   return requestError?.message || 'Could not process this audio. Please try again.'
 }
 
-export default function VoiceDictation({ onTranscript, onLiveTranscript, defaultLanguage = 'en' }) {
+export default function VoiceDictation({ onTranscript, onLiveTranscript, onActivityChange, defaultLanguage = 'en' }) {
   const [language, setLanguage] = useState(defaultLanguage || 'en')
   const [englishLocale, setEnglishLocale] = useState('en-IN')
   const [previousDefaultLanguage, setPreviousDefaultLanguage] = useState(defaultLanguage)
@@ -30,6 +30,11 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, default
   const [isTranscribing, setIsTranscribing] = useState(false)
   const [, setPreview] = useState('')
   const [error, setError] = useState('')
+  const activityRef = useRef(false)
+  function setActivity(active) {
+    activityRef.current = active
+    onActivityChange?.(active)
+  }
   const recorderRef = useRef(null)
   const recognitionRef = useRef(null)
   const uploadInputRef = useRef(null)
@@ -103,10 +108,12 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, default
       setIsTranscribing(false)
       recorderRef.current = null
       recognitionRef.current = null
+      setActivity(false)
     }
   }
 
   async function startRecording(selectedMode) {
+    if (activityRef.current) return
     setError('')
     setPreview('')
     setMode(selectedMode)
@@ -129,6 +136,8 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, default
       return
     }
 
+    setActivity(true)
+    setIsTranscribing(true)
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -207,6 +216,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, default
 
       recorder.start(1000)
       setIsRecording(true)
+      setIsTranscribing(false)
       recognitionRef.current.start()
     } catch (requestError) {
       stoppingRef.current = true
@@ -218,6 +228,8 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, default
       recorderRef.current = null
       recognitionRef.current = null
       setIsRecording(false)
+      setIsTranscribing(false)
+      setActivity(false)
       setError(requestError.name === 'NotAllowedError'
         ? 'Microphone permission was denied. Allow microphone access and try again.'
         : requestError.message || 'Could not access the microphone. Check your device settings.')
@@ -236,13 +248,14 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, default
   async function handleAudioUpload(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
-    if (!file) return
+    if (!file || activityRef.current) return
     if (file.size > 25 * 1024 * 1024) {
       setError('Audio files must be 25 MB or smaller.')
       return
     }
     setError('')
     setPreview('')
+    setActivity(true)
     setIsTranscribing(true)
     try {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
@@ -269,6 +282,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, default
       setError(getErrorMessage(requestError))
     } finally {
       setIsTranscribing(false)
+      setActivity(false)
     }
   }
 

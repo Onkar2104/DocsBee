@@ -70,7 +70,7 @@ const TOOL_GROUPS = [
   ],
 ]
 
-export default function RichTextEditor({ value, onChange, editable = true, editorRef, placeholder = 'Start writing your document…', documentMode = 'general' }) {
+export default function RichTextEditor({ value, onChange, editable = true, editorRef, placeholder = 'Start writing your document…', documentMode = 'general', templateMode = false }) {
   const [initialContent] = useState(() => toEditorContent(value || ''))
   const imageInputRef = useRef(null)
   function handleImageSelected(event) {
@@ -121,11 +121,10 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ link: false }),
+      StarterKit.configure(templateMode ? { link: false, code: false, codeBlock: false, horizontalRule: false, heading: { levels: [1, 2, 3] }, trailingNode: false } : { link: false }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Placeholder.configure({ placeholder }),
-      Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true, HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer nofollow' } }),
-      UploadedImage,
+      ...(!templateMode ? [Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true, HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer nofollow' } }), UploadedImage] : []),
     ],
     content: initialContent,
     editable,
@@ -197,6 +196,7 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
               ))}
             </div>
           ))}
+          {!templateMode && <>
           <div className="rich-text-tool-group">
             <button type="button" className="rich-text-tool" title="Upload image" aria-label="Upload image" onMouseDown={(event) => event.preventDefault()} onClick={() => imageInputRef.current?.click()}><ImagePlus size={16} /></button>
             <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handleImageSelected} />
@@ -205,13 +205,14 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
             <button type="button" className={`rich-text-tool ${editor.isActive('link') ? 'active' : ''}`} title="Insert or edit link" aria-label="Insert or edit link" onMouseDown={(event) => event.preventDefault()} onClick={handleSetLink}><Link2 size={16} /></button>
             <button type="button" className="rich-text-tool" title="Remove link" aria-label="Remove link" disabled={!editor.isActive('link')} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().extendMarkRange('link').unsetLink().run()}><Unlink size={16} /></button>
           </div>
+          </>}
           <div className="rich-text-tool-group history-tools">
             <button type="button" className="rich-text-tool" title="Undo" aria-label="Undo" disabled={!editor.can().undo()} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16} /></button>
             <button type="button" className="rich-text-tool" title="Redo" aria-label="Redo" disabled={!editor.can().redo()} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().redo().run()}><Redo2 size={16} /></button>
           </div>
         </div>
       )}
-      <EditorContent editor={editor} />
+      <EditorContent className="tiptap-canvas" editor={editor} />
       {editable && <div className="rich-text-status"><span>{counts.words} words</span><span>{counts.characters} characters</span></div>}
     </div>
   )
