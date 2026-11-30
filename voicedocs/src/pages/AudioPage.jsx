@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AudioLines, Download, ExternalLink, LoaderCircle, RefreshCw, Trash2 } from 'lucide-react'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
+import StorageStatus, { getStorageStatus, needsBackup } from '../components/StorageStatus'
 import { backupRecording, deleteRecording, fetchRecordingContent, fetchRecordings } from '../features/recordings/recordingsApi'
 
 function formatBytes(value) {
@@ -116,17 +117,18 @@ export default function AudioPage() {
             <article className="audio-library-row" key={item.id}>
               <span className="recording-file-icon"><AudioLines size={18} /></span>
               <div className="recording-file-details"><strong>{item.file_name}</strong><span>{formatBytes(item.file_size)} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Date unavailable'}</span></div>
-              <span className={`backup-status ${item.backup_status === 'backed_up' ? 'backup-status-done' : 'backup-status-pending'}`}>
-  {item.backup_status === 'backed_up' ? 'Backed up to Drive' : 'Stored in VoiceDocs'}
-</span>
+              <div className="storage-status-group">
+                <StorageStatus item={item} label="Audio"/>
+                {item.transcript_backup_status&&item.transcript_backup_status!=='none'&&<StorageStatus label="Transcript" item={{backup_status:item.transcript_backup_status,storage_status:item.transcript_unavailable?'unavailable':undefined,content_expired_at:item.transcript_expired_at,fallback_created_at:item.transcript_fallback_created_at}}/>}
+              </div>
               <div className="recording-actions">
-                {item.backup_status !== 'backed_up' && (
+                {getStorageStatus(item)!=='expired' && (needsBackup(item)||item.transcript_backup_status==='not_backed_up') && (
   <button className="secondary-button" type="button" onClick={() => void backup(item)} disabled={Boolean(busy)}>
     {busy === item.id ? 'Backing up…' : 'Back up'}
   </button>
 )}
-<button className="icon-button" type="button" onClick={() => void play(item)} disabled={Boolean(busy)} title="Play"><ExternalLink size={16} /></button>
-                <button className="icon-button" type="button" onClick={() => void download(item)} disabled={Boolean(busy)} title="Download"><Download size={16} /></button>
+<button className="icon-button" type="button" onClick={() => void play(item)} disabled={Boolean(busy)||getStorageStatus(item)==='expired'} title="Play"><ExternalLink size={16} /></button>
+                <button className="icon-button" type="button" onClick={() => void download(item)} disabled={Boolean(busy)||getStorageStatus(item)==='expired'} title="Download"><Download size={16} /></button>
                 <button className="icon-button recording-delete" type="button" onClick={() => void remove(item)} disabled={Boolean(busy)} title="Delete"><Trash2 size={16} /></button>
                 {busy === item.id && <LoaderCircle className="spin-icon" size={15} />}
               </div>
