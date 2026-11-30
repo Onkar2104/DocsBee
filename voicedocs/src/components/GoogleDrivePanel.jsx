@@ -54,6 +54,18 @@ export default function GoogleDrivePanel() {
     }
   }
 
+  async function handleManualBackup() {
+    setBackupBusy(true)
+    setError('')
+    try {
+      setBackupResult(await backupPendingFiles(true))
+    } catch (requestError) {
+      setError(requestError.response?.data?.detail || 'Could not complete backup.')
+    } finally {
+      setBackupBusy(false)
+    }
+  }
+
   async function handleDisconnect() {
     if (!window.confirm('Disconnect Google Drive? Existing files will remain in your Google Drive.')) return
     setBusy('disconnect')
@@ -82,6 +94,8 @@ export default function GoogleDrivePanel() {
         )}
       </div>
       {error && <p className="alert alert-error" role="alert">{error}</p>}
+      {status.connected && <button className="secondary-button" type="button" disabled={backupBusy || loading || Boolean(busy)} onClick={handleManualBackup}>{backupBusy ? 'Backing up…' : 'Back up pending files'}</button>}
+      {backupResult?.canonical?.total > 0 && <p className="drive-muted" role="status">Content backups: {backupResult.canonical.backed_up} of {backupResult.canonical.total} completed; {backupResult.canonical.failed} failed.</p>}
       {backupBusy && <p className="drive-muted">Checking pending files and backing them up to Google Drive…</p>}
       {backupResult && backupResult.total > 0 && (
         <div className="drive-backup-results" aria-live="polite">
