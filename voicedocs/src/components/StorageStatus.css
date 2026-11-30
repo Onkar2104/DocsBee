@@ -1,0 +1,11 @@
+.storage-status{display:inline-flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:100%;min-width:0;color:var(--text-secondary,#667085);font-size:11px;line-height:1.4;vertical-align:middle}
+.storage-status-label{display:inline-flex;align-items:center;gap:5px;max-width:100%;font-weight:600;overflow-wrap:anywhere}
+.storage-status-label svg{flex:none}
+.storage-status small{font-size:10px;line-height:1.4;color:inherit;overflow-wrap:anywhere}
+.storage-status--drive,.storage-status--verified{color:#16805a}
+.storage-status--repository{color:#356bd6}
+.storage-status--pending{color:#986309}
+.storage-status--expired,.storage-status--urgent,.storage-status--unavailable{color:#b93838}
+.storage-status-group{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 14px;min-width:0}
+.storage-status-group>*{max-width:100%}
+@media(max-width:520px){.storage-status-group{gap:6px 10px}.storage-status{white-space:normal}}
