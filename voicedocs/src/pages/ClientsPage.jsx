@@ -8,7 +8,7 @@ import { Filters, Loading, Pager, RecordForm } from '../features/clients/ClientC
 import { useList } from '../features/clients/useList'
 import { getApiErrorMessage } from '../lib/api'
 import './clients.css'
-export const clientFields = [['first_name','First name','text',true],['last_name','Last name','text',true],['phone_number','Phone number','tel',true],['email','Email','email']]
+import { clientFields } from '../features/clients/clientFields'
 export default function ClientsPage() {
   const { user } = useAuth()
   const [page,setPage] = useState(1), [search,setSearch] = useState(''), [archived,setArchived] = useState('active'), [revision,refresh] = useState(0), [edit,setEdit] = useState(null), [busy,setBusy] = useState(false)
