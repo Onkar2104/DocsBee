@@ -915,7 +915,7 @@ export default function DocumentPage() {
                     <StorageStatus item={versions.find(version=>version.id===selectedVersionId)}/>
                     <div className="formatted-version-actions">
                       <button className="icon-button" type="button" onClick={handleFormatDocument} disabled={isFormatting || !content.trim()} title={isFormatting ? 'Preparing document…' : 'Format again'} aria-label="Format again"><Sparkles size={17} /></button>
-                      {canManage && selectedVersionId && needsBackup(versions.find((version) => version.id === selectedVersionId)) && (
+                      {canManage && selectedVersionId && versions.some((version) => version.id === selectedVersionId && getStorageStatus(version) !== 'expired' && (needsBackup(version) || version.backup_status === 'not_backed_up')) && (
                         <button className="icon-button" type="button" onClick={handleBackupFormattedVersion} disabled={isSavingVersion} title={isSavingVersion ? 'Backing up formatted version' : 'Back up formatted version'} aria-label="Back up formatted version"><Save size={17} /></button>
                       )}
                       {canManage && selectedVersionId && (
