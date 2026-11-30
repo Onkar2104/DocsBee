@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AudioLines, Download, ExternalLink, LoaderCircle, RefreshCw, Trash2 } from 'lucide-react'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
-import StorageStatus, { getStorageStatus, needsBackup } from '../components/StorageStatus'
+import StorageStatus from '../components/StorageStatus'
+import { getStorageStatus, needsBackup } from '../components/storageStatusUtils'
 import { backupRecording, deleteRecording, fetchRecordingContent, fetchRecordings } from '../features/recordings/recordingsApi'
 
 function formatBytes(value) {
