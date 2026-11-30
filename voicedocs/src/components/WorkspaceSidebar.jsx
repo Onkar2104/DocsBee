@@ -10,8 +10,8 @@ import { can } from '../features/clients/clientsApi'
 
 const links = [
   { to: '/', label: 'Home', icon: House, end: true },
-  { to: '/cases', label: 'Cases', icon: BriefcaseBusiness },
   { to: '/clients', label: 'Clients', icon: Users },
+  { to: '/cases', label: 'Cases', icon: BriefcaseBusiness },
   { to: '/templates', label: 'Templates', icon: Files },
   { to: '/payments', label: 'Payments', icon: Wallet },
   { to: '/employees', label: 'Employees', icon: Users },
