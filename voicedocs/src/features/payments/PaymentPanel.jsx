@@ -13,10 +13,10 @@ const schedules={once:'One-time',monthly:'Monthly',custom:'Custom installments',
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})
 export default function PaymentPanel({clientId,caseId,user,archived}){
  const admin=user?.role?.is_system_role&&user.role.name?.toLowerCase()==='admin'
+ const [mode,setMode]=useState(''),[revision,refresh]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const [credit,setCredit]=useState(null),[applyCredit,setApplyCredit]=useState(true),[manage,setManage]=useState(false)
  useEffect(()=>{if(!admin||archived)return;let active=true;paymentSummary({clientId}).then(data=>{if(active)setCredit({clientId,revision,amount:data.unallocated_credit})}).catch(()=>{if(active)setCredit(null)});return()=>{active=false}},[admin,archived,clientId,revision])
  const available=credit?.clientId===clientId&&credit.revision===revision?Number(credit.amount):0
- const [mode,setMode]=useState(''),[revision,refresh]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const [schedule,setSchedule]=useState('once'),[custom,setCustom]=useState([{amount:'',due_date:''}])
  const [allocations,setAllocations]=useState([]),[paymentAmount,setPaymentAmount]=useState('')
  const [requestKey,setRequestKey]=useState('')
