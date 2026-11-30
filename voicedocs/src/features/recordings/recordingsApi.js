@@ -57,9 +57,9 @@ export async function uploadBrowserRecording(formData, options = {}) {
 
 let pendingBackupPromise = null
 
-export async function backupPendingFiles() {
+export async function backupPendingFiles(manual = false) {
   if (pendingBackupPromise) return pendingBackupPromise
-  pendingBackupPromise = api.post('/google-drive/backup-pending', {}, { timeout: 0 })
+  pendingBackupPromise = api.post('/google-drive/backup-pending', {}, { timeout: 0, params: { manual } })
     .then((response) => {
       window.dispatchEvent(new CustomEvent('voicedocs:backup-result', { detail: response.data }))
       return response.data
