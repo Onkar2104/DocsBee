@@ -6,6 +6,7 @@ import PaymentNotifications from '../features/payments/PaymentNotifications'
 import { usePaymentNotifications } from '../features/payments/usePaymentNotifications'
 import { useRetentionNotices } from '../features/recordings/useRetentionNotices'
 import './BackgroundDraftNotification.css'
+import { useStorageClock } from './useStorageClock'
 import { AlertCircle, Bell, CheckCircle2, FileText, Info, LoaderCircle, X } from 'lucide-react'
 
 const DISMISS_AFTER_MS = 5000
@@ -310,9 +311,10 @@ function NotificationDock({paymentEnabled}) {
 }
 
 function StorageNotice({notice,busy,onRead,onDrive}){
+  const now=useStorageClock()
   const labels={document:'Document',formatted_version:'Formatted document',custom_template:'Custom template',audio:'Audio recording',transcript:'Audio transcript'}
   const expires=new Date(notice.expires_at)
-  const days=Math.max(0,Math.ceil((expires.getTime()-Date.now())/86400000))
+  const days=Math.max(0,Math.ceil((expires.getTime()-now)/86400000))
   return <article className={'voicedocs-history-item storage-history-notice '+(!notice.read_at?'storage-unread':'')}>
     <span className="voicedocs-history-icon storage-warning-icon"><AlertCircle size={17}/></span>
     <div>
