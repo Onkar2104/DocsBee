@@ -14,7 +14,7 @@ const links = [
   { to: '/cases', label: 'Cases', icon: BriefcaseBusiness },
   { to: '/templates', label: 'Templates', icon: Files },
   { to: '/payments', label: 'Payments', icon: Wallet },
-  { to: '/employees', label: 'Employees', icon: Users },
+  { to: '/employees', label: 'Users', icon: Users },
   { to: '/audio', label: 'Audio', icon: AudioLines },
   { to: '/drive', label: 'Google Drive', icon: HardDrive },
   { to: '/trash', label: 'Trash', icon: Trash2 },
