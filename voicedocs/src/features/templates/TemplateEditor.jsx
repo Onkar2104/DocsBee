@@ -13,7 +13,8 @@ import WorkspaceActionButton from '../../components/WorkspaceActionButton'
 import DocumentContentTabs from '../../components/DocumentContentTabs'
 import { saveTemplateWorkspace, formatTemplateWorkspace, createTemplateRevision } from './templatesApi'
 import WorkspaceActivity from '../../components/WorkspaceActivity'
-import StorageStatus, { getStorageStatus } from '../../components/StorageStatus'
+import StorageStatus from '../../components/StorageStatus'
+import { getStorageStatus } from '../../components/storageStatusUtils'
 
 const tools = [
   ['Paragraph', c=>c.setParagraph()], ['Heading 1', c=>c.toggleHeading({level:1})],
