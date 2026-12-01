@@ -1,5 +1,6 @@
-import { Link, useParams } from 'react-router-dom'
-import WorkspaceSidebar from '../components/WorkspaceSidebar'
+import { Link, useParams, useLocation } from 'react-router-dom'
+import { ArrowLeft, Plus } from 'lucide-react'
+import ClientsWorkspace from '../features/clients/ClientsWorkspace'
 import { useAuth } from '../context/useAuth'
 import { can } from '../features/clients/clientsApi'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
@@ -9,28 +10,25 @@ import TemplateList from '../features/templates/TemplateList'
 import './clients.css'
 import './templates.css'
 import '../components/legal-workspace.css'
+import './templatesRedesign.css'
 
 export default function TemplatesPage({ mode = 'list' }) {
   const { user } = useAuth()
   const { templateId } = useParams()
+  const location = useLocation()
+  const admin = isOrganizationAdmin(user)
   const allowed = can(user, 'cases.view') &&
-    (mode !== 'create' && mode !== 'edit' || isOrganizationAdmin(user))
-  const heading = { list: 'Templates', create: 'Create template', view: 'View template', edit: 'Edit template' }[mode]
-  return (
-    <main className="workspace-with-sidebar">
-      <WorkspaceSidebar />
-      <section className="workspace-page cm legal-template-workspace">
-        <header className="workspace-page-heading legal-library-header"><div>
-          <h1>{heading}</h1>
-          <p>Browse and manage legal document templates.</p></div>
-          {allowed && mode === 'list' && isOrganizationAdmin(user) && <Link className="primary-button" to="/templates/new">+ Create template</Link>}
-        </header>
-        {!allowed ? <p role="alert">You do not have permission to access this template workspace.</p> : <>
-          {mode !== 'list' && <Link to="/templates">Back to templates</Link>}
-          {mode === 'list' ? <TemplateList admin={isOrganizationAdmin(user)} /> :
-            mode === 'create' ? <TemplateCreateForm /> : <TemplateEditor key={templateId} templateId={templateId} admin={isOrganizationAdmin(user)} editMode={mode === 'edit'} />}
-        </>}
-      </section>
-    </main>
-  )
+    (mode !== 'create' && mode !== 'edit' || admin)
+  const backTo = typeof location.state?.librarySearch === 'string' && location.state.librarySearch.startsWith('?')
+    ? '/templates' + location.state.librarySearch : '/templates'
+  return <ClientsWorkspace title="Templates" contentClassName="legal-template-workspace vt-workspace">
+    {mode !== 'list' && <Link className="vt-back" to={backTo}><ArrowLeft size={17}/> Back to templates</Link>}
+    {mode === 'list' && <header className="vc-heading vt-heading"><div><h1>Templates</h1><p>Browse and manage reusable legal document templates.</p></div>
+      {allowed && admin && <Link className="primary-button" to="/templates/new" state={{librarySearch:location.search}}><Plus size={17}/> Create template</Link>}
+    </header>}
+    {!allowed ? <p role="alert">You do not have permission to access this template workspace.</p> :
+      mode === 'list' ? <TemplateList admin={admin}/> :
+      mode === 'create' ? <TemplateCreateForm backTo={backTo}/> :
+      <TemplateEditor key={templateId+':'+mode} templateId={templateId} admin={admin} editMode={mode === 'edit'} librarySearch={location.state?.librarySearch}/>}
+  </ClientsWorkspace>
 }
