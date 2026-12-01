@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FileText, Plus, Download, Archive } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ProfileActions from './ProfileActions'
 import { api, getApiErrorMessage } from '../../lib/api'
-import { can, post, notify } from './clientsApi'
+import { can, get, post, notify } from './clientsApi'
 import { Loading, Pager } from './ClientControls'
 import { useList } from './useList'
 import { useMore } from './useMore'
@@ -48,6 +48,24 @@ export default function SupportingFiles({client,user,compact=false,profileLayout
   const paged=useList((!compact||profileLayout)&&can(user,'client_files.view')?path:null,page,'','all',revision)
   const more=useMore(compact&&!profileLayout&&can(user,'client_files.view')?path:null,revision,'all')
   const data=compact&&!profileLayout?more:paged
+  // File metadata contains case_id but not necessarily the case name.
+  // Resolve only the distinct visible cases on the current page, using the
+  // same permission-scoped case API as the existing case detail screen.
+  const caseIds=profileLayout&&can(user,'cases.view')&&!data.loading&&!data.error
+    ?[...new Set(data.items.filter(item=>item.case_id&&!item.case_title).map(item=>item.case_id))].sort():[]
+  const caseKey=JSON.stringify(caseIds)
+  const [caseNames,setCaseNames]=useState(null)
+  useEffect(()=>{
+    const ids=JSON.parse(caseKey)
+    if(!ids.length)return
+    let active=true
+    Promise.all(ids.map(async id=>{
+      try{const item=await get('/cases/'+id);return [id,item.case_title||'']}
+      catch{return [id,'']}
+    })).then(entries=>{if(active)setCaseNames({key:caseKey,revision,names:Object.fromEntries(entries)})})
+    return()=>{active=false}
+  },[caseKey,revision])
+  const resolvedNames=caseNames?.key===caseKey&&caseNames.revision===revision?caseNames.names:{}
   async function download(item) {
     setBusy(item.id)
     try {
@@ -72,7 +90,7 @@ export default function SupportingFiles({client,user,compact=false,profileLayout
       <div className="vp-records"><div className="vp-file-head"><span>File name</span><span>Association</span><span>Storage</span><span>Actions</span></div>
       {data.items.map(item=><article className="vp-file-row" key={item.id}>
         <div className="vp-record-main"><span className="vp-record-icon"><FileText size={19}/></span><div><strong>{item.filename}</strong><small>{categories[item.category]||item.category} · {(item.file_size/1024/1024).toFixed(2)} MB</small><small>{new Date(item.created_at).toLocaleDateString('en-IN')}</small></div></div>
-        <div className="vp-file-association">{item.case_id?can(user,'cases.view')?<Link to={'/cases/'+item.case_id}>{item.case_title||'Case file'}</Link>: 'Case file':'Client file'}</div>
+        <div className="vp-file-association">{item.case_id?can(user,'cases.view')&&(item.case_title||resolvedNames[item.case_id])?<Link to={'/cases/'+item.case_id}>{item.case_title||resolvedNames[item.case_id]}</Link>:'Case file':'Client file'}</div>
         <div className="vp-file-storage"><span className={'vp-status '+(item.backup_status==='backed_up'?'vp-green':'vp-amber')}>{item.backup_status==='backed_up'?'Backed up':'Encrypted DB'}</span>{item.is_archived&&<small>Archived</small>}</div>
         {(!item.is_archived||can(user,'client_files.manage')&&!client.is_archived)&&<ProfileActions label={'Actions for '+item.filename}>
           {!item.is_archived&&<button type="button" disabled={Boolean(busy)} onClick={()=>download(item)}><Download size={15}/> {busy===item.id?'Working…':'Download'}</button>}
