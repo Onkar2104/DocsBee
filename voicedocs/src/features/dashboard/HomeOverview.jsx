@@ -6,7 +6,6 @@ import { isOrganizationAdmin } from '../current-user/isOrganizationAdmin'
 import { fetchDocuments } from '../documents/documentsApi'
 import { paymentSummary } from '../payments/paymentsApi'
 import { getApiErrorMessage } from '../../lib/api'
-import CaseCreationForm from '../cases/CaseCreationForm'
 import { RecordForm } from '../clients/ClientControls'
 import { clientFields } from '../clients/clientFields'
 import RecordPaymentDialog from '../payments/RecordPaymentDialog'
@@ -85,12 +84,11 @@ export default function HomeOverview({ user, onDocumentsRefresh, documentRevisio
         createLabel="Add new client" onCreate={createClient ? () => setModal('client') : undefined}/>}
       {(cases || createCase) && <Metric icon={BriefcaseBusiness} label="Active cases" result={result('cases')} to="/cases"
         tone="gold" note="Active cases" retry={retry} canView={cases} linkLabel="View cases"
-        createLabel="Create new case" onCreate={createCase ? () => setModal('case') : undefined}/>}
+        createLabel="Create new case" onCreate={createCase ? () => navigate('/cases/new',{state:{fromHome:true}}) : undefined}/>}
       {admin && <Metric icon={Wallet} label="Total received" result={result('payments')} to="/payments"
         tone="purple" note="Recorded payments" retry={retry} getValue={data => money(data?.total_received)} monetary
         linkLabel="View payments" createLabel="Record new payment" onCreate={() => setModal('payment')}/>}
     </div>
-    {modal==='case' && createCase && <CaseCreationForm user={user} close={() => setModal('')} saved={item => {setModal('');refresh();notify('success','Case saved',item.case_title)}}/>}
     {modal==='client' && createClient && <RecordForm title="Add client" initial={{}} fields={clientFields} initialPayments={admin} close={() => setModal('')} submit={async payload => {await post('/clients/',payload);refresh();notify('success','Client saved')}}/>}
     {modal==='payment' && admin && <RecordPaymentDialog close={() => setModal('')} changed={refresh}/>}
   </>
