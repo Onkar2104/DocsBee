@@ -4,7 +4,7 @@ import InitialPaymentFields from '../payments/InitialPaymentFields'
 import { initialPaymentPayload } from '../payments/paymentUtils'
 import { isOrganizationAdmin } from '../current-user/isOrganizationAdmin'
 import { can, members } from '../clients/clientsApi'
-import { Loading } from '../clients/ClientControls'
+import { Loading, Pager } from '../clients/ClientControls'
 import { getApiErrorMessage } from '../../lib/api'
 import CaseClientSearch from './CaseClientSearch'
 import { RecordForm } from '../clients/ClientControls'
@@ -26,11 +26,11 @@ const fields=[['case_title','Case title','text',true],['case_type','Case type','
 
 
 function LawyerPicker({selected,onChange,disabled}){
- const [search,setSearch]=useState(''),[page,setPage]=useState(1),[result,setResult]=useState({key:'',items:[],page:0,next:false,error:''})
- const key=search
- useEffect(()=>{let active=true;members(page,search).then(data=>{if(active)setResult(old=>({key,page,items:[...new Map([...(page>1&&old.key===key?old.items:[]),...data.items].map(u=>[u.id,u])).values()],next:data.pagination.has_next,error:''}))}).catch(e=>{if(active)setResult(old=>({key,page,items:old.key===key?old.items:[],next:false,error:getApiErrorMessage(e)}))});return()=>{active=false}},[page,search,key])
- const rows=result.key===key?result.items:[],loading=result.key!==key||result.page!==page
- return <fieldset className="case-lawyer-picker" disabled={disabled}><legend>Select lawyers</legend><input className="case-lawyer-search" aria-label="Search lawyers" placeholder="Search by name or email" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/><div className="case-lawyer-options">{rows.map(u=>{const eligible=u.can_view_clients&&u.can_view_cases;return <label className="case-lawyer-choice" key={u.id}><input type="checkbox" disabled={!eligible||(!selected.some(x=>x.id===u.id)&&selected.length>=50)} checked={selected.some(x=>x.id===u.id)} onChange={e=>onChange(e.target.checked?[...selected,u]:selected.filter(x=>x.id!==u.id))}/><span className="case-choice-avatar">{(u.first_name||'?')[0]}{(u.last_name||'')[0]}</span><span className="case-choice-details"><strong>{u.first_name} {u.last_name}</strong><small>{u.role_name||'User'}</small>{!eligible&&<small className="case-choice-warning">Requires client and case viewing permissions</small>}</span></label>})}{loading&&<Loading/>}{!loading&&!rows.length&&!result.error&&<p>No matching lawyers.</p>}{result.error&&<p role="alert">{result.error}</p>}</div>{!loading&&result.next&&<button type="button" className="case-secondary" onClick={()=>setPage(p=>p+1)}>Load more lawyers</button>}<div className="case-selection-summary">{selected.length} selected{selected.length>0&&<span> · {selected.map(u=>u.first_name+' '+u.last_name).join(', ')}</span>}</div></fieldset>
+ const [search,setSearch]=useState(''),[page,setPage]=useState(1),[result,setResult]=useState({key:'',items:[],page:0,pagination:{},error:''}),[retry,setRetry]=useState(0)
+ const key=JSON.stringify([search,retry])
+ useEffect(()=>{let active=true;members(page,search).then(data=>{if(active)setResult({key,page,items:data.items,pagination:data.pagination,error:''})}).catch(e=>{if(active)setResult({key,page,items:[],pagination:{},error:getApiErrorMessage(e)})});return()=>{active=false}},[page,search,key])
+ const loading=result.key!==key||result.page!==page,rows=loading?[]:result.items
+ return <fieldset className="case-lawyer-picker" disabled={disabled}><legend>Select lawyers</legend><input className="case-lawyer-search" aria-label="Search lawyers" placeholder="Search by name or email" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/><div className="case-lawyer-options">{rows.map(u=>{const eligible=u.can_view_clients&&u.can_view_cases;return <label className="case-lawyer-choice" key={u.id}><input type="checkbox" disabled={!eligible||(!selected.some(x=>x.id===u.id)&&selected.length>=50)} checked={selected.some(x=>x.id===u.id)} onChange={e=>onChange(e.target.checked?[...selected,u]:selected.filter(x=>x.id!==u.id))}/><span className="case-choice-avatar">{(u.first_name||'?')[0]}{(u.last_name||'')[0]}</span><span className="case-choice-details"><strong>{u.first_name} {u.last_name}</strong><small>{u.role_name||'User'}</small>{!eligible&&<small className="case-choice-warning">Requires client and case viewing permissions</small>}</span></label>})}{loading&&<Loading/>}{!loading&&!rows.length&&!result.error&&<p>No matching lawyers.</p>}{!loading&&result.error&&<p role="alert">{result.error} <button type="button" onClick={()=>setRetry(v=>v+1)}>Retry</button></p>}</div>{!loading&&!result.error&&<div className="case-lawyer-pages"><Pager page={page} pagination={result.pagination} change={setPage}/></div>}<div className="case-selection-summary">{selected.length} selected{selected.length>0&&<span> · {selected.map(u=>u.first_name+' '+u.last_name).join(', ')}</span>}</div></fieldset>
 }
 
 export default function CaseCreationForm({user,close,saved,initialClient=null}){
