@@ -22,7 +22,7 @@ import { uploadBrowserRecording } from '../features/recordings/recordingsApi'
 
 
 function versionLabel(version) {
-  const labels = { pre_template_refresh: 'Preserved manual edits', template_improvement: 'AI improvement', ai_format: 'AI formatting', manual_save: 'Manual save' }
+  const labels = { pre_template_refresh: 'Preserved manual edits', template_improvement: 'AI improvement', template_local_format: 'Local formatting', ai_format: 'AI formatting', manual_save: 'Manual save' }
   return 'Version ' + version.version_number + ' · ' + (labels[version.version_source] || 'Saved version')
 }
 
@@ -373,7 +373,9 @@ export default function DocumentPage() {
       setVersions(versionData.items || [])
       setActiveTab('formatted')
       setIsDocumentTypePanelOpen(false)
-      publishDraftProgress(100, 'Your document is ready.')
+      const usedLocalFormatting = result.formatting_method === 'local'
+      if (usedLocalFormatting) setNotice('AI layout was unavailable or unsuitable. Saved a local formatting version with the original wording and existing rich layout preserved.')
+      publishDraftProgress(100, usedLocalFormatting ? 'Local formatting is ready.' : 'Your document is ready.')
       const backupPending = result.backup_status !== 'backed_up'
       draftFinishedEventRef.current = true
       window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
