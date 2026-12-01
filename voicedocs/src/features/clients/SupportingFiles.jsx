@@ -97,7 +97,7 @@ export default function SupportingFiles({client,user,compact=false,profileLayout
           {can(user,'client_files.manage')&&!client.is_archived&&<button type="button" disabled={Boolean(busy)} onClick={()=>archive(item)}><Archive size={15}/> {item.is_archived?'Restore':'Archive'}</button>}
         </ProfileActions>}
       </article>)}{!data.items.length&&<p className="vp-empty">No supporting files found.</p>}</div>
-      <Pager page={page} pagination={data.pagination} change={setPage}/>
+      <Pager profileLayout recordCount={data.items.length} page={page} pagination={data.pagination} change={setPage}/>
     </>}</>:<p>You do not have permission to view supporting files.</p>}
     {upload&&<UploadForm client={client} user={user} close={()=>setUpload(false)} saved={()=>{setPage(1);refresh(v=>v+1)}}/>}
   </section>
