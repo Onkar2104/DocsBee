@@ -23,16 +23,29 @@ export async function fetchRecordings(page = 1, pageSize = 10) {
 }
 
 export async function backupRecording(recordingId) {
-  const response = await api.post(`/recordings/${recordingId}/backup`)
+  const response = await api.post(`/recordings/${recordingId}/backup`, {}, { timeout: 120000 })
+  window.dispatchEvent(new CustomEvent('voicedocs:backup-completed'))
   return response.data
 }
 
-export async function fetchRecordingContent(recordingId) {
-  const response = await api.get(`/recordings/${recordingId}/content`, {
-    responseType: 'blob',
-    timeout: 0,
-  })
+export async function backupRecordingTranscript(recordingId) {
+  const response = await api.post(`/recordings/${recordingId}/transcript/backup`, {}, { timeout: 120000 })
+  window.dispatchEvent(new CustomEvent('voicedocs:backup-completed'))
   return response.data
+}
+
+export async function fetchRecordingContent(recordingId, signal) {
+  try {
+    const response = await api.get(`/recordings/${recordingId}/content`, {
+      responseType: 'blob', timeout: 120000, signal,
+    })
+    return response.data
+  } catch (error) {
+    if (error.response?.data instanceof Blob) {
+      try { error.response.data = JSON.parse(await error.response.data.text()) } catch { /* preserve original error */ }
+    }
+    throw error
+  }
 }
 
 export async function deleteRecording(recordingId) {
