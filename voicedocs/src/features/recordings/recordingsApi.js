@@ -34,6 +34,13 @@ export async function backupRecordingTranscript(recordingId) {
   return response.data
 }
 
+export async function fetchRecordingTranscript(recordingId, signal) {
+  const response = await api.get(`/recordings/${recordingId}/transcript`, {
+    timeout: 120000, signal,
+  })
+  return response.data
+}
+
 export async function fetchRecordingContent(recordingId, signal) {
   try {
     const response = await api.get(`/recordings/${recordingId}/content`, {
