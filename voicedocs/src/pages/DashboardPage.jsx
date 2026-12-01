@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FileText, Plus, Search, RefreshCw, Trash2, Clock3, Files, Filter, X, PanelLeft } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import HomeOverview from '../features/dashboard/HomeOverview'
 import '../features/dashboard/home.css'
@@ -36,6 +36,12 @@ function formatDate(value) {
 export default function DashboardPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash !== '#vd-documents') return
+    const frame = window.requestAnimationFrame(() => window.document.getElementById('vd-documents')?.scrollIntoView({block:'start'}))
+    return () => window.cancelAnimationFrame(frame)
+  }, [hash])
   const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 680px)').matches)
   const [documentRevision, setDocumentRevision] = useState(0)
   const [documents, setDocuments] = useState([])
@@ -172,9 +178,9 @@ export default function DashboardPage() {
               <h2>Recent documents <span className="document-count">{pagination.total_records}</span></h2>
               <p className="documents-subtitle">Find, filter and manage your workspace documents.</p>
             </div>
-            <button className="icon-button documents-refresh" type="button" onClick={() => { void loadDocuments(); void loadSharingSummary(); setDocumentRevision(current => current + 1) }} aria-label="Refresh documents" title="Refresh">
+            <div className="vd-document-tools"><Link className="vd-link" to="/documents#vd-documents" onClick={() => window.document.getElementById('vd-documents')?.scrollIntoView({block:'start'})}>View all →</Link><button className="icon-button documents-refresh" type="button" onClick={() => { void loadDocuments(); void loadSharingSummary(); setDocumentRevision(current => current + 1) }} aria-label="Refresh documents" title="Refresh">
               <RefreshCw size={17} />
-            </button>
+            </button></div>
           </div>
 
           <div className="document-section-switcher" role="tablist" aria-label="Document sections">
