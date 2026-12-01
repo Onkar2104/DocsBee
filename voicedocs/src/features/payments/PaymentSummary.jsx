@@ -17,7 +17,7 @@ export default function PaymentSummary({clientId,caseId,revision=0,profileLayout
   },[clientId,caseId,key])
   if(result?.key!==key)return <Loading/>
   if(result.error)return <p role="alert">{result.error} <button onClick={()=>setRetry(v=>v+1)}>Retry</button></p>
-  const primary=["total","total_received","total_outstanding",result.data.unallocated_credit!=null?"unallocated_credit":"total_overdue"]
+  const primary=["total","total_received","total_outstanding",caseId?"total_overdue":result.data.unallocated_credit!=null?"unallocated_credit":"total_overdue"]
   const card=([name,label])=>{
     const Icon=({total:Wallet,total_received:ArrowDownLeft,total_outstanding:Receipt,unallocated_credit:CreditCard,total_overdue:Clock3})[name]
     return <div className="payment-summary-item" data-metric={name} key={name}>{profileLayout&&Icon&&<i className="vp-metric-icon"><Icon size={19}/></i>}<span>{label}</span><strong>{money(result.data[name])}</strong></div>
