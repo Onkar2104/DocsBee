@@ -123,3 +123,10 @@
 @container(max-width:650px){.pay-v1 .payment-due-list{grid-template-columns:1fr}.pay-v1 .payment-schedule-grid{grid-template-columns:1fr}.pay-v1 .payment-breakdown .payment-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pay-v1 .pv-tabs{gap:15px;padding:0 12px}}
 @container(max-width:420px){.pay-v1 .payment-due-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.pay-v1 .payment-due-summary>div:first-child{grid-column:1/-1}.pay-v1 .payment-channel-card{grid-template-columns:32px minmax(0,1fr) auto;gap:8px}.pay-v1 .payment-channel-card .payment-status{grid-column:2}.pay-v1 .payment-channel-card .payment-toggle{grid-column:3;grid-row:1}.pay-v1 .vp-pagination{justify-content:center}.pay-v1 .payment-summary-item{padding:11px}.pay-v1 .payment-summary-item strong{font-size:17px}}
 @media(max-width:480px){.cm .payment-modal.pv-record-dialog>section,.cm .payment-modal.pv-reminder-dialog>section{padding:14px;max-height:94dvh}.pv-record-dialog .pv-payment-fields{grid-template-columns:1fr}.pay-v1 .cm-panel{padding:12px}.pay-v1 .pv-tabs>button{font-size:12px!important}.pay-v1 .pv-heading .payment-actions{width:auto}.pay-v1 .pv-heading .payment-actions>*{flex:none}}
+
+/* Preserve the allocation error treatment, even when the remaining credit is negative. */
+.pv-record-dialog .payment-allocation:has(p[role=alert]) .payment-allocation-totals>div:last-child strong{color:#b42318}
+.pay-v1 .payment-due-card .payment-outline-link{display:inline-flex;align-items:center;gap:5px}
+.pay-v1 .payment-channel-card .pv-channel-copy{overflow-wrap:anywhere}
+.pay-v1 .payment-channel-card .payment-toggle:focus-visible{outline:2px solid #7290df;outline-offset:3px}
+.pv-record-dialog .payment-client-options button:hover{background:#edf2ff;color:#2447b7}
