@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { logsbeeApi } from '../../lib/logsbeeApi'
 import { getApiErrorMessage } from '../../lib/api'
-import EmployeeManage from './EmployeeManage'
+import { Search, RefreshCw } from 'lucide-react'
+import { Loading, Pager } from '../clients/ClientControls'
 
-export default function EmployeeInvitations({user}) {
+export default function EmployeeInvitations({refreshRevision=0}) {
   const [search,setSearch]=useState('')
   const [status,setStatus]=useState('all')
   const [page,setPage]=useState(1)
@@ -12,9 +13,8 @@ export default function EmployeeInvitations({user}) {
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
-  const [invite,setInvite]=useState(false)
   const [clock,setClock]=useState(()=>Date.now())
-  const key=JSON.stringify([search,status,page,revision])
+  const key=JSON.stringify([search,status,page,revision,refreshRevision])
   useEffect(()=>{
     const timer=setInterval(()=>setClock(Date.now()),1000)
     return ()=>clearInterval(timer)
@@ -43,16 +43,14 @@ export default function EmployeeInvitations({user}) {
     finally{refresh();setBusy(false)}
   }
   return <section className="cm-panel employee-directory">
-    <div className="employee-filters">
-      <button className="primary-button" disabled={busy} onClick={()=>setInvite(true)}>+ Invite employee</button>
-      <input aria-label="Search invitations" placeholder="Search name or email" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/>
+    <header className="mg-panel-head"><div><h2>Invitations {data&&<span className="mg-count">{data.pagination.total_records}</span>}</h2><p>Track pending and accepted user invitations.</p></div></header><div className="employee-filters">
+      <label className="mg-search"><Search size={17}/><input aria-label="Search invitations" placeholder="Search name or email" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/></label>
       <select aria-label="Invitation status" value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}>{['all','pending','expired','accepted'].map(s=><option key={s} value={s}>{s[0].toUpperCase()+s.slice(1)}</option>)}</select>
-      <button disabled={busy} onClick={refresh}>Refresh</button>
+      <button type="button" className="mg-icon-btn" aria-label="Refresh invitations" disabled={busy} onClick={refresh}><RefreshCw size={17}/></button>
     </div>
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-    {!current?<p role="status">Loading invitations…</p>:current.error?<p role="alert">{current.error} <button onClick={refresh}>Retry</button></p>:<>
-      <p>{data.pagination.total_records} invitations</p>
-      <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Employee</th><th>Status</th><th>Last sent</th><th>Actions</th></tr></thead><tbody>
+    {!current?<Loading/>:current.error?<p role="alert">{current.error} <button onClick={refresh}>Retry</button></p>:<>
+      <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Invited user</th><th>Status</th><th>Last sent</th><th>Actions</th></tr></thead><tbody>
       {data.items.map(row=>{
         const remaining=Math.max(0,row.resend_after-Math.max(0,Math.floor((clock-current.received)/1000)))
         const state=row.status==='pending'&&Date.parse(row.expires_at)<=clock?'expired':row.status
@@ -60,8 +58,7 @@ export default function EmployeeInvitations({user}) {
       })}
       {!data.items.length&&<tr><td colSpan={4}>No invitations found.</td></tr>}
       </tbody></table></div>
-      {(page>1||data.pagination.has_next)&&<div className="employee-pagination"><button disabled={busy||page===1} onClick={()=>setPage(v=>v-1)}>Previous</button><span>Page {page} of {Math.max(1,data.pagination.total_pages)}</span><button disabled={busy||!data.pagination.has_next} onClick={()=>setPage(v=>v+1)}>Next</button></div>}
+      <Pager profileLayout page={page} pagination={data.pagination} recordCount={data.items.length} disabled={busy} change={setPage}/>
     </>}
-    {invite&&<EmployeeManage user={user} close={()=>{setInvite(false);refresh()}} refresh={refresh}/>}
   </section>
 }
