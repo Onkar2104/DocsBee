@@ -121,3 +121,18 @@
 @container(max-width:760px){.mg-workspace .mg-details-grid,.mg-workspace .mg-settings-grid,.mg-workspace .mg-role-grid{grid-template-columns:minmax(0,1fr)}.mg-workspace .mg-tabs{gap:15px;padding:0 12px}.mg-workspace .mg-tabs>button{font-size:12px}.mg-workspace .cm-panel{padding:12px}.mg-workspace .vp-pagination{justify-content:center}}
 @container(max-width:420px){.mg-workspace .mg-card .profile-details-grid{grid-template-columns:1fr}.mg-workspace .mg-hero{padding:14px}.mg-workspace .mg-avatar.large{width:48px;height:48px;font-size:19px}}
 @media(max-width:480px){.mg-modal>section{padding:14px;max-height:94dvh}.mg-modal .mg-form-grid{grid-template-columns:1fr}.mg-modal .mg-workload>div{padding:9px}}
+
+/* Nested cards must not inherit the old modal's scroll-box sizing. */
+.mg-modal section.mg-section{width:100%;max-height:none;overflow:visible;border:1px solid #e1e7ef;border-radius:8px;background:white;padding:13px;margin:12px 0}
+.mg-modal .mg-form-grid>label{margin:0}
+.mg-modal .mg-section .mg-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.mg-modal .mg-perm-group{min-width:0;border:0}
+.mg-modal .mg-footer{align-items:center}
+.mg-workspace .employee-status{text-transform:capitalize}
+.mg-workspace .cm-table .employee-filters{margin:0}
+.mg-workspace .cm-table-wrap{margin:0}
+.mg-workspace .mg-role-card footer button{display:inline-flex;align-items:center;gap:6px}
+.mg-workspace .mg-settings-grid .settings-danger button:disabled{cursor:not-allowed}
+.mg-modal .fs-confirm button.fs-danger-solid{background:#b63838!important;color:white!important;border-color:#b63838!important}
+.mg-modal .fs-confirm button.fs-primary{background:#2447b7!important;color:white!important;border-color:#2447b7!important}
+@media(max-width:480px){.mg-modal .mg-section .mg-form-grid{grid-template-columns:minmax(0,1fr)}.mg-modal .mg-footer button{flex:1}}
