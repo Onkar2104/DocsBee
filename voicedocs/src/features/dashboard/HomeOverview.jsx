@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FileText, Users, BriefcaseBusiness, AudioLines, Wallet, CalendarDays, Bell, Plus, Upload, ArrowUpRight, UserRound, LoaderCircle } from 'lucide-react'
+import { FileText, Users, BriefcaseBusiness, AudioLines, Wallet, CalendarDays, Bell, Upload, ArrowUpRight, UserRound, LoaderCircle } from 'lucide-react'
 import { can, get, post, notify } from '../clients/clientsApi'
 import { isOrganizationAdmin } from '../current-user/isOrganizationAdmin'
 import { fetchDocuments } from '../documents/documentsApi'
@@ -23,12 +23,12 @@ const dateLabel = value => value ? new Date(value.slice(0,10)+'T00:00:00Z').toLo
 
 // The case list is permission-scoped and paginated. Inspect all accessible
 // non-archived cases before choosing the next three dates, not only page one.
-async function upcomingHearings() {
+async function upcomingHearings(isLive) {
   let page=1, rows=[]
   for (;;) {
     const result=await get('/cases',{page,page_size:10,archived:'active'})
     rows.push(...list(result))
-    if (!result?.pagination?.has_next) break
+    if (!isLive() || !result?.pagination?.has_next || (result.pagination.total_pages != null && page >= result.pagination.total_pages)) break
     page++
   }
   const today=localToday()
@@ -57,7 +57,7 @@ export default function HomeOverview({ user, onDocumentsRefresh, documentRevisio
       documents:()=>fetchDocuments('my',1,10),
       recordings:()=>fetchRecordings(1,10),
       ...(clients?{clients:()=>get('/clients/',{page:1,page_size:10,archived:'active'})}:{}),
-      ...(cases?{cases:()=>get('/cases',{page:1,page_size:10,archived:'active',status:'active'}),hearings:upcomingHearings}:{}),
+      ...(cases?{cases:()=>get('/cases',{page:1,page_size:10,archived:'active',status:'active'}),hearings:()=>upcomingHearings(()=>live)}:{}),
       ...(admin?{payments:()=>paymentSummary(),reminders:async()=>{
         const [overdue,upcoming]=await Promise.all([financialReport('overdue',1),financialReport('upcoming',1,30)])
         return [...list(overdue),...list(upcoming)].sort((a,b)=>String(a.due_date).localeCompare(String(b.due_date))).slice(0,3)
@@ -75,7 +75,7 @@ export default function HomeOverview({ user, onDocumentsRefresh, documentRevisio
     [BriefcaseBusiness,'Create case','Start a legal case',()=>setModal('case'),can(user,'cases.create')],
     [UserRound,'Add client','New client record',()=>setModal('client'),can(user,'clients.create')],
     [Wallet,'Record payment','Manage finances',()=>setModal('payment'),admin],
-    [Upload,'Upload audio','Transcribe audio',()=>navigate('/audio'),true],
+    [Upload,'Upload audio','Transcribe in the editor',()=>navigate('/documents/new'),true],
     [FileText,'Use template','Legal documents',()=>navigate('/templates'),cases],
     [CalendarDays,'Add hearing','Choose a case',()=>navigate('/cases'),cases&&can(user,'cases.update')],
     [Bell,'Set reminder','Payment reminder settings',()=>navigate('/payments?tab=reminders'),admin],
@@ -84,7 +84,7 @@ export default function HomeOverview({ user, onDocumentsRefresh, documentRevisio
   return <>
     <div className="vd-section-heading"><h2>Workspace overview</h2><span>All time</span></div>
     <div className="vd-stats">
-      <Metric icon={FileText} label="Documents" result={result('documents')} to="/documents" tone="blue" note="My documents" retry={retry}/>
+      <Metric icon={FileText} label="Documents" result={result('documents')} to="/documents#vd-documents" tone="blue" note="My documents" retry={retry}/>
       {clients&&<Metric icon={Users} label="Total clients" result={result('clients')} to="/clients" tone="green" note="Non-archived clients" retry={retry}/>}
       {cases&&<Metric icon={BriefcaseBusiness} label="Active cases" result={result('cases')} to="/cases" tone="gold" note="Active cases" retry={retry}/>}
       <Metric icon={AudioLines} label="Recordings" result={result('recordings')} to="/audio" tone="purple" note="Audio & transcripts" retry={retry}/>
@@ -105,7 +105,7 @@ export default function HomeOverview({ user, onDocumentsRefresh, documentRevisio
         <PanelState result={result('hearings')} retry={retry}>{rows=>rows.length?rows.map(c=><Link key={c.id} className="vd-hearing" to={'/cases/'+c.id}><span className="vd-date"><strong>{c.next_hearing_date.slice(8,10)}</strong><small>{new Date(c.next_hearing_date.slice(0,10)+'T00:00:00Z').toLocaleDateString('en-IN',{month:'short',timeZone:'UTC'}).toUpperCase()}</small></span><span><b>{c.case_title}</b><small>{c.court_name||'Court not specified'}</small><small>{c.case_number||'No case number'}</small></span><span className="vd-arrow">›</span></Link>):<p className="vd-panel-state">No upcoming hearings.</p>}</PanelState>
       </section>}
     </div>}
-    {admin&&<section className="vd-panel vd-reminders"><header className="vd-panel-head"><h2>Pending reminders</h2><Link className="vd-link" to="/payments?tab=reminders">Reminder settings →</Link></header><p className="vd-reminder-caption">Unpaid charges due or overdue within the next 30 days. Send a reminder using the existing consent and delivery checks.</p>
+    {admin&&<section className="vd-panel vd-reminders"><header className="vd-panel-head"><h2>Pending reminders</h2><Link className="vd-link" to="/payments?tab=reminders">Reminder settings →</Link></header><p className="vd-reminder-caption">Overdue charges and payments due in the next 30 days. Send reminders using the existing consent and delivery checks.</p>
       <PanelState result={result('reminders')} retry={retry}>{rows=>rows.length?rows.map(x=><div className="vd-reminder" key={x.kind+':'+x.id}><Bell size={18}/><div><Link to={x.case_id?'/cases/'+x.case_id:'/clients/'+x.client_id}><b>{x.title}</b></Link><small>{money(x.outstanding)} outstanding · {dateLabel(x.due_date)}</small></div><span className="vd-due-tag">{x.due_date<localToday()?'Overdue':x.due_date===localToday()?'Today':'Upcoming'}</span><EmailReminder obligation={x}/></div>):<p className="vd-panel-state">No payment follow-ups due.</p>}</PanelState>
     </section>}
     {modal==='case'&&can(user,'cases.create')&&<CaseCreationForm user={user} close={()=>setModal('')} saved={item=>{setModal('');refresh();notify('success','Case saved',item.case_title)}}/>}
