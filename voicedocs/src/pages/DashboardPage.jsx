@@ -192,7 +192,7 @@ export default function DashboardPage() {
                 <button type="button" aria-label="Grid view" aria-pressed={documentView === 'grid'} title="Grid view" onClick={() => changeDocumentView('grid')}><LayoutGrid size={16} /> Grid</button>
                 <button type="button" aria-label="List view" aria-pressed={documentView === 'list'} title="List view" onClick={() => changeDocumentView('list')}><List size={16} /> List</button>
               </div>
-              <Link className="vd-link" to="/documents#vd-documents" onClick={() => window.document.getElementById('vd-documents')?.scrollIntoView({block:'start'})}>View all →</Link><button className="icon-button documents-refresh" type="button" onClick={() => { void loadDocuments(); void loadSharingSummary(); setDocumentRevision(current => current + 1) }} aria-label="Refresh documents" title="Refresh">
+              <button className="icon-button documents-refresh" type="button" onClick={() => { void loadDocuments(); void loadSharingSummary(); setDocumentRevision(current => current + 1) }} aria-label="Refresh documents" title="Refresh">
               <RefreshCw size={17} />
             </button></div>
           </div>
