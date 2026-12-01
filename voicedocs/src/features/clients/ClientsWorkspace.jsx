@@ -14,7 +14,7 @@ export function ClientAvatar({client,large=false}) {
   const tone=Array.from(key).reduce((n,c)=>n+c.charCodeAt(0),0)%4
   return <span aria-hidden="true" className={'vc-avatar vc-tone-'+tone+(large?' vc-avatar-large':'')}>{clientInitials(client)}</span>
 }
-export default function ClientsWorkspace({children,detail=false}) {
+export default function ClientsWorkspace({children,detail=false,title='Clients',contentClassName=''}) {
   const {user}=useAuth()
   const [collapsed,setCollapsed]=useState(()=>window.matchMedia('(max-width: 680px)').matches)
   const initials=clientInitials(user)==='C'&&!user?.first_name&&!user?.last_name ? (user?.email?.[0]?.toUpperCase()||'U') : clientInitials(user)
@@ -22,10 +22,10 @@ export default function ClientsWorkspace({children,detail=false}) {
     <WorkspaceSidebar dashboard/>
     <div className="vd-main">
       <header className="vd-topbar">
-        <div><button type="button" className="vd-icon-button" aria-label={collapsed?'Expand sidebar':'Collapse sidebar'} aria-expanded={!collapsed} onClick={()=>setCollapsed(v=>!v)}><PanelLeft size={19}/></button><strong>Clients</strong></div>
+        <div><button type="button" className="vd-icon-button" aria-label={collapsed?'Expand sidebar':'Collapse sidebar'} aria-expanded={!collapsed} onClick={()=>setCollapsed(v=>!v)}><PanelLeft size={19}/></button><strong>{title}</strong></div>
         <div><span className="vd-notification-slot" aria-hidden="true"/><Link className="vd-top-avatar" to="/profile" aria-label="Profile and settings">{initials}</Link></div>
       </header>
-      <section className={'dashboard-content cm vc-content'+(detail?' client-detail-modern':'')}>{children}</section>
+      <section className={'dashboard-content cm vc-content'+(detail?' client-detail-modern':'')+' '+contentClassName}>{children}</section>
     </div>
   </main>
 }
