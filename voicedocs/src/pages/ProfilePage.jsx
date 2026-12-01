@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Save, Settings } from 'lucide-react'
+import { Save, Settings, UserRound, Building2, Mic, Globe, CloudUpload, ShieldCheck, KeyRound, Monitor, Bell, Cloud, Trash2, ArrowUpRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import './clients.css'
-import WorkspaceSidebar from '../components/WorkspaceSidebar'
+import ClientsWorkspace from '../features/clients/ClientsWorkspace'
+import StorageConfirm from '../components/StorageConfirm'
+import './managementRedesign.css'
+import './storageRedesign.css'
 import { fetchUserPreferences, updateUserPreferences } from '../features/current-user/preferencesApi'
 import { fetchCurrentUser } from '../features/current-user/currentUserApi'
 import { requestAccountTwoFactorOtp, verifyAccountTwoFactorOtp, disableAccountTwoFactor } from '../lib/logsbeeApi'
@@ -23,6 +27,7 @@ export default function ProfilePage() {
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
   const [twoFactorOtp, setTwoFactorOtp] = useState('')
   const [twoFactorStep, setTwoFactorStep] = useState('idle')
+  const [confirmDisable,setConfirmDisable]=useState(false)
   const [twoFactorBusy, setTwoFactorBusy] = useState(false)
   const [isLoadingPreferences, setIsLoadingPreferences] = useState(true)
   const [isSavingPreferences, setIsSavingPreferences] = useState(false)
@@ -154,42 +159,39 @@ export default function ProfilePage() {
   const fullName = [profileUser?.first_name, profileUser?.last_name].filter(Boolean).join(' ')
   const account = profileUser?.account || {}
   return (
-    <main className="workspace-with-sidebar">
-      <WorkspaceSidebar />
-      <section className="cm workspace-page">
-        <header className="workspace-page-heading"><h1>Profile &amp; Settings</h1><p>Manage your personal information, organization details, language, security and backup preferences.</p></header>
-        <div className="profile-tabs" role="tablist" aria-label="Profile sections">
-          <button type="button" role="tab" aria-selected={tab === 'profile'} className={`profile-tab ${tab === 'profile' ? 'active' : ''}`} onClick={() => setTab('profile')}>Personal details</button>
+    <ClientsWorkspace title="Profile & Settings" contentClassName="mg-workspace">
+        <header className="mg-heading"><div><h1>Profile &amp; Settings</h1><p>Manage your personal information, organization details, language, security and backup preferences.</p></div></header>
+        <nav className="mg-tabs" role="tablist" aria-label="Profile sections">
+          <button type="button" role="tab" aria-selected={tab === 'profile'} className={`profile-tab ${tab === 'profile' ? 'active' : ''}`} onClick={() => setTab('profile')}><UserRound size={16}/> Personal details</button>
           <button type="button" role="tab" aria-selected={tab === 'settings'} className={`profile-tab ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}><Settings size={14} /> Settings</button>
 
-        </div>
+        </nav>
 
         {tab === 'profile' ? (
           <>
-            <h2 className="profile-section-title">Your details</h2>
-            <div className="profile-details-grid">
+            <section className="mg-hero"><span className="mg-avatar large" aria-hidden="true">{[profileUser?.first_name,profileUser?.last_name].filter(Boolean).map(n=>n[0]?.toUpperCase()).join('')||profileUser?.email?.[0]?.toUpperCase()||'U'}</span><div className="mg-hero-copy"><small>YOUR ACCOUNT</small><h2>{fullName||'Your profile'}</h2><p>{profileUser?.email}</p><div className="mg-tools"><span className="mg-status role">{profileUser?.role?.name||'Unassigned'}</span><span className={'mg-status '+(profileUser?.is_email_verified?'active':'inactive')}>{profileUser?.is_email_verified?'Email verified':'Email not verified'}</span></div></div></section>
+            <div className="mg-details-grid"><section className="mg-card"><header><span className="mg-symbol"><UserRound size={21}/></span><h2>Personal information</h2></header><div className="profile-details-grid">
               <Detail label="Full name" value={fullName} />
               <Detail label="Email address" value={profileUser?.email} />
               <Detail label="Contact number" value={profileUser?.contact} />
               <Detail label="Role" value={profileUser?.role?.name} />
               <Detail label="Email verification" value={profileUser?.is_email_verified ? 'Verified' : 'Not verified'} />
               <Detail label="Contact verification" value={profileUser?.is_contact_verified ? 'Verified' : 'Not verified'} />
-            </div>
-            <h2 className="profile-section-title organization-section-title">Organization details</h2>
-            <div className="profile-details-grid">
+            </div></section>
+            <section className="mg-card"><header><span className="mg-symbol"><Building2 size={21}/></span><h2>Organization details</h2></header><div className="profile-details-grid">
               <Detail label="Organization" value={account.name} />
               <Detail label="Organization email" value={account.email} />
               <Detail label="Organization contact" value={account.contact} />
               <Detail label="Address" value={account.address} />
-            </div>
+            </div></section></div>
           </>
         ) : (
           <>
-            <h2 className="profile-section-title">Speech and dictation</h2>
+            <div className="mg-settings-grid">
             <form className="settings-card profile-language-settings" onSubmit={handleSaveLanguage}>
               <div className="speech-settings-intro">
-                <span className="speech-settings-icon"><Settings size={19} /></span>
-                <div><h3>Personalize voice input</h3><p>Choose the language VoiceDocs should select automatically whenever you create or open a document.</p></div>
+                <span className="speech-settings-icon"><Mic size={21} /></span>
+                <div><h3>Speech and dictation</h3><p>Choose the language VoiceDocs should select automatically whenever you create or open a document.</p></div>
               </div>
               <label htmlFor="profile-default-transcription-language">Your default language</label>
               <select id="profile-default-transcription-language" value={language} onChange={(event) => setLanguage(event.target.value)} disabled={isLoadingPreferences || isSavingPreferences}>
@@ -204,9 +206,8 @@ export default function ProfilePage() {
                 </button>
               </div>
             </form>
-            <h2 className="profile-section-title">Legal document jurisdiction</h2>
             <form className="settings-card profile-language-settings" onSubmit={handleSaveLanguage}>
-              <div className="speech-settings-intro"><span className="speech-settings-icon"><Settings size={19} /></span><div><h3>Default country for legal documents</h3><p>Choose the country whose jurisdiction should be selected by default when creating a legal document.</p></div></div>
+              <div className="speech-settings-intro"><span className="speech-settings-icon"><Globe size={21} /></span><div><h3>Legal document jurisdiction</h3><p>Choose the country whose jurisdiction should be selected by default when creating a legal document.</p></div></div>
               <label htmlFor="profile-jurisdiction-country">Country</label>
               <select id="profile-jurisdiction-country" value={jurisdictionCountry} onChange={(event) => setJurisdictionCountry(event.target.value)} disabled={isLoadingPreferences || isSavingPreferences}>
                   <option value="AD">{new Intl.DisplayNames(['en'], { type: 'region' }).of('AD')}</option>
@@ -462,31 +463,28 @@ export default function ProfilePage() {
               {jurisdictionCountry !== 'IN' && <p className="settings-warning">India is currently the only country with a complete legal document catalogue in VoiceDocs. Other countries can be saved as your preference, but legal drafting templates for them are not available yet.</p>}
               <div className="settings-actions"><button className="primary-button save-button" type="submit" disabled={isLoadingPreferences || isSavingPreferences}><Save size={16} /> {isSavingPreferences ? 'Saving preferences…' : 'Save country'}</button></div>
             </form>
-            <h2 className="profile-section-title">Google Drive &amp; backup</h2>
             <form className="settings-card profile-language-settings" onSubmit={handleSaveBackup}>
-              <div className="speech-settings-intro"><span className="speech-settings-icon"><Settings size={19} /></span><div><h3>Automatic backup</h3><p>Keep your documents and audio backed up to your connected Google Drive.</p></div></div>
+              <div className="speech-settings-intro"><span className="speech-settings-icon"><CloudUpload size={21} /></span><div><h3>Google Drive &amp; backup</h3><p>Keep your documents and audio backed up to your connected Google Drive.</p></div></div>
               <div className="speech-backup-option">
                 <div><strong>Automatic Google Drive backup</strong><span>When enabled, pending files retry when you connect Drive, reopen VoiceDocs or return online. When disabled, you can back up each file manually.</span></div>
-                <label className="setting-toggle-label"><input type="checkbox" checked={automaticBackup} onChange={(event) => setAutomaticBackup(event.target.checked)} disabled={isLoadingPreferences || isSavingBackup} aria-label="Enable automatic Google Drive backup" /><span>{automaticBackup ? 'On' : 'Off'}</span></label>
+                <label className="setting-toggle-label"><input type="checkbox" role="switch" checked={automaticBackup} onChange={(event) => setAutomaticBackup(event.target.checked)} disabled={isLoadingPreferences || isSavingBackup} aria-label="Enable automatic Google Drive backup" /><span>{automaticBackup ? 'On' : 'Off'}</span></label>
               </div>
-              {!automaticBackup && <p className="speech-settings-note">Automatic backup is off. Your files remain in VoiceDocs until you choose manual backup.</p>}
+              {!automaticBackup && <p className="speech-settings-note">Automatic backup is off. Unbacked temporary content remains subject to the existing 15-day retention policy.</p>}
               {backupError && <p className="alert alert-error" role="alert">{backupError}</p>}
               {backupNotice && <p className="alert alert-success" role="status">{backupNotice}</p>}
               <div className="settings-actions"><button className="primary-button save-button" type="submit" disabled={isLoadingPreferences || isSavingBackup}><Save size={16} /> {isSavingBackup ? 'Saving backup setting…' : 'Save backup setting'}</button></div>
             </form>
-            <h2 className="profile-section-title">Security & account settings</h2>
-            <div className="settings-grid">
               <article className="settings-card">
-                <h3>Two-factor authentication</h3>
+                <span className="mg-symbol"><ShieldCheck size={21}/></span><h3>Two-factor authentication</h3>
                 <p>Require a one-time code sent to your registered Logsbee email address after password sign-in.</p>
                 <div className="setting-control-row two-factor-toggle-row">
                   <span className={`setting-status ${twoFactorEnabled ? 'enabled' : ''}`}>{isLoadingAccount ? 'Checking status…' : twoFactorEnabled ? 'Enabled' : twoFactorStep === 'verify' ? 'Verification pending' : 'Disabled'}</span>
                   <label className="two-factor-switch" aria-label="Enable or disable two-factor authentication">
                     <input
-                      type="checkbox"
+                      type="checkbox" role="switch" aria-label="Two-factor authentication"
                       checked={twoFactorEnabled}
                       disabled={twoFactorBusy || isLoadingAccount || (!profileUser?.is_email_verified && !twoFactorEnabled)}
-                      onChange={(event) => event.target.checked ? handleRequestTwoFactorOtp() : handleDisableTwoFactor()}
+                      onChange={(event) => event.target.checked ? handleRequestTwoFactorOtp() : setConfirmDisable(true)}
                     />
                     <span className="two-factor-switch-track" />
                   </label>
@@ -502,16 +500,17 @@ export default function ProfilePage() {
                 {securityNotice && <p className="alert alert-success" role="status">{securityNotice}</p>}
                 {!profileUser?.is_email_verified && <p className="settings-warning">Verify your Logsbee email address before enabling 2FA.</p>}
               </article>
-              <article className="settings-card"><h3>Password & recovery</h3><p>Change your password, review recovery options and keep your sign-in details secure.</p><span className="setting-status">Managed by Logsbee User</span></article>
-              <article className="settings-card"><h3>Active sessions</h3><p>Review signed-in devices and sign out sessions you no longer use.</p><span className="setting-status">Session management API required</span></article>
-              <article className="settings-card"><h3>Notifications</h3><p>Future preferences for document shares, edit requests and account security alerts.</p><span className="setting-status">Coming soon</span></article>
-              <article className="settings-card"><h3>Connected applications</h3><p>Manage connected services such as Google Drive.</p><span className="setting-status">Manage in Google Drive</span></article>
-              <article className="settings-card settings-danger"><h3>Delete organization account</h3><p>Deleting an organization affects all its members and stored documents. This should require Admin confirmation and a recovery window.</p><span className="setting-status">Deletion API and confirmation flow required</span><button className="danger-outline-button" type="button" disabled title="Organization deletion will be enabled after the secure deletion API is implemented">Delete organization</button></article>
+            </div><h2 className="mg-section-title">Security &amp; account settings</h2><div className="mg-settings-grid">
+              <article className="settings-card"><span className="mg-symbol"><KeyRound size={21}/></span><h3>Password & recovery</h3><p>Change your password, review recovery options and keep your sign-in details secure.</p><span className="setting-status">Managed by Logsbee User</span></article>
+              <article className="settings-card"><span className="mg-symbol"><Monitor size={21}/></span><h3>Active sessions</h3><p>Review signed-in devices and sign out sessions you no longer use.</p><span className="setting-status">Session management API required</span></article>
+              <article className="settings-card"><span className="mg-symbol"><Bell size={21}/></span><h3>Notifications</h3><p>Future preferences for document shares, edit requests and account security alerts.</p><span className="setting-status">Coming soon</span></article>
+              <article className="settings-card"><span className="mg-symbol"><Cloud size={21}/></span><h3>Connected applications</h3><p>Manage connected services such as Google Drive.</p><Link to="/drive">Open Google Drive <ArrowUpRight size={14}/></Link></article>
+              <article className="settings-card settings-danger"><span className="mg-symbol danger"><Trash2 size={21}/></span><h3>Delete organization account</h3><p>Deleting an organization affects all its members and stored documents. This should require Admin confirmation and a recovery window.</p><span className="setting-status">Deletion API and confirmation flow required</span><button className="danger-outline-button" type="button" disabled title="Organization deletion will be enabled after the secure deletion API is implemented">Delete organization</button></article>
             </div>
             <p className="settings-warning">2FA activation and deactivation are handled by Logsbee. Activation requires a verified email and a successful one-time code.</p>
           </>
         )}
-      </section>
-    </main>
+        {confirmDisable&&<StorageConfirm title="Disable two-factor authentication?" message="This will remove the additional email verification step at sign-in." confirmLabel="Disable 2FA" danger onCancel={()=>setConfirmDisable(false)} onConfirm={()=>{setConfirmDisable(false);void handleDisableTwoFactor()}}/>}
+    </ClientsWorkspace>
   )
 }
