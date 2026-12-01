@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { FileText, Plus, Search, RefreshCw, Trash2, Clock3, Files, Filter, X } from 'lucide-react'
+import { FileText, Plus, Search, RefreshCw, Trash2, Clock3, Files, Filter, X, PanelLeft } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
+import HomeOverview from '../features/dashboard/HomeOverview'
+import '../features/dashboard/home.css'
 import StorageStatus from '../components/StorageStatus'
 import { getStorageStatus, needsBackup } from '../components/storageStatusUtils'
 import { useAuth } from '../context/useAuth'
@@ -34,6 +36,8 @@ function formatDate(value) {
 export default function DashboardPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 680px)').matches)
+  const [documentRevision, setDocumentRevision] = useState(0)
   const [documents, setDocuments] = useState([])
   const [page, setPage] = useState(1)
   const [pagination, setPagination] = useState({ page: 1, total_pages: 1, total_records: 0, has_next: false, has_previous: false })
@@ -113,6 +117,7 @@ export default function DashboardPage() {
       setDocuments((current) => current.filter((document) => document.id !== documentId))
       if (documents.length === 1 && page > 1) setPage((current) => current - 1)
       else await loadDocuments()
+      setDocumentRevision(current => current + 1)
       if (result.drive_cleanup_pending) setError('The document was moved to Trash, but some Google Drive backups could not be removed. Reconnect Google Drive and permanently delete the document from Trash to retry cleanup.')
     } catch (requestError) {
       setError(requestError.response?.data?.detail || 'Could not delete the document.')
@@ -136,15 +141,20 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="dashboard-shell workspace-with-sidebar">
-      <WorkspaceSidebar />
+    <main className={`dashboard-shell workspace-with-sidebar vd-home ${collapsed ? 'vd-collapsed' : ''}`}>
+      <WorkspaceSidebar dashboard />
 
+      <div className="vd-main">
+      <header className="vd-topbar">
+        <div><button type="button" className="vd-icon-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} onClick={() => setCollapsed(current => !current)}><PanelLeft size={19}/></button><strong className="vd-crumb">Dashboard</strong></div>
+        <div><label className="vd-top-search"><Search size={17}/><input aria-label="Search documents from dashboard" value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} placeholder="Search documents" onKeyDown={event => { if (event.key === 'Enter') window.document.getElementById('vd-documents')?.scrollIntoView({behavior:'smooth',block:'start'}) }}/></label><span className="vd-notification-slot" aria-hidden="true"/><Link className="vd-top-avatar" to="/profile" aria-label="Profile and settings">{(fullName || user?.email || 'U').split(/\s+/).slice(0,2).map(n=>n[0]?.toUpperCase()).join('')}</Link></div>
+      </header>
       <section className="dashboard-content">
-        <div className="workspace-heading">
+        <div className="vd-welcome">
           <div>
-            <p className="eyebrow">YOUR WORKSPACE</p>
-            <h1>Good to see you{fullName ? `, ${fullName}` : ''} at {organizationName}.</h1>
-            <p className="dashboard-intro">Create, organize and collaborate on your documents.</p>
+            <p className="eyebrow">{new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date()).toUpperCase()}</p>
+            <h1>Welcome back{fullName ? `, ${fullName}` : ''}!</h1>
+            <p className="dashboard-intro">Manage your legal practice, all in one place. · {organizationName}</p>
           </div>
           <button className="primary-button create-button" type="button" onClick={() => navigate('/documents/new')}>
             <Plus size={17} /> New document
@@ -153,14 +163,16 @@ export default function DashboardPage() {
 
 
 
-        <section className="documents-section">
+        <HomeOverview user={user} documentRevision={documentRevision} onDocumentsRefresh={() => { void loadDocuments(); void loadSharingSummary() }} />
+
+        <section className="documents-section" id="vd-documents" style={{scrollMarginTop:80}}>
           <div className="documents-toolbar">
             <div>
               <p className="eyebrow">DOCUMENT LIBRARY</p>
-              <h2>{activeSection === 'my' ? 'My Documents' : activeSection === 'shared' ? 'Shared with Me' : 'Shared by Me'} <span className="document-count">{pagination.total_records}</span></h2>
+              <h2>Recent documents <span className="document-count">{pagination.total_records}</span></h2>
               <p className="documents-subtitle">Find, filter and manage your workspace documents.</p>
             </div>
-            <button className="icon-button documents-refresh" type="button" onClick={() => { loadDocuments(); loadSharingSummary() }} aria-label="Refresh documents" title="Refresh">
+            <button className="icon-button documents-refresh" type="button" onClick={() => { void loadDocuments(); void loadSharingSummary(); setDocumentRevision(current => current + 1) }} aria-label="Refresh documents" title="Refresh">
               <RefreshCw size={17} />
             </button>
           </div>
@@ -305,6 +317,7 @@ export default function DashboardPage() {
 
         </section>
       </section>
+      </div>
     </main>
   )
 }
