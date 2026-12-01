@@ -42,10 +42,10 @@ function UploadForm({ client, user, close, saved }) {
     {error&&<p role="alert">{error}</p>}<div className="cm-row"><button className="primary-button" disabled={busy}>{busy?'Uploading…':'Upload'}</button><button type="button" disabled={busy} onClick={close}>Cancel</button></div>
   </form></section></div>
 }
-export default function SupportingFiles({client,user,compact=false,profileLayout=false}) {
-  const [page,setPage]=useState(1),[revision,refresh]=useState(0),[upload,setUpload]=useState(false),[busy,setBusy]=useState(null)
+export default function SupportingFiles({client,user,compact=false,profileLayout=false,caseWorkspace=false}) {
+  const [page,setPage]=useState(1),[revision,refresh]=useState(0),[upload,setUpload]=useState(false),[busy,setBusy]=useState(null),[archiveFilter,setArchiveFilter]=useState('all'),[query,setQuery]=useState('')
   const path='/clients/'+client.id+'/files'
-  const paged=useList((!compact||profileLayout)&&can(user,'client_files.view')?path:null,page,'','all',revision)
+  const paged=useList((!compact||profileLayout)&&can(user,'client_files.view')?path:null,page,'',caseWorkspace?archiveFilter:'all',revision)
   const more=useMore(compact&&!profileLayout&&can(user,'client_files.view')?path:null,revision,'all')
   const data=compact&&!profileLayout?more:paged
   // File metadata contains case_id but not necessarily the case name.
@@ -83,12 +83,13 @@ export default function SupportingFiles({client,user,compact=false,profileLayout
     try{await post(path+'/'+item.id+'/'+(item.is_archived?'restore':'archive'));setPage(1);refresh(v=>v+1);notify('success',item.is_archived?'File restored':'File archived')}
     catch(e){notify('error','Unable to update file',getApiErrorMessage(e))}finally{setBusy(null)}
   }
+  const visibleFiles=caseWorkspace?data.items.filter(item=>[item.filename,item.category,categories[item.category],item.case_title,resolvedNames[item.case_id]].some(v=>String(v||'').toLowerCase().includes(query.toLowerCase()))):data.items
   if(profileLayout)return <section className="vp-section vp-files">
     <header className="vp-heading"><div><h2>Client documents</h2><p>Securely manage supporting files and case evidence.</p></div>{can(user,'client_files.upload')&&!client.is_archived&&<button className="primary-button" type="button" onClick={()=>setUpload(true)}><Plus size={17}/> Upload file</button>}</header>
-    <p className="vp-note"><FileText size={17}/> PDF, JPEG and PNG files · Maximum 25 MB per file</p>
+    <p className="vp-note"><FileText size={17}/> PDF, JPEG and PNG files · Maximum 25 MB per file</p>{caseWorkspace&&can(user,'client_files.view')&&<><div className="vp-case-filters"><label className="vp-search"><input aria-label="Search files on current page" placeholder="Search files on this page…" value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label="File archive status" value={archiveFilter} onChange={e=>{setArchiveFilter(e.target.value);setPage(1);setQuery('')}}><option value="all">All files</option><option value="active">Active files</option><option value="archived">Archived files</option></select></div><p className="v2-filter-note">Search applies to the current page; archive filter applies to all files.</p></>}
     {can(user,'client_files.view')?<>{data.loading?<Loading/>:data.error?<div role="alert">{data.error} <button type="button" onClick={()=>refresh(v=>v+1)}>Retry</button></div>:<>
       <div className="vp-records"><div className="vp-file-head"><span>File name</span><span>Association</span><span>Storage</span><span>Actions</span></div>
-      {data.items.map(item=><article className="vp-file-row" key={item.id}>
+      {visibleFiles.map(item=><article className="vp-file-row" key={item.id}>
         <div className="vp-record-main"><span className="vp-record-icon"><FileText size={19}/></span><div><strong>{item.filename}</strong><small>{categories[item.category]||item.category} · {(item.file_size/1024/1024).toFixed(2)} MB</small><small>{new Date(item.created_at).toLocaleDateString('en-IN')}</small></div></div>
         <div className="vp-file-association">{item.case_id?can(user,'cases.view')&&(item.case_title||resolvedNames[item.case_id])?<Link to={'/cases/'+item.case_id}>{item.case_title||resolvedNames[item.case_id]}</Link>:'Case file':'Client file'}</div>
         <div className="vp-file-storage"><span className={'vp-status '+(item.backup_status==='backed_up'?'vp-green':'vp-amber')}>{item.backup_status==='backed_up'?'Backed up':'Encrypted DB'}</span>{item.is_archived&&<small>Archived</small>}</div>
@@ -96,8 +97,8 @@ export default function SupportingFiles({client,user,compact=false,profileLayout
           {!item.is_archived&&<button type="button" disabled={Boolean(busy)} onClick={()=>download(item)}><Download size={15}/> {busy===item.id?'Working…':'Download'}</button>}
           {can(user,'client_files.manage')&&!client.is_archived&&<button type="button" disabled={Boolean(busy)} onClick={()=>archive(item)}><Archive size={15}/> {item.is_archived?'Restore':'Archive'}</button>}
         </ProfileActions>}
-      </article>)}{!data.items.length&&<p className="vp-empty">No supporting files found.</p>}</div>
-      <Pager profileLayout recordCount={data.items.length} page={page} pagination={data.pagination} change={setPage}/>
+      </article>)}{!visibleFiles.length&&<p className="vp-empty">{data.items.length?'No matching files on this page.':'No supporting files found.'}</p>}</div>
+      <Pager profileLayout recordCount={data.items.length} page={page} pagination={data.pagination} change={v=>{setPage(v);setQuery('')}}/>
     </>}</>:<p>You do not have permission to view supporting files.</p>}
     {upload&&<UploadForm client={client} user={user} close={()=>setUpload(false)} saved={()=>{setPage(1);refresh(v=>v+1)}}/>}
   </section>
