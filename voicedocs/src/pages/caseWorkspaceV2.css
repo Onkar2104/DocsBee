@@ -93,3 +93,36 @@
 .vc-workspace .case-workspace-v2 .payment-summary-item[data-metric=total_overdue] .vp-metric-icon{background:#fcebec;color:#b63838}
 .vc-workspace .case-workspace-v2 .payment-summary-item[data-metric=total_overdue] strong{color:#b63838}
 @media(max-width:600px){.vc-workspace .case-create-full .v2-case-fields{grid-template-columns:1fr}.vc-workspace .v2-document-create-modal>div{padding:12px;width:calc(100vw - 16px)}}
+
+/* Case detail navigation: override generic .cm button borders and keep
+   icons and labels in one row. Scroll horizontally on narrow screens. */
+.vc-workspace .vc-cases-workspace .case-workspace-v2 .case-detail-tabs{
+  display:flex;flex-flow:row nowrap;align-items:stretch;gap:24px;
+  margin:0;padding:0 16px;min-width:0;max-width:100%;
+  overflow-x:auto;overflow-y:hidden;border-bottom:1px solid #e1e7ef;
+  background:#fff;border-radius:10px 10px 0 0;
+  scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent;
+}
+.vc-workspace .vc-cases-workspace .case-workspace-v2 .case-detail-tabs>button:not(.primary-button){
+  display:inline-flex;flex:0 0 auto;flex-direction:row;align-items:center;
+  justify-content:center;gap:7px;width:auto;min-height:48px;
+  padding:12px 2px;margin:0;border:0;border-bottom:2px solid transparent;
+  border-radius:0;background:transparent;box-shadow:none;
+  color:#69788e;font-size:13px;font-weight:500;line-height:1.4;white-space:nowrap;
+}
+.vc-workspace .vc-cases-workspace .case-workspace-v2 .case-detail-tabs>button>svg{
+  display:block;flex:0 0 16px;width:16px;height:16px;margin:0;
+}
+.vc-workspace .vc-cases-workspace .case-workspace-v2 .case-detail-tabs>button:not(.primary-button):hover{
+  color:#2447b7;background:transparent;
+}
+.vc-workspace .vc-cases-workspace .case-workspace-v2 .case-detail-tabs>button:not(.primary-button)[aria-pressed=true]{
+  color:#2447b7;font-weight:650;border-bottom-color:#2447b7;background:transparent;
+}
+.vc-workspace .vc-cases-workspace .case-workspace-v2 .case-detail-tabs>button:focus-visible{
+  outline:2px solid #7290df;outline-offset:-4px;
+}
+@media(max-width:780px){
+  .vc-workspace .vc-cases-workspace .case-workspace-v2 .case-detail-tabs{gap:16px;padding:0 12px}
+  .vc-workspace .vc-cases-workspace .case-workspace-v2 .case-detail-tabs>button:not(.primary-button){font-size:12px;gap:6px;min-height:44px}
+}
