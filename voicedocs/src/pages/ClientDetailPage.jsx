@@ -31,7 +31,7 @@ function CaseLawyers({client}){
 }
 function ClientSummary({ clientId, revision }) {
  const [summary,setSummary]=useState(null),[error,setError]=useState('')
- useEffect(()=>{let active=true;get('/clients/'+clientId+'/summary').then(data=>{if(active)setSummary(data)}).catch(e=>{if(active)setError(getApiErrorMessage(e))});return()=>{active=false}},[clientId,revision])
+ useEffect(()=>{let active=true;get('/clients/'+clientId+'/summary').then(data=>{if(active){setSummary(data);setError('')}}).catch(e=>{if(active)setError(getApiErrorMessage(e))});return()=>{active=false}},[clientId,revision])
  if(error)return <p role="alert">{error}</p>
  if(!summary)return <Loading/>
  return <div className="vc-detail-stats">{[['Total cases',summary.total_cases],['Active cases',summary.active_cases],['Documents',summary.documents]].filter(([,value])=>value!=null).map(([label,value])=><article className="vc-detail-stat" key={label}><strong>{value}</strong><small>{label}</small></article>)}</div>
@@ -61,6 +61,9 @@ function Panel({ client, tab, user, initialCase, overview = false, onCaseCreated
 }
 export default function ClientDetailPage(){
  const {clientId}=useParams(),{user}=useAuth()
+ return <ClientProfile key={JSON.stringify([user?.id,user?.account_id,clientId])} clientId={clientId} user={user}/>
+}
+function ClientProfile({clientId,user}){
  const [params,setParams]=useSearchParams()
  const selectedCase=params.get('case')
  const [client,setClient]=useState(null),[error,setError]=useState(''),[tab,setTab]=useState(selectedCase?'drafts':'overview'),[caseRevision,setCaseRevision]=useState(0),[editing,setEditing]=useState(false)
