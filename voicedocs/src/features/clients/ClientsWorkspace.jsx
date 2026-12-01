@@ -6,7 +6,7 @@ import { useAuth } from '../../context/useAuth'
 import '../dashboard/home.css'
 import './clientsRedesign.css'
 
-export function clientInitials(client) {
+function clientInitials(client) {
   return [client?.first_name,client?.last_name].filter(Boolean).map(name => name.trim()[0]?.toUpperCase()).join('') || 'C'
 }
 export function ClientAvatar({client,large=false}) {
@@ -17,7 +17,7 @@ export function ClientAvatar({client,large=false}) {
 export default function ClientsWorkspace({children,detail=false}) {
   const {user}=useAuth()
   const [collapsed,setCollapsed]=useState(()=>window.matchMedia('(max-width: 680px)').matches)
-  const initials=clientInitials(user)
+  const initials=clientInitials(user)==='C'&&!user?.first_name&&!user?.last_name ? (user?.email?.[0]?.toUpperCase()||'U') : clientInitials(user)
   return <main className={`workspace-with-sidebar vd-home vc-workspace ${collapsed?'vd-collapsed':''}`}>
     <WorkspaceSidebar dashboard/>
     <div className="vd-main">
