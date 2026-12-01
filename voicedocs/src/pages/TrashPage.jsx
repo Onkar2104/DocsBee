@@ -39,7 +39,12 @@ export default function TrashPage(){
   const [data,setData]=useState(null),[counts,setCounts]=useState({}),[loading,setLoading]=useState(true)
   const [busyId,setBusyId]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[confirm,setConfirm]=useState(null)
   const live=useRef(false),request=useRef(0),actionLock=useRef(false)
-  useEffect(()=>{live.current=true;return()=>{live.current=false;request.current++}},[])
+  // Invalidate the latest request, not just the request active at effect setup.
+  const invalidateRequests=useCallback(()=>{request.current++},[])
+  useEffect(()=>{
+    live.current=true
+    return()=>{live.current=false;invalidateRequests()}
+  },[invalidateRequests])
   const loadTrash=useCallback(async()=>{
     const id=++request.current
     setLoading(true);setError('')
@@ -66,7 +71,11 @@ export default function TrashPage(){
     }catch(err){if(live.current&&request.current===id){setData(null);setError(getApiErrorMessage(err)||'Could not load Trash.')}}
     finally{if(live.current&&request.current===id)setLoading(false)}
   },[section,page])
-  useEffect(()=>{let cancelled=false;Promise.resolve().then(()=>{if(!cancelled)return loadTrash()});return()=>{cancelled=true;request.current++}},[loadTrash])
+  useEffect(()=>{
+    let cancelled=false
+    Promise.resolve().then(()=>{if(!cancelled)return loadTrash()})
+    return()=>{cancelled=true;invalidateRequests()}
+  },[loadTrash,invalidateRequests])
 
   async function runAction(item,category,permanent){
     if(actionLock.current)return
