@@ -17,9 +17,9 @@ export default function ReminderConsent({clientId,archived}){
   }).catch(e=>{if(active)setError(getApiErrorMessage(e))}).finally(()=>{if(active)setLoaded(key)})
   return()=>{active=false}
  },[base,page,revision,key])
- function open(c){
-  if(busy||loading||error||(!c.granted&&(archived||!c.recipient)))return
-  setSaveError('');setDraft({...c,granted:!c.granted,evidence:'',confirmed:false})
+ function open(c,granted){
+  if(busy||loading||error||draft||(granted&&(archived||!c.recipient)))return
+  setSaveError('');setDraft({...c,granted,evidence:'',confirmed:false})
  }
  async function save(e){
   e.preventDefault()
@@ -38,11 +38,11 @@ export default function ReminderConsent({clientId,archived}){
     const Icon=c.channel==='email'?Mail:MessageCircle
     return <article className="vp-switch-row" key={c.channel}><span className="vp-record-icon"><Icon size={19}/></span>
       <div className="vp-channel"><h3>{channelName(c.channel)} reminders</h3><p>{c.recipient||'No valid contact'}</p><small>{c.granted?'Client opted in':'Client not opted in'}</small>{c.contact_changed&&<p role="status">Contact changed. Obtain fresh consent.</p>}{c.recorded_at&&<small>Last recorded: {new Date(c.recorded_at).toLocaleString('en-IN')}</small>}</div>
-      <span className="vp-switch-text">{c.granted?'On':'Off'}</span>
-      <button type="button" className="vp-switch" role="switch" aria-label={channelName(c.channel)+' reminders'} aria-checked={Boolean(c.granted)} disabled={busy||loading||Boolean(error)||Boolean(draft)||(!c.granted&&(archived||!c.recipient))} onClick={()=>open(c)}><span/></button>
+      {c.granted?<span className="vp-switch-text">On</span>:<button type="button" className="vp-switch-text vp-off-label" title="Confirm the client’s choice to keep reminders off" aria-label={'Confirm '+channelName(c.channel)+' reminders off'} disabled={busy||loading||Boolean(error)||Boolean(draft)} onClick={()=>open(c,false)}>Off</button>}
+      <button type="button" className="vp-switch" role="switch" aria-label={channelName(c.channel)+' reminders'} aria-checked={Boolean(c.granted)} disabled={busy||loading||Boolean(error)||Boolean(draft)||(!c.granted&&(archived||!c.recipient))} onClick={()=>open(c,!c.granted)}><span/></button>
     </article>
   })}</div>}
-  <p className="vp-note">Change a preference only when the client has communicated their choice. Enabling a channel does not send a reminder or verify contact ownership.</p>
+  <p className="vp-note">Change a preference only when the client has communicated their choice. Enabling a channel does not send a reminder or verify contact ownership. Select Off to record an explicit withdrawal even if reminders are already off.</p>
   <header className="vp-heading vp-history-heading"><h2>Consent history</h2><button type="button" className="vp-history-toggle" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'Hide history':'Show history'} <ChevronDown size={16}/></button></header>
   {expanded&&(loading?<Loading/>:!error&&history?<><div className="vp-records">{history.items.map(x=><article className="vp-consent-history" key={x.id}><div className="vp-heading"><strong>{channelName(x.channel)} reminders</strong><span className={'vp-status '+(x.granted?'vp-green':'vp-gray')}>{x.granted?'Enabled':'Disabled'}</span></div><small>{x.recipient||'No contact'} · {new Date(x.created_at).toLocaleString('en-IN')}</small><p>{x.evidence}</p><small>Recorded by administrator: {x.actor_id}</small></article>)}{!history.items.length&&<p className="vp-empty">No consent records.</p>}</div><Pager page={page} pagination={history.pagination} change={v=>{if(!busy)setPage(v)}}/></>:null)}
   {draft&&<div className="cm-modal payment-modal vp-consent-modal"><section role="dialog" aria-modal="true" aria-label="Confirm reminder preference"><header className="vp-heading"><div><h2>Turn {draft.granted?'on':'off'} {channelName(draft.channel)} reminders?</h2><p>Confirm the client's actual preference.</p></div><button type="button" aria-label="Close" disabled={busy} onClick={()=>setDraft(null)}><X size={18}/></button></header><form onSubmit={save}>
