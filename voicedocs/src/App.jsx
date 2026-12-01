@@ -44,6 +44,7 @@ function App() {
           <Route path="/payments" element={<ProtectedRoute><PaymentsPage /></ProtectedRoute>} />
           <Route path="/employees" element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>} />
           <Route path="/cases" element={<ProtectedRoute><CasesPage /></ProtectedRoute>} />
+          <Route path="/cases/new" element={<ProtectedRoute><CasesPage mode="create" /></ProtectedRoute>} />
           <Route path="/cases/:caseId" element={<ProtectedRoute><CasesPage /></ProtectedRoute>} />
           <Route path="/templates" element={<ProtectedRoute><TemplatesPage /></ProtectedRoute>} />
           <Route path="/templates/new" element={<ProtectedRoute><TemplatesPage mode="create" /></ProtectedRoute>} />
