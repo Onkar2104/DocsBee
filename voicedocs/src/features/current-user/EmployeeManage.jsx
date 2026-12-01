@@ -20,6 +20,9 @@ export default function EmployeeManage({employee, user, close, refresh}) {
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [target,setTarget]=useState(''),[members,setMembers]=useState([]),[memberPage,setMemberPage]=useState(0),[more,setMore]=useState(false),[targetName,setTargetName]=useState(''),[confirmAction,setConfirmAction]=useState(null)
   const [invitation,setInvitation]=useState(null)
+  const [resendUntil,setResendUntil]=useState(0),[clock,setClock]=useState(0)
+  useEffect(()=>{if(!invitation)return;const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer)},[invitation])
+  const remaining=Math.max(0,Math.ceil((resendUntil-clock)/1000))
   const [showDeletion,setShowDeletion]=useState(false)
   const [readiness,setReadiness]=useState(null)
   const [confirmation,setConfirmation]=useState('')
@@ -33,12 +36,13 @@ export default function EmployeeManage({employee, user, close, refresh}) {
     return()=>{active=false}
   },[id,path,user.account_id,employee?.is_deleted])
   async function run(action, message, finish=false){
+    if(busy)return
     setBusy(true);setError('');setNotice('')
     try{await action();setNotice(message);if(finish){refresh();close()}}catch(e){setError(getApiErrorMessage(e))}finally{setBusy(false)}
   }
   function save(e){
     e.preventDefault()
-    if(invite)run(async()=>{const {data}=await logsbeeApi.post('/employees/invite',{first_name:form.first_name,last_name:form.last_name,email:form.email,role_id:form.user_role_id});setInvitation(data)},'Invitation created. Ask the user to verify their email.')
+    if(invite)run(async()=>{const {data}=await logsbeeApi.post('/employees/invite',{first_name:form.first_name,last_name:form.last_name,email:form.email,role_id:form.user_role_id});setInvitation(data);const now=Date.now();setClock(now);setResendUntil(now+60000)},'Invitation created. Ask the user to verify their email.')
     else {const payload={first_name:form.first_name,last_name:form.last_name,contact:form.contact||null};if(!protectedRole)payload.user_role_id=form.user_role_id;run(()=>logsbeeApi.patch(path,payload),'Profile saved.',true)}
   }
   function status(action){setConfirmAction({title:action[0].toUpperCase()+action.slice(1)+' user?',message:'Confirm this account status change for '+employee.first_name+' '+employee.last_name+'.',label:action[0].toUpperCase()+action.slice(1),danger:action==='deactivate',execute:()=>run(()=>logsbeeApi.post(path+'/'+action),'User updated.',true)})}
@@ -51,10 +55,10 @@ export default function EmployeeManage({employee, user, close, refresh}) {
       {field('first_name','First name')}{field('last_name','Last name')}{invite?field('email','Email','email'):field('contact','Contact number','tel')}
       {!protectedRole&&<label className="mg-wide">Role{roles?<Roles roles={roles} value={form.user_role_id} change={v=>setForm({...form,user_role_id:v})}/>:<span>Loading roles…</span>}</label>}
       </fieldset>{invite&&<div className="mg-note"><Mail size={16}/> The invited user must verify their email using the invitation OTP.</div>}<div className="mg-footer">{invite&&<button type="button" disabled={busy} onClick={close}>Cancel</button>}<button className="primary-button" disabled={!roles||busy}>{invite?'Send invitation':'Save profile'}</button></div></form>}
-    {invitation&&<button disabled={busy} onClick={()=>run(()=>logsbeeApi.post('/employees/invite/'+invitation.invitation_id+'/resend'),'OTP resent.')}>Resend OTP (after 60 seconds)</button>}
+    {invitation&&<section className="mg-section"><h3>Invitation sent</h3><p className="mg-muted">The user must verify their email before joining the organization.</p><button type="button" disabled={busy||remaining>0} onClick={()=>run(async()=>{await logsbeeApi.post('/employees/invite/'+invitation.invitation_id+'/resend');const now=Date.now();setClock(now);setResendUntil(now+60000)},'OTP resent.')}>{remaining>0?'Resend in '+remaining+'s':'Resend OTP'}</button></section>}
     {!invite&&<><section className="mg-section"><h3>Workload</h3>{work?<div className="mg-workload">{[['Clients',work.assigned_clients],['Cases',work.assigned_cases],['Documents',work.documents]].map(([name,value])=><div key={name}><small>{name}</small><strong>{value}</strong></div>)}</div>:<p>Workload unavailable or loading.</p>}</section>
       {!employee.is_deleted&&prefs&&<form className="mg-section" onSubmit={e=>{e.preventDefault();run(()=>api.patch(path+'/preferences',prefs),'Preferences saved.')}}><fieldset disabled={busy}><legend>Preferences</legend><label>Default language<select value={prefs.default_language} onChange={e=>setPrefs({...prefs,default_language:e.target.value})}>{SUPPORTED_LANGUAGES.map(l=><option key={l.value} value={l.value}>{l.label}</option>)}</select></label><label className="mg-toggle-row"><span>Automatic backup</span><input className="mg-switch" role="switch" aria-label="Automatic backup" type="checkbox" checked={prefs.automatic_backup_enabled} onChange={e=>setPrefs({...prefs,automatic_backup_enabled:e.target.checked})}/></label><button className="primary-button">Save preferences</button></fieldset></form>}
-      {!protectedRole&&<section className="mg-section"><h3>Account actions</h3><div className="mg-tools">{employee.is_deleted?<button disabled={busy} onClick={()=>status('restore')}>Restore user</button>:<><button disabled={busy} onClick={()=>status(employee.is_active?'deactivate':'activate')}>{employee.is_active?'Deactivate':'Activate'}</button><button disabled={busy} onClick={()=>{setShowDeletion(true);setConfirmation('');run(async()=>{const {data}=await api.get(path+'/deletion-readiness');setReadiness(data)},'Deletion requirements checked.')}} className="mg-danger">Review deletion</button>{employee.is_active&&<button disabled={busy} onClick={()=>run(()=>api.post(path+'/recover-assignments'),'Assignment permissions recovered.')}>Recover assignments</button>}</>}</div></section>}
+      {!protectedRole&&<section className="mg-section"><h3>Account actions</h3><div className="mg-tools">{employee.is_deleted?<button disabled={busy} onClick={()=>status('restore')}>Restore user</button>:<><button disabled={busy} onClick={()=>status(employee.is_active?'deactivate':'activate')}>{employee.is_active?'Deactivate user':'Activate user'}</button><button disabled={busy} onClick={()=>{setShowDeletion(true);setConfirmation('');run(async()=>{const {data}=await api.get(path+'/deletion-readiness');setReadiness(data)},'Deletion requirements checked.')}} className="mg-danger">Review deletion</button>{employee.is_active&&<button disabled={busy} onClick={()=>run(()=>api.post(path+'/recover-assignments'),'Assignment permissions recovered.')}>Recover assignments</button>}</>}</div></section>}
       {showDeletion&& !protectedRole && !employee.is_deleted && <section className="mg-section" aria-label="Review user deletion">
         <h3>Delete user</h3>
         <p>Deletion preserves historical documents and authorship. Deactivate this user and transfer all client and case assignments first.</p>
