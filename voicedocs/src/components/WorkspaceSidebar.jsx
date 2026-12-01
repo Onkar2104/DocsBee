@@ -21,7 +21,7 @@ const links = [
   { to: '/profile', label: 'Profile & Settings', icon: UserRound },
 ]
 
-export default function WorkspaceSidebar() {
+export default function WorkspaceSidebar({ dashboard = false }) {
   const { user, logout } = useAuth()
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.email || 'User'
   const organization = user?.account?.name || 'Workspace'
@@ -58,16 +58,21 @@ export default function WorkspaceSidebar() {
       document.removeEventListener('visibilitychange', resumeBackup)
     }
   }, [user?.id])
+  const allowed = links.filter(link => (link.to !== '/templates' || can(user, 'cases.view')) && (!['/employees','/payments'].includes(link.to) || isOrganizationAdmin(user)) && (link.to !== '/clients' || can(user, 'clients.view') || can(user, 'clients.create')))
+  const groups = [
+    ['WORKSPACE', ['/', '/clients', '/cases', '/templates', '/payments']],
+    ['FILES & STORAGE', ['/audio', '/drive', '/trash']],
+    ['MANAGEMENT', ['/employees', '/profile']],
+  ]
+  const visibleLinks = dashboard ? groups.flatMap(([group, paths]) => allowed.filter(link=>paths.includes(link.to)).map((link,index)=>({...link,group:index===0?group:null}))) : allowed
   return (
     <aside className="workspace-sidebar">
       <NavLink className="workspace-sidebar-brand" to="/" aria-label="VoiceDocs home">
-        <span className="brand-mark brand-mark-small">V</span><span>VoiceDocs</span>
+        <span className="brand-mark brand-mark-small">{dashboard?<AudioLines size={19}/>: 'V'}</span><span>VoiceDocs</span>
       </NavLink>
       <nav className="workspace-sidebar-nav" aria-label="Main navigation">
-        {links.filter(link => (link.to !== '/templates' || can(user, 'cases.view')) && (!['/employees','/payments'].includes(link.to) || isOrganizationAdmin(user)) && (link.to !== '/clients' || can(user, 'clients.view') || can(user, 'clients.create'))).map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => `workspace-sidebar-link ${isActive ? 'active' : ''}`}>
-            <Icon size={18} /><span>{label}</span>
-          </NavLink>
+        {visibleLinks.map(({to,label,icon:Icon,end,group})=>(
+          <NavItem key={to} to={to} label={label} Icon={Icon} end={end} group={group} dashboard={dashboard}/>
         ))}
       </nav>
       <div className="workspace-sidebar-bottom">
@@ -75,8 +80,12 @@ export default function WorkspaceSidebar() {
           <span className="workspace-user-avatar">{name.charAt(0).toUpperCase()}</span>
           <div className="workspace-user-copy"><strong>{name}</strong><span>{organization}</span></div>
         </div>
-        <button className="workspace-logout" type="button" onClick={logout}><LogOut size={16} /> Sign out</button>
+        <button className="workspace-logout" type="button" onClick={logout} aria-label="Sign out" title="Sign out"><LogOut size={16} /> <span>Sign out</span></button>
       </div>
     </aside>
   )
+}
+
+function NavItem({to,label,Icon,end,group,dashboard}) {
+  return <>{group&&<div className="vd-nav-heading" aria-hidden="true">{group}</div>}<NavLink to={to} end={end} aria-label={label} title={label} className={({isActive})=>`workspace-sidebar-link ${isActive?'active':''}`}><Icon size={18}/><span>{dashboard&&label==='Profile & Settings'?'Settings':label}</span></NavLink></>
 }
