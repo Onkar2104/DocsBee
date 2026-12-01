@@ -58,6 +58,9 @@ function Stat({label,icon:Icon,data,tone,note,onClick,selected}) {
 }
 export default function ClientsPage() {
   const {user}=useAuth()
+  return <ClientDirectory key={JSON.stringify([user?.id,user?.account_id])} user={user}/>
+}
+function ClientDirectory({user}) {
   const [page,setPage]=useState(1),[search,setSearch]=useState(''),[archived,setArchived]=useState('active'),[revision,refresh]=useState(0),[edit,setEdit]=useState(null),[busy,setBusy]=useState(false)
   const [layout,setLayout]=useState(()=>{try{return localStorage.getItem('voicedocs_client_view')==='grid'?'grid':'list'}catch{return 'list'}})
   const view=can(user,'clients.view'), path=view?'/clients/':null
