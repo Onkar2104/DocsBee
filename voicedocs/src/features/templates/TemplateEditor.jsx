@@ -13,6 +13,8 @@ import WorkspaceActionButton from '../../components/WorkspaceActionButton'
 import DocumentContentTabs from '../../components/DocumentContentTabs'
 import { saveTemplateWorkspace, formatTemplateWorkspace, createTemplateRevision } from './templatesApi'
 import WorkspaceActivity from '../../components/WorkspaceActivity'
+import StorageStatus from '../../components/StorageStatus'
+import { getStorageStatus } from '../../components/storageStatusUtils'
 
 const tools = [
   ['Paragraph', c=>c.setParagraph()], ['Heading 1', c=>c.toggleHeading({level:1})],
@@ -240,8 +242,8 @@ export default function TemplateEditor({templateId,admin,editMode}){
   if(result.error)return <div role="alert"><p>{result.error}</p><button type="button" onClick={()=>setRevision(v=>v+1)}>Retry</button></div>
   const {template,versions}=result
   const version=versions.items.find(v=>v.id===selected)||versions.items[0]
-  const editable=Boolean(editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft'&&!version?.activated_at&&!version?.published_at)
-  const canRevise=Boolean(editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.original_content_html&&(version.activated_at||version.published_at))
+  const editable=Boolean(version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft'&&!version?.activated_at&&!version?.published_at)
+  const canRevise=Boolean(version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.original_content_html&&(version.activated_at||version.published_at))
   async function editTemplate(){
     if(!canRevise||revisionPending.current)return
     if(!window.confirm('Create a new editable revision? Existing cases will retain their original version.'))return
@@ -266,7 +268,8 @@ export default function TemplateEditor({templateId,admin,editMode}){
     {version?<><label>Version <select value={version.id} disabled={creatingRevision||workspaceBusy} onChange={e=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
       {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {versionStatus(v)}</option>)}
     </select></label>
-    {template.template_scope==='custom' ? <CustomWorkspace key={version.id+':'+editable} template={template} version={version} editable={editable} onDirtyChange={setWorkspaceDirty} onBusyChange={setWorkspaceBusy} refresh={message=>{setNotice(message);setRevision(v=>v+1)}}/> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
+    <StorageStatus item={version}/>
+    {getStorageStatus(version)==='expired'?<p role="alert">This template version has expired. Its version history is retained.</p>:template.template_scope==='custom' ? <CustomWorkspace key={version.id+':'+editable} template={template} version={version} editable={editable} onDirtyChange={setWorkspaceDirty} onBusyChange={setWorkspaceBusy} refresh={message=>{setNotice(message);setRevision(v=>v+1)}}/> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
     <section className="cm-panel" aria-label="Version history">
       <h3>Version history</h3>
       <p>Activated and published versions are retained for existing cases.</p>
@@ -276,6 +279,7 @@ export default function TemplateEditor({templateId,admin,editMode}){
           <span>{versionStatus(v)}{template.status==='published'&&versions.latest_usable_versions?.[v.language_code]===v.version_number?' · Latest available':''}</span>
           <button type="button" disabled={creatingRevision||workspaceBusy||v.id===version?.id} onClick={()=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(v.id)}}>{v.id===version?.id?'Viewing':'View version'}</button>
         </div>
+        <StorageStatus item={v}/>
         <p>Created: {versionDate(v.created_at)}{(v.activated_at||v.published_at)&&<> · Available since: {versionDate(v.activated_at||v.published_at)}</>}</p>
       </div>)}
     </section>

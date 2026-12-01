@@ -7,5 +7,6 @@ export async function fetchUserPreferences() {
 
 export async function updateUserPreferences(payload) {
   const response = await api.put('/preferences/', payload)
+  window.dispatchEvent(new CustomEvent('voicedocs:preferences-updated'))
   return response.data
 }

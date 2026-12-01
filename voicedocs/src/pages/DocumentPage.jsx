@@ -13,6 +13,8 @@ import DocumentAssociationPicker from '../components/DocumentAssociationPicker'
 import CaseCompletionPanel from '../features/cases/CaseCompletionPanel'
 import { get, can } from '../features/clients/clientsApi'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
+import StorageStatus from '../components/StorageStatus'
+import { getStorageStatus, storageLabel, needsBackup } from '../components/storageStatusUtils'
 import { downloadDocumentPdf, downloadBlobFile } from '../features/documents/documentExport'
 import { backupDocument, createDocument, deleteDocument, fetchDocument, requestDocumentEditAccess, updateDocument, formatDocument, checkLegalDraftCompleteness, fetchDocumentVersions, fetchDocumentVersion, createDocumentVersion, replaceDocumentVersion, backupDocumentVersion, exportDocumentDocx, fetchLegalDocumentCatalog, fetchDeletedDocumentVersions, deleteDocumentVersion, restoreDocumentVersion, permanentlyDeleteDocumentVersion } from '../features/documents/documentsApi'
 import { fetchUserPreferences } from '../features/current-user/preferencesApi'
@@ -20,7 +22,7 @@ import { uploadBrowserRecording } from '../features/recordings/recordingsApi'
 
 
 function versionLabel(version) {
-  const labels = { pre_template_refresh: 'Preserved manual edits', template_improvement: 'AI improvement', ai_format: 'AI formatting', manual_save: 'Manual save' }
+  const labels = { pre_template_refresh: 'Preserved manual edits', template_improvement: 'AI improvement', template_local_format: 'Local formatting', ai_format: 'AI formatting', manual_save: 'Manual save' }
   return 'Version ' + version.version_number + ' · ' + (labels[version.version_source] || 'Saved version')
 }
 
@@ -371,7 +373,9 @@ export default function DocumentPage() {
       setVersions(versionData.items || [])
       setActiveTab('formatted')
       setIsDocumentTypePanelOpen(false)
-      publishDraftProgress(100, 'Your document is ready.')
+      const usedLocalFormatting = result.formatting_method === 'local'
+      if (usedLocalFormatting) setNotice('AI layout was unavailable or unsuitable. Saved a local formatting version with the original wording and existing rich layout preserved.')
+      publishDraftProgress(100, usedLocalFormatting ? 'Local formatting is ready.' : 'Your document is ready.')
       const backupPending = result.backup_status !== 'backed_up'
       draftFinishedEventRef.current = true
       window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
@@ -683,9 +687,7 @@ export default function DocumentPage() {
           <div className="editor-toolbar">
             <span className="document-updated"><Clock3 size={14} /> Last updated {formatDate(document.updated_at)}</span>
             {!isNewDocument && (
-              <span className={`backup-status ${document.backup_status === 'backed_up' && document.audio_backup_status !== 'not_backed_up' ? 'backup-status-done' : 'backup-status-pending'}`}>
-                {document.backup_status === 'backed_up' && document.audio_backup_status !== 'not_backed_up' ? 'Backed up to Drive' : 'Backup pending'}
-              </span>
+              <span className="storage-status-group"><StorageStatus item={document}/>{document.audio_backup_status==='not_backed_up'&&<StorageStatus item={{backup_status:'not_backed_up'}} label="Audio" compact/>}</span>
             )}
             <div className="document-toolbar-actions">
               {!isNewDocument && document.drive_web_view_link && (
@@ -697,7 +699,7 @@ export default function DocumentPage() {
               {canEdit && (activeTab !== 'formatted' || isFormattedContentDirty) && (
                 <WorkspaceActionButton action="save" type="submit" form="document-editor-form" disabled={isSaving || !title.trim() || !legalSelectionIsValid} title={isSaving ? 'Saving document…' : activeTab === 'formatted' ? 'Save formatted document' : isNewDocument ? 'Create document' : 'Save document'} label={activeTab === 'formatted' ? 'Save formatted document' : isNewDocument ? 'Create document' : 'Save document'} />
               )}
-              {!isNewDocument && canManage && (document.backup_status !== 'backed_up' || document.audio_backup_status === 'not_backed_up') && (
+              {!isNewDocument && canManage && getStorageStatus(document)!=='expired' && (needsBackup(document) || document.audio_backup_status === 'not_backed_up') && (
                 <button className="icon-button" type="button" onClick={handleBackup} disabled={isBackingUp} title={isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'} aria-label={isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'}>
                   <Save size={17} />
                 </button>
@@ -910,11 +912,12 @@ export default function DocumentPage() {
                   <div className="formatted-version-toolbar">
                     <label htmlFor="formatted-version-select"><History size={15} /> Saved versions</label>
                     <select id="formatted-version-select" value={selectedVersionId || ''} onChange={(event) => void handleSelectVersion(event.target.value)}>
-                      {versions.map((version) => <option key={version.id} value={version.id}>{versionLabel(version)} · {formatDate(version.created_at)}</option>)}
+                      {versions.map((version) => <option key={version.id} value={version.id} disabled={getStorageStatus(version)==='expired'}>{versionLabel(version)} · {storageLabel(version)} · {formatDate(version.created_at)}</option>)}
                     </select>
+                    <StorageStatus item={versions.find(version=>version.id===selectedVersionId)}/>
                     <div className="formatted-version-actions">
                       <button className="icon-button" type="button" onClick={handleFormatDocument} disabled={isFormatting || !content.trim()} title={isFormatting ? 'Preparing document…' : 'Format again'} aria-label="Format again"><Sparkles size={17} /></button>
-                      {canManage && versions.find((version) => version.id === selectedVersionId)?.backup_status !== 'backed_up' && (
+                      {canManage && selectedVersionId && versions.some((version) => version.id === selectedVersionId && getStorageStatus(version) !== 'expired' && (needsBackup(version) || version.backup_status === 'not_backed_up')) && (
                         <button className="icon-button" type="button" onClick={handleBackupFormattedVersion} disabled={isSavingVersion} title={isSavingVersion ? 'Backing up formatted version' : 'Back up formatted version'} aria-label="Back up formatted version"><Save size={17} /></button>
                       )}
                       {canManage && selectedVersionId && (
@@ -952,8 +955,9 @@ export default function DocumentPage() {
                     <div className="formatted-version-toolbar">
                       <label htmlFor="readonly-version-select"><History size={15} /> Saved versions</label>
                       <select id="readonly-version-select" value={selectedVersionId || ''} onChange={(event) => void handleViewVersion(event.target.value)}>
-                        {versions.map((version) => <option key={version.id} value={version.id}>{versionLabel(version)} · {formatDate(version.created_at)}</option>)}
+                        {versions.map((version) => <option key={version.id} value={version.id} disabled={getStorageStatus(version)==='expired'}>{versionLabel(version)} · {storageLabel(version)} · {formatDate(version.created_at)}</option>)}
                       </select>
+                      <StorageStatus item={versions.find(version=>version.id===selectedVersionId)}/>
                     </div>
                   )}
                   {formattedContent ? <RichTextEditor value={formattedContent} editable={false} documentMode={document.formatting_mode || 'general'} /> : <p>No formatted version has been saved yet.</p>}

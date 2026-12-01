@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { FileText, Plus, Search, RefreshCw, Trash2, Clock3, Files, Filter, X } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
+import StorageStatus from '../components/StorageStatus'
+import { getStorageStatus, needsBackup } from '../components/storageStatusUtils'
 import { useAuth } from '../context/useAuth'
 import { backupDocument, deleteDocument, fetchDocuments, fetchSharingSummary } from '../features/documents/documentsApi'
 
@@ -270,18 +272,17 @@ export default function DashboardPage() {
                   </Link>
                   <p className="shared-by-label">{document.is_primary_case_document ? 'Primary document · Protected' : document.source_type === 'template' ? 'Supporting document' : document.source_type === 'blank_case' ? 'Blank document' : 'Document'}{document.document_language ? ' · ' + document.document_language.toUpperCase() : ''}</p>
                   {document.case_id && <div className="shared-by-label"><span>{document.client_name} · </span><Link to={'/cases/' + document.case_id}>{document.case_title}</Link> <button type="button" className="secondary-button" onClick={() => { setCaseId(document.case_id); setCaseLabel(document.case_title); setPage(1) }}>Filter by case</button></div>}
-                  <p className="document-preview">{getDocumentPreview(document.content) || (activeSection === 'my' ? 'No content yet. Open this document to add your notes.' : 'No content yet. Open this document to view it.')}</p>
+                  <p className="document-preview">{getStorageStatus(document)==='expired'?'Content expired. Document metadata is retained.':getDocumentPreview(document.content)||(getStorageStatus(document)==='drive'?'Open this document to view its Google Drive content.':activeSection==='my'?'No content yet. Open this document to add your notes.':'No content yet. Open this document to view it.')}</p>
                   <div className="document-card-footer">
                     <span><Clock3 size={14} /> {formatDate(document.updated_at)}</span>
                     <span>{activeSection === 'my' ? 'Owned by you' : activeSection === 'shared' ? 'Shared with you' : 'Shared by you'}</span>
                   </div>
-                  <p className="document-backup-label">
-                    {document.backup_status === 'backed_up' && document.audio_backup_status !== 'not_backed_up'
-                      ? 'Backed up to Google Drive'
-                      : 'Not backed up · Stored in VoiceDocs'}
-                  </p>
+                  <div className="storage-status-group">
+                    <StorageStatus item={document}/>
+                    {document.audio_backup_status==='not_backed_up'&&<StorageStatus item={{backup_status:'not_backed_up'}} label="Audio" compact/>}
+                  </div>
                   {activeSection === 'my' && (isAccountAdmin || document.owner_user_id === user?.id)
-                    && (document.backup_status !== 'backed_up' || document.audio_backup_status === 'not_backed_up') && (
+                    && getStorageStatus(document)!=='expired' && (needsBackup(document) || document.audio_backup_status === 'not_backed_up') && (
                     <button className="secondary-button" type="button" onClick={() => void handleBackup(document.id)} disabled={backingUpDocumentId === document.id}>
                       {backingUpDocumentId === document.id ? 'Backing up…' : 'Back up to Google Drive'}
                     </button>

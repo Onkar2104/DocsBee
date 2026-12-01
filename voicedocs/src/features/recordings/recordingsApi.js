@@ -23,16 +23,36 @@ export async function fetchRecordings(page = 1, pageSize = 10) {
 }
 
 export async function backupRecording(recordingId) {
-  const response = await api.post(`/recordings/${recordingId}/backup`)
+  const response = await api.post(`/recordings/${recordingId}/backup`, {}, { timeout: 120000 })
+  window.dispatchEvent(new CustomEvent('voicedocs:backup-completed'))
   return response.data
 }
 
-export async function fetchRecordingContent(recordingId) {
-  const response = await api.get(`/recordings/${recordingId}/content`, {
-    responseType: 'blob',
-    timeout: 0,
+export async function backupRecordingTranscript(recordingId) {
+  const response = await api.post(`/recordings/${recordingId}/transcript/backup`, {}, { timeout: 120000 })
+  window.dispatchEvent(new CustomEvent('voicedocs:backup-completed'))
+  return response.data
+}
+
+export async function fetchRecordingTranscript(recordingId, signal) {
+  const response = await api.get(`/recordings/${recordingId}/transcript`, {
+    timeout: 120000, signal,
   })
   return response.data
+}
+
+export async function fetchRecordingContent(recordingId, signal) {
+  try {
+    const response = await api.get(`/recordings/${recordingId}/content`, {
+      responseType: 'blob', timeout: 120000, signal,
+    })
+    return response.data
+  } catch (error) {
+    if (error.response?.data instanceof Blob) {
+      try { error.response.data = JSON.parse(await error.response.data.text()) } catch { /* preserve original error */ }
+    }
+    throw error
+  }
 }
 
 export async function deleteRecording(recordingId) {
@@ -55,17 +75,39 @@ export async function uploadBrowserRecording(formData, options = {}) {
 }
 
 
-let pendingBackupPromise = null
+let activeBackup = null
+let queuedManual = null
 
-export async function backupPendingFiles() {
-  if (pendingBackupPromise) return pendingBackupPromise
-  pendingBackupPromise = api.post('/google-drive/backup-pending', {}, { timeout: 0 })
+export async function backupPendingFiles(manual = false) {
+  // Serialize only within the current authenticated session. A queued manual
+  // request must not run with credentials belonging to a different login.
+  const token = window.localStorage.getItem('voicedocs_access_token')
+  if (!token) throw new Error('Sign in before backing up files.')
+  if (activeBackup?.token === token) {
+    if (!manual || activeBackup.manual) return activeBackup.promise
+    if (queuedManual?.token === token) return queuedManual.promise
+    const queued = { token }
+    queued.promise = activeBackup.promise.catch(() => null).then(() => {
+      if (window.localStorage.getItem('voicedocs_access_token') !== token) {
+        throw new Error('The login session changed. Retry the backup.')
+      }
+      return backupPendingFiles(true)
+    }).finally(() => { if (queuedManual === queued) queuedManual = null })
+    queuedManual = queued
+    return queued.promise
+  }
+  const job = { token, manual }
+  job.promise = api.post('/google-drive/backup-pending', {}, { timeout: 120000, params: { manual } })
     .then((response) => {
-      window.dispatchEvent(new CustomEvent('voicedocs:backup-result', { detail: response.data }))
+      if (window.localStorage.getItem('voicedocs_access_token') === token) {
+        window.dispatchEvent(new CustomEvent('voicedocs:backup-result', { detail: response.data }))
+        window.dispatchEvent(new CustomEvent('voicedocs:backup-completed', { detail: response.data }))
+      }
       return response.data
     })
-    .finally(() => { pendingBackupPromise = null })
-  return pendingBackupPromise
+    .finally(() => { if (activeBackup === job) activeBackup = null })
+  activeBackup = job
+  return job.promise
 }
 
 export async function fetchAudioTrash(page = 1, pageSize = 10) {

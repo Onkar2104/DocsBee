@@ -10,11 +10,11 @@ import { can } from '../features/clients/clientsApi'
 
 const links = [
   { to: '/', label: 'Home', icon: House, end: true },
-  { to: '/cases', label: 'Cases', icon: BriefcaseBusiness },
   { to: '/clients', label: 'Clients', icon: Users },
+  { to: '/cases', label: 'Cases', icon: BriefcaseBusiness },
   { to: '/templates', label: 'Templates', icon: Files },
   { to: '/payments', label: 'Payments', icon: Wallet },
-  { to: '/employees', label: 'Employees', icon: Users },
+  { to: '/employees', label: 'Users', icon: Users },
   { to: '/audio', label: 'Audio', icon: AudioLines },
   { to: '/drive', label: 'Google Drive', icon: HardDrive },
   { to: '/trash', label: 'Trash', icon: Trash2 },
@@ -28,24 +28,36 @@ export default function WorkspaceSidebar() {
 
   useEffect(() => {
     let running = false
+    let disposed = false
     const resumeBackup = async () => {
-      if (running || !navigator.onLine) return
+      if (disposed || running || !user?.id || !navigator.onLine || document.visibilityState !== 'visible') return
       running = true
       try {
         const [preferences, drive] = await Promise.all([fetchUserPreferences(), fetchGoogleDriveStatus()])
-        if (preferences.automatic_backup_enabled && drive.connected) {
+        if (!disposed && preferences.automatic_backup_enabled && drive.connected) {
           await backupPendingFiles()
         }
       } catch {
-        // Pending files remain safely stored in VoiceDocs and are retried next time.
+        // Keep fallback content for the next eligible retry.
       } finally {
         running = false
       }
     }
     void resumeBackup()
+    const timer = window.setInterval(resumeBackup, 5 * 60 * 1000)
     window.addEventListener('online', resumeBackup)
-    return () => window.removeEventListener('online', resumeBackup)
-  }, [])
+    window.addEventListener('voicedocs:preferences-updated', resumeBackup)
+    window.addEventListener('voicedocs:drive-connected', resumeBackup)
+    document.addEventListener('visibilitychange', resumeBackup)
+    return () => {
+      disposed = true
+      window.clearInterval(timer)
+      window.removeEventListener('online', resumeBackup)
+      window.removeEventListener('voicedocs:preferences-updated', resumeBackup)
+      window.removeEventListener('voicedocs:drive-connected', resumeBackup)
+      document.removeEventListener('visibilitychange', resumeBackup)
+    }
+  }, [user?.id])
   return (
     <aside className="workspace-sidebar">
       <NavLink className="workspace-sidebar-brand" to="/" aria-label="VoiceDocs home">
