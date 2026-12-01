@@ -4,7 +4,7 @@ import ReminderSettings from '../features/payments/ReminderSettings'
 import ReceiptActions from '../features/payments/ReceiptActions'
 import { FinancialReport, Collections } from '../features/payments/FinancialReports'
 import { useState, useEffect } from 'react'
-import { Navigate, Link } from 'react-router-dom'
+import { Navigate, Link, useSearchParams } from 'react-router-dom'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import { useAuth } from '../context/useAuth'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
@@ -33,7 +33,11 @@ function Attention({revision,setTab}){
 }
 export default function PaymentsPage(){
  const {user}=useAuth()
- const [tab,setTab]=useState('overview'),[revision,refresh]=useState(0),[record,setRecord]=useState(false),[reminder,setReminder]=useState('settings')
+ const [params,setParams]=useSearchParams()
+ const tabs=['overview','transactions','upcoming','overdue','expenses','client-balances','reminders']
+ const tab=tabs.includes(params.get('tab'))?params.get('tab'):'overview'
+ const setTab=value=>setParams(current=>{const next=new URLSearchParams(current);if(value==='overview')next.delete('tab');else next.set('tab',value);return next},{replace:true})
+ const [revision,refresh]=useState(0),[record,setRecord]=useState(false),[reminder,setReminder]=useState('settings')
  if(!isOrganizationAdmin(user))return <Navigate to="/" replace/>
  return <main className="workspace-with-sidebar"><WorkspaceSidebar/><section className="cm workspace-page payment-workspace"><header className="payment-heading"><div><h1>Payments</h1><p>Manage your practice’s finances.</p></div><div className="payment-actions"><button onClick={()=>refresh(v=>v+1)}>Refresh</button><button className="payment-primary" onClick={()=>setRecord(true)}>+ Record payment</button></div></header><div className="payment-tabs" role="tablist" aria-label="Payments">{['overview','transactions','upcoming','overdue','expenses','client-balances','reminders'].map(t=><button key={t} role="tab" aria-selected={tab===t} className={'profile-tab '+(tab===t?'active':'')} onClick={()=>setTab(t)}>{({overview:'Overview',transactions:'Transactions',upcoming:'Upcoming',overdue:'Overdue','client-balances':'Reports',reminders:'Reminders',expenses:'Expenses',settings:'Reminder settings','reminder-history':'Reminder history'})[t]}</button>)}</div>{tab==='overview'?<><PaymentSummary revision={revision}/><div className="payment-dashboard-grid"><Collections revision={revision}/><Attention revision={revision} setTab={setTab}/></div><Transactions revision={revision} openRecord={()=>setRecord(true)}/></>:tab==='transactions'?<Transactions revision={revision} openRecord={()=>setRecord(true)}/>:tab==='reminders'?<><div className="payment-tabs" aria-label="Reminder views"><button aria-pressed={reminder==="settings"} className={reminder==='settings'?'active':''} onClick={()=>setReminder('settings')}>Settings</button><button aria-pressed={reminder==='history'} className={reminder==='history'?'active':''} onClick={()=>setReminder('history')}>Delivery history</button></div>{reminder==='settings'?<ReminderSettings key={revision}/>:<ReminderHistory revision={revision}/>}</>:<FinancialReport key={tab} kind={tab} revision={revision}/>}{record&&<RecordPaymentDialog close={()=>setRecord(false)} changed={()=>refresh(v=>v+1)}/>}</section></main>
 }
