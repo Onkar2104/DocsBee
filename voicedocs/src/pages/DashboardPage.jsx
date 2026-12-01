@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { FileText, Plus, Search, RefreshCw, Trash2, Clock3, Files, Filter, X, PanelLeft } from 'lucide-react'
+import { FileText, Plus, Search, RefreshCw, Trash2, Clock3, Files, Filter, X, PanelLeft, LayoutGrid, List } from 'lucide-react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import HomeOverview from '../features/dashboard/HomeOverview'
@@ -44,6 +44,15 @@ export default function DashboardPage() {
   }, [hash])
   const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 680px)').matches)
   const [documentRevision, setDocumentRevision] = useState(0)
+  const [documentView, setDocumentView] = useState(() => {
+    try { return window.localStorage.getItem('voicedocs_document_view') === 'grid' ? 'grid' : 'list' }
+    catch { return 'list' }
+  })
+  function changeDocumentView(view) {
+    setDocumentView(view)
+    try { window.localStorage.setItem('voicedocs_document_view', view) }
+    catch { /* The current view still works when browser storage is unavailable. */ }
+  }
   const [documents, setDocuments] = useState([])
   const [page, setPage] = useState(1)
   const [pagination, setPagination] = useState({ page: 1, total_pages: 1, total_records: 0, has_next: false, has_previous: false })
@@ -178,7 +187,12 @@ export default function DashboardPage() {
               <h2>Recent documents <span className="document-count">{pagination.total_records}</span></h2>
               <p className="documents-subtitle">Find, filter and manage your workspace documents.</p>
             </div>
-            <div className="vd-document-tools"><Link className="vd-link" to="/documents#vd-documents" onClick={() => window.document.getElementById('vd-documents')?.scrollIntoView({block:'start'})}>View all →</Link><button className="icon-button documents-refresh" type="button" onClick={() => { void loadDocuments(); void loadSharingSummary(); setDocumentRevision(current => current + 1) }} aria-label="Refresh documents" title="Refresh">
+            <div className="vd-document-tools">
+              <div className="vd-view-toggle" role="group" aria-label="Document view">
+                <button type="button" aria-label="Grid view" aria-pressed={documentView === 'grid'} title="Grid view" onClick={() => changeDocumentView('grid')}><LayoutGrid size={16} /> Grid</button>
+                <button type="button" aria-label="List view" aria-pressed={documentView === 'list'} title="List view" onClick={() => changeDocumentView('list')}><List size={16} /> List</button>
+              </div>
+              <Link className="vd-link" to="/documents#vd-documents" onClick={() => window.document.getElementById('vd-documents')?.scrollIntoView({block:'start'})}>View all →</Link><button className="icon-button documents-refresh" type="button" onClick={() => { void loadDocuments(); void loadSharingSummary(); setDocumentRevision(current => current + 1) }} aria-label="Refresh documents" title="Refresh">
               <RefreshCw size={17} />
             </button></div>
           </div>
@@ -274,7 +288,7 @@ export default function DashboardPage() {
               {activeSection === 'my' && !search && <button className="primary-button empty-create-button" type="button" onClick={() => navigate('/documents/new')}><Plus size={16} /> Create your first document</button>}
             </div>
           ) : (
-            <div className="document-grid">
+            <div className={`document-grid vd-${documentView}-view`}>
               {visibleDocuments.map((document) => (
                 <article className="document-card" key={document.id}>
                   <div className="document-card-top">
