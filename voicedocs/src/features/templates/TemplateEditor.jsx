@@ -1,4 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
+import { Link } from 'react-router-dom'
+import { FileText, Pencil, Lock, CheckCircle } from 'lucide-react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { fetchTemplate, fetchTemplateVersions, updateTemplateVersion } from './templatesApi'
@@ -23,7 +25,7 @@ const tools = [
   ['Bullets', c=>c.toggleBulletList()], ['Numbering', c=>c.toggleOrderedList()],
   ['Undo', c=>c.undo()], ['Redo', c=>c.redo()],
 ]
-function DraftEditor({template,version,editable,admin,editMode,refresh}) {
+function DraftEditor({template,version,editable,admin,editMode,refresh,information}) {
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('')
   const [tab,setTab]=useState('document')
   const [fields,setFields]=useState(version.field_schema.fields)
@@ -64,8 +66,8 @@ function DraftEditor({template,version,editable,admin,editMode,refresh}) {
     }catch(err){setError(getApiErrorMessage(err))}
     finally{pending.current=false;setBusy(false)}
   }
-  return <div className="cm-panel template-editor">
-    <div className="cm-tabs" role="group" aria-label="Document view">
+  return <div className="vt-editor-layout"><div className="cm-panel template-editor vt-editor-main"><header className="vt-editor-heading"><div><h3>Document preview</h3><p><Lock size={13}/> Read-only version</p></div></header>
+    <div className="cm-tabs vt-content-tabs" role="group" aria-label="Document view">
       <button type="button" aria-pressed={tab==='document'} onClick={()=>setTab('document')}>Template Document</button>
       <button type="button" aria-pressed={tab==='formatted'} onClick={()=>setTab('formatted')}>Formatted Version</button>
     </div>
@@ -76,11 +78,10 @@ function DraftEditor({template,version,editable,admin,editMode,refresh}) {
         <button type="button" className="primary-button" disabled={!editor||locked} onClick={save}>{busy?'Saving…':'Save draft'}</button>
       </div>}
       {!editable&&<p>Read-only version</p>}
-      {editor?<EditorContent editor={editor}/>:<Loading/>}
-      <PlaceholderPicker editor={editor} fields={fields} change={setFields} editable={editable} busy={locked}/>
+      <div className="vt-paper-stage">{editor?<EditorContent editor={editor}/>:<Loading/>}</div>
       {message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}
     </div>
-    <TemplateVersionActions template={template} version={version} admin={admin} editMode={editMode} busy={busy} onWorking={setWorkflowBusy} refresh={refresh}/>
+    </div><aside className="vt-editor-side">{information}<div hidden={tab!=='document'}><PlaceholderPicker editor={editor} fields={fields} change={setFields} editable={editable} busy={locked}/></div><TemplateVersionActions template={template} version={version} admin={admin} editMode={editMode} busy={busy} onWorking={setWorkflowBusy} refresh={refresh}/></aside>
   </div>
 }
 function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusyChange}) {
@@ -170,9 +171,19 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     } catch(err){setError(getApiErrorMessage(err)+' If saving may have completed, reload the version history before retrying.')}
     finally{pending.current=false;setBusy(false)}
   }
-  return <div className="document-editor-card legal-word-workspace">
-    <div className="editor-toolbar">
-      <span>{template.status==='archived'?'Archived':version.activated_at?'Active':version.published_at?'Published':'Draft'}{dirty?' · Unsaved changes':''}</span>
+  const workspaceRef=useRef(null), toolbarRef=useRef(null)
+  useEffect(()=>{
+    const toolbar=toolbarRef.current, workspace=workspaceRef.current
+    if(!toolbar||!workspace)return
+    const measure=()=>workspace.style.setProperty('--vt-action-height',toolbar.offsetHeight+'px')
+    measure()
+    const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(measure):null
+    observer?.observe(toolbar)
+    return()=>observer?.disconnect()
+  },[])
+  return <div ref={workspaceRef} className="document-editor-card legal-word-workspace vt-custom-editor vt-editor-main">
+    <div ref={toolbarRef} className="editor-toolbar">
+      <div><h3>{editable?'Template editor':'Document preview'}</h3><span className="vt-editor-caption">{!editable&&<Lock size={13}/>} {template.status==='archived'?'Archived':version.activated_at?'Active':version.published_at?'Published':'Draft'}{dirty?' · Unsaved changes':''}{!editable?' · Read-only version':''}</span></div>
       <div className="document-toolbar-actions">
         {editable&&<WorkspaceActionButton action="format" label="Format Template" title="Format Template" disabled={busy||dictating} onClick={format}/>}
         {editable&&<WorkspaceActionButton action="save" label="Save Template" title={busy?'Saving template…':'Save Template'} disabled={busy||dictating} onClick={save}/>}
@@ -184,7 +195,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     {error&&<p role="alert">{error}</p>}
     <DocumentContentTabs activeTab={tab} onChange={next=>{if(!pending.current&&!dictationRef.current)setTab(next)}} originalLabel="Template Document"/>
     {editable&&formattedStale&&<p role="status">The original template has changed since formatting. Review or regenerate the formatted version before using it for cases.</p>}
-    {editable&&<label>Use for case creation <select value={activeVariant} disabled={busy||dictating} onChange={e=>setActiveVariant(e.target.value)}>
+    {editable&&<label className="vt-active-variant">Use for case creation <select value={activeVariant} disabled={busy||dictating} onChange={e=>setActiveVariant(e.target.value)}>
       <option value="original">Template Document</option>
       <option value="formatted" disabled={!formatted}>Formatted Version</option>
     </select></label>}
@@ -207,7 +218,7 @@ function versionDate(value){
   return Number.isNaN(date.getTime())?'—':date.toLocaleString()
 }
 
-export default function TemplateEditor({templateId,admin,editMode}){
+export default function TemplateEditor({templateId,admin,editMode,librarySearch}){
   const [result,setResult]=useState(null),[page,setPage]=useState(1),[selected,setSelected]=useState(null)
   const [revision,setRevision]=useState(0)
   const [notice,setNotice]=useState('')
@@ -233,7 +244,7 @@ export default function TemplateEditor({templateId,admin,editMode}){
   useEffect(()=>{
     const controller=new AbortController()
     const options={include_managed:admin,signal:controller.signal}
-    Promise.all([fetchTemplate(templateId,options),fetchTemplateVersions(templateId,{...options,page,language_code:language})])
+    Promise.all([fetchTemplate(templateId,options),fetchTemplateVersions(templateId,{...options,page,page_size:10,language_code:language})])
       .then(([template,versions])=>{if(!controller.signal.aborted)setResult({key,template,versions})})
       .catch(err=>{if(!controller.signal.aborted)setResult({key,error:getApiErrorMessage(err)})})
     return()=>controller.abort()
@@ -258,32 +269,38 @@ export default function TemplateEditor({templateId,admin,editMode}){
     }catch(err){setRevisionError(getApiErrorMessage(err)+' Check version history before retrying.')}
     finally{revisionPending.current=false;setCreatingRevision(false)}
   }
-  return <>
-    <h2>{template.name}</h2><p>{template.status} · {template.template_kind}</p>
+  const label=value=>String(value||'').replace(/[-_]/g,' ').replace(/\b\w/g,c=>c.toUpperCase())
+  const scope=template.template_scope==='custom'?'Organization':'System'
+  const canManage=admin&&template.template_scope==='custom'&&template.status!=='archived'
+  const information=<section className="vt-info-card"><h3>Template information</h3><dl className="vt-info-list">{[['Scope',scope],['Legal category',label(template.legal_category)],['Case type',label(template.case_type)],['Document type',label(template.document_type)],['Template type',label(template.template_kind)],['Language',version?.language_code],['Jurisdiction',template.jurisdiction==='IN'?'India':template.jurisdiction]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'—'}</dd></div>)}</dl>{version&&<StorageStatus item={version}/>}</section>
+  return <div className="vt-detail">
+    <header className="vt-hero"><span className="vt-hero-icon"><FileText size={25}/></span><div className="vt-hero-copy"><small>{scope} template / {label(template.template_kind)}</small><h1>{template.name}</h1><div className="vt-summary-tags"><span className="vt-status" data-status={template.status}>{label(template.status)}</span><span>{label(template.legal_category)}{version?' · '+version.language_code.toUpperCase():''}</span></div></div>
+      {canManage&&!editMode&&<Link className="primary-button" to={'/templates/'+encodeURIComponent(template.id)+'/edit'} state={{librarySearch}}><Pencil size={16}/> Edit template</Link>}
+      {canRevise&&<button type="button" className="primary-button" disabled={creatingRevision||workspaceBusy} onClick={editTemplate}><Pencil size={16}/> {creatingRevision?'Creating draft…':'Edit template'}</button>}
+    </header>
     {notice&&<p role="status">{notice}</p>}
     {revisionError&&<p role="alert">{revisionError}</p>}
-    {canRevise&&<button type="button" disabled={creatingRevision||workspaceBusy} onClick={editTemplate}>{creatingRevision?'Creating draft…':'Edit Template'}</button>}
     {creatingRevision&&<WorkspaceActivity title="Creating template revision" message="Creating an editable draft…"/>}
-    <label>Filter versions by language <input maxLength={35} value={language} disabled={creatingRevision||workspaceBusy} onChange={e=>{if(confirmSwitch('Change language filter? Unsaved edits will be discarded.')){setLanguage(e.target.value);setPage(1);setSelected(null)}}} placeholder="All languages"/></label>
-    {version?<><label>Version <select value={version.id} disabled={creatingRevision||workspaceBusy} onChange={e=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
+    <div className="vt-versionbar"><label>Filter versions by language <input maxLength={35} value={language} disabled={creatingRevision||workspaceBusy} onChange={e=>{if(confirmSwitch('Change language filter? Unsaved edits will be discarded.')){setLanguage(e.target.value);setPage(1);setSelected(null)}}} placeholder="All languages"/></label>
+    {version&&<label>Document version <select value={version.id} disabled={creatingRevision||workspaceBusy} onChange={e=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
       {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {versionStatus(v)}</option>)}
-    </select></label>
-    <StorageStatus item={version}/>
-    {getStorageStatus(version)==='expired'?<p role="alert">This template version has expired. Its version history is retained.</p>:template.template_scope==='custom' ? <CustomWorkspace key={version.id+':'+editable} template={template} version={version} editable={editable} onDirtyChange={setWorkspaceDirty} onBusyChange={setWorkspaceBusy} refresh={message=>{setNotice(message);setRevision(v=>v+1)}}/> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
-    <section className="cm-panel" aria-label="Version history">
+    </select></label>}{version&&<StorageStatus item={version}/>}</div>
+    {version?<>
+    {getStorageStatus(version)==='expired'?<p role="alert">This template version has expired. Its version history is retained.</p>:template.template_scope==='custom' ? <div className="vt-editor-layout"><CustomWorkspace key={version.id+':'+editable} template={template} version={version} editable={editable} onDirtyChange={setWorkspaceDirty} onBusyChange={setWorkspaceBusy} refresh={message=>{setNotice(message);setRevision(v=>v+1)}}/><aside className="vt-editor-side">{information}<section className="vt-info-card"><h3>Automatic fields</h3><p>Fields are identified automatically from saved template content. Write natural document text.</p></section><p className="vt-note">Existing cases retain their original template version.</p></aside></div> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} information={information} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
+    <section className="cm-panel vt-history" aria-label="Version history">
       <h3>Version history</h3>
       <p>Activated and published versions are retained for existing cases.</p>
-      {versions.items.map(v=><div className="cm-card" key={v.id}>
+      {versions.items.map(v=><article className="vt-history-row" key={v.id}>
         <div className="cm-row">
           <strong>Version {v.version_number} · {v.language_code}</strong>
-          <span>{versionStatus(v)}{template.status==='published'&&versions.latest_usable_versions?.[v.language_code]===v.version_number?' · Latest available':''}</span>
-          <button type="button" disabled={creatingRevision||workspaceBusy||v.id===version?.id} onClick={()=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(v.id)}}>{v.id===version?.id?'Viewing':'View version'}</button>
+          <span className="vt-status" data-status={v.activated_at?'activated':v.published_at?'published':v.review_status}>{versionStatus(v)}{template.status==='published'&&versions.latest_usable_versions?.[v.language_code]===v.version_number?' · Latest available':''}</span>
+          <button type="button" disabled={creatingRevision||workspaceBusy||v.id===version?.id} onClick={()=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(v.id)}}>{v.id===version?.id?<><CheckCircle size={14}/> Viewing</>:'View version'}</button>
         </div>
         <StorageStatus item={v}/>
         <p>Created: {versionDate(v.created_at)}{(v.activated_at||v.published_at)&&<> · Available since: {versionDate(v.activated_at||v.published_at)}</>}</p>
-      </div>)}
-    </section>
+      </article>)}
+    
     {(workspaceBusy||creatingRevision)&&<p role="status">Finish the active operation before switching versions or leaving the workspace.</p>}
-    <Pager page={page} pagination={versions.pagination} change={next=>{if(confirmSwitch('Change version page? Unsaved edits will be discarded.')){setSelected(null);setPage(next)}}}/>
-  </>
+    <Pager profileLayout recordCount={versions.items.length} disabled={workspaceBusy||creatingRevision} page={page} pagination={versions.pagination} change={next=>{if(confirmSwitch('Change version page? Unsaved edits will be discarded.')){setSelected(null);setPage(next)}}}/>
+  </section></div>
 }
