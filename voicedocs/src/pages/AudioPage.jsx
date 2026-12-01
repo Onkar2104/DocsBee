@@ -4,7 +4,7 @@ import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import StorageStatus from '../components/StorageStatus'
 import { getStorageStatus, needsBackup } from '../components/storageStatusUtils'
 import { getApiErrorMessage } from '../lib/api'
-import { backupRecording, backupRecordingTranscript, deleteRecording, fetchRecordingContent, fetchRecordings } from '../features/recordings/recordingsApi'
+import { backupRecording, backupRecordingTranscript, deleteRecording, fetchRecordingContent, fetchRecordingTranscript, fetchRecordings } from '../features/recordings/recordingsApi'
 
 const emptyPagination = { page: 1, page_size: 10, total_records: 0, total_pages: 0, has_next: false, has_previous: false }
 
@@ -13,6 +13,70 @@ function formatBytes(value) {
   const units = ['B', 'KB', 'MB', 'GB']
   const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1)
   return `${(value / (1024 ** index)).toFixed(index ? 1 : 0)} ${units[index]}`
+}
+
+function RecordingTranscript({ item }) {
+  const [open, setOpen] = useState(false)
+  const [remote, setRemote] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const request = useRef(null)
+  const local = typeof item.transcript === 'string'
+  const available = !item.transcript_expired_at && (item.transcript_available ?? (local || item.transcript_backup_status === 'backed_up'))
+
+  useEffect(() => () => {
+    request.current?.abort()
+    request.current = null
+  }, [])
+
+  async function toggle() {
+    if (open) {
+      request.current?.abort()
+      request.current = null
+      setLoading(false)
+      setOpen(false)
+      setRemote(null)
+      setError('')
+      return
+    }
+    setOpen(true)
+    if (local) return
+    await retrieve()
+  }
+
+  async function retrieve() {
+    if (request.current) return
+    const controller = new AbortController()
+    request.current = controller
+    setLoading(true)
+    setError('')
+    try {
+      const result = await fetchRecordingTranscript(item.id, controller.signal)
+      if (!controller.signal.aborted) {
+        if (typeof result.transcript !== 'string') throw new Error('No transcript content is available.')
+        setRemote(result.transcript)
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err.isAxiosError ? getApiErrorMessage(err) : err.message)
+    } finally {
+      if (request.current === controller) {
+        request.current = null
+        setLoading(false)
+      }
+    }
+  }
+
+  if (!available) return null
+  return (
+    <div style={{gridColumn:'1 / -1',minWidth:0,overflowWrap:'anywhere'}}>
+      <button type="button" className="secondary-button" aria-expanded={open} onClick={() => void toggle()}>{open ? 'Hide transcript' : 'View transcript'}</button>
+      {open && <>
+        {loading && <p role="status">Loading transcript…</p>}
+        {error && <div><p role="alert">{error}</p><button type="button" className="secondary-button" onClick={() => void retrieve()}>Retry transcript</button></div>}
+        {!loading && !error && <p style={{whiteSpace:'pre-wrap'}}>{(local ? item.transcript : remote) || 'No transcript text.'}</p>}
+      </>}
+    </div>
+  )
 }
 
 export default function AudioPage() {
@@ -227,7 +291,7 @@ export default function AudioPage() {
                   <button className="icon-button recording-delete" type="button" onClick={() => void remove(item)} disabled={Boolean(busy)} title="Move to Trash" aria-label="Move recording to Trash"><Trash2 size={16} /></button>
                   {busy === item.id && <LoaderCircle className="spin-icon" size={15} aria-label="Working" />}
                 </div>
-                {typeof item.transcript === 'string' && item.transcript && !item.transcript_expired_at && <details style={{gridColumn:'1 / -1',minWidth:0,overflowWrap:'anywhere'}}><summary>View transcript</summary><p style={{whiteSpace:'pre-wrap'}}>{item.transcript}</p></details>}
+                {!item.transcript_expired_at && <RecordingTranscript key={item.id + ':' + item.transcript_backup_status + ':' + String(item.transcript_available)} item={item}/>}
               </article>
             )
           })}</div>
