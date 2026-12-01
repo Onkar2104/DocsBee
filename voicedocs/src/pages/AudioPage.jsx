@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
-import { AudioLines, Download, ExternalLink, LoaderCircle, RefreshCw, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AudioLines, Download, LoaderCircle, Play, RefreshCw, Square, Trash2 } from 'lucide-react'
 import WorkspaceSidebar from '../components/WorkspaceSidebar'
 import StorageStatus from '../components/StorageStatus'
 import { getStorageStatus, needsBackup } from '../components/storageStatusUtils'
-import { backupRecording, deleteRecording, fetchRecordingContent, fetchRecordings } from '../features/recordings/recordingsApi'
+import { getApiErrorMessage } from '../lib/api'
+import { backupRecording, backupRecordingTranscript, deleteRecording, fetchRecordingContent, fetchRecordings } from '../features/recordings/recordingsApi'
+
+const emptyPagination = { page: 1, page_size: 10, total_records: 0, total_pages: 0, has_next: false, has_previous: false }
 
 function formatBytes(value) {
   if (!value) return '0 B'
@@ -15,90 +18,180 @@ function formatBytes(value) {
 export default function AudioPage() {
   const [items, setItems] = useState([])
   const [page, setPage] = useState(1)
-  const [pagination, setPagination] = useState({ page: 1, page_size: 10, total_records: 0, total_pages: 0, has_next: false, has_previous: false })
+  const [pagination, setPagination] = useState(emptyPagination)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
+  const [playing, setPlaying] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const live = useRef(false)
+  const requestVersion = useRef(0)
+  const action = useRef(null)
+  const playback = useRef(null)
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
+  const stopPlayback = useCallback(() => {
+    const current = playback.current
+    playback.current = null
+    if (current) {
+      current.audio.onended = null
+      current.audio.onerror = null
+      current.audio.pause()
+      current.audio.removeAttribute('src')
+      current.audio.load()
+      URL.revokeObjectURL(current.url)
+    }
+    if (live.current) setPlaying('')
+  }, [])
+
+  useEffect(() => {
+    live.current = true
+    return () => {
+      live.current = false
+      requestVersion.current += 1
+      action.current?.abort()
+      action.current = null
+      stopPlayback()
+    }
+  }, [stopPlayback])
+
+  const load = useCallback(async (background = false) => {
+    if (!live.current) return
+    const version = ++requestVersion.current
+    if (!background) {
+      setLoading(true)
+      setError('')
+    }
     try {
       const result = await fetchRecordings(page, 10)
+      if (!live.current || requestVersion.current !== version) return
+      const next = result?.pagination || emptyPagination
+      if (page > Math.max(1, next.total_pages)) {
+        setPage(Math.max(1, next.total_pages))
+        return
+      }
       setItems(Array.isArray(result?.items) ? result.items : [])
-      setPagination(result?.pagination || { page: 1, page_size: 10, total_records: 0, total_pages: 0, has_next: false, has_previous: false })
+      setPagination(next)
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not load audio. Your saved recordings will appear here.')
+      if (live.current && requestVersion.current === version) setError(getApiErrorMessage(requestError))
     } finally {
-      setLoading(false)
+      if (live.current && requestVersion.current === version) setLoading(false)
     }
   }, [page])
 
   useEffect(() => {
     let cancelled = false
-    Promise.resolve().then(() => {
-      if (!cancelled) return load()
-      return undefined
-    })
-    return () => { cancelled = true }
+    Promise.resolve().then(() => { if (!cancelled) return load() })
+    const refresh = () => { if (!action.current) void load(true) }
+    window.addEventListener('voicedocs:backup-completed', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      cancelled = true
+      requestVersion.current += 1
+      window.removeEventListener('voicedocs:backup-completed', refresh)
+      window.removeEventListener('online', refresh)
+    }
   }, [load])
 
-  async function download(item) {
+  async function runAction(item, task) {
+    if (action.current) return
+    const controller = new AbortController()
+    action.current = controller
     setBusy(item.id)
+    setError('')
+    setNotice('')
     try {
-      const blob = await fetchRecordingContent(item.id)
+      await task(controller.signal)
+    } catch (requestError) {
+      if (live.current && !controller.signal.aborted) {
+        setError(requestError.response || requestError.isAxiosError
+          ? getApiErrorMessage(requestError)
+          : requestError.message || 'Could not complete the recording action.')
+      }
+    } finally {
+      if (action.current === controller) {
+        action.current = null
+        if (live.current) setBusy('')
+      }
+    }
+  }
+
+  function download(item) {
+    return runAction(item, async (signal) => {
+      const blob = await fetchRecordingContent(item.id, signal)
+      if (signal.aborted) return
+      if (!(blob instanceof Blob) || !blob.size) throw new Error('The recording file is empty.')
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       anchor.href = url
       anchor.download = item.file_name || 'recording'
-      anchor.click()
-      URL.revokeObjectURL(url)
-    } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not download recording.')
-    } finally {
-      setBusy('')
-    }
+      document.body.appendChild(anchor)
+      try { anchor.click() }
+      finally {
+        anchor.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+      }
+    })
   }
 
-  async function play(item) {
-    setBusy(item.id)
-    try {
-      const blob = await fetchRecordingContent(item.id)
+  function play(item) {
+    if (playing === item.id) { stopPlayback(); return }
+    return runAction(item, async (signal) => {
+      stopPlayback()
+      const blob = await fetchRecordingContent(item.id, signal)
+      if (signal.aborted) return
+      if (!(blob instanceof Blob) || !blob.size) throw new Error('The recording file is empty.')
       const url = URL.createObjectURL(blob)
-      const audio = new Audio(url)
-      audio.onended = () => URL.revokeObjectURL(url)
-      await audio.play()
-    } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not play recording.')
-    } finally {
-      setBusy('')
-    }
+      const audio = new Audio()
+      const current = { audio, url }
+      playback.current = current
+      const release = () => { if (playback.current === current) stopPlayback() }
+      audio.onended = release
+      audio.onerror = () => {
+        if (playback.current !== current) return
+        release()
+        if (live.current) setError('The recording could not be played. Try downloading it instead.')
+      }
+      try {
+        audio.src = url
+        await audio.play()
+        if (!signal.aborted && playback.current === current && live.current) setPlaying(item.id)
+      } catch (error) {
+        release()
+        throw error
+      }
+    })
   }
 
-  async function backup(item) {
-    setBusy(item.id)
-    setError('')
-    try {
-      await backupRecording(item.id)
-      await load()
-    } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not back up this recording. It remains stored in VoiceDocs.')
-    } finally {
-      setBusy('')
-    }
+  function backup(item, transcript = false) {
+    return runAction(item, async (signal) => {
+      const result = transcript ? await backupRecordingTranscript(item.id) : await backupRecording(item.id)
+      if (signal.aborted) return
+      await load(true)
+      if (signal.aborted) return
+      if (transcript) {
+        setNotice(result.transcript_backup_status === 'backed_up' ? 'Transcript backed up.' : 'No pending transcript backup was completed.')
+      } else {
+        setNotice(result.transcript_backup_status === 'not_backed_up'
+          ? 'Audio backed up. Transcript backup is still pending; retry it separately.'
+          : result.message || 'Recording backed up.')
+      }
+    })
   }
-  async function remove(item) {
-    if (!window.confirm(`Delete "${item.file_name}" from VoiceDocs and Google Drive?`)) return
-    setBusy(item.id)
-    try {
+
+  function remove(item) {
+    if (!window.confirm(`Move "${item.file_name}" to Trash? It can be restored for 30 days.`)) return
+    return runAction(item, async (signal) => {
+      if (playing === item.id) stopPlayback()
       await deleteRecording(item.id)
-      if (items.length === 1 && page > 1) setPage((current) => current - 1)
-      else await load()
-    } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not delete recording.')
-    } finally {
-      setBusy('')
-    }
+      if (signal.aborted) return
+      if (items.length === 1 && page > 1) setPage(current => current - 1)
+      else await load(true)
+    })
+  }
+
+  function changePage(next) {
+    stopPlayback()
+    setPage(next)
   }
 
   return (
@@ -108,39 +201,42 @@ export default function AudioPage() {
         <header className="workspace-page-heading"><h1>Audio library</h1><p>Your recordings stored in VoiceDocs or backed up to Google Drive.</p></header>
         <div className="audio-library-toolbar">
           <span>{pagination.total_records} recordings</span>
-          <button className="icon-button" type="button" onClick={() => void load()} disabled={loading} aria-label="Refresh audio"><RefreshCw size={17} /></button>
+          <button className="icon-button" type="button" onClick={() => void load()} disabled={loading || Boolean(busy)} aria-label="Refresh audio"><RefreshCw size={17} /></button>
         </div>
         {error && <p className="alert alert-error" role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
         {loading ? <div className="documents-state"><LoaderCircle className="spin-icon" /> Loading audio…</div> : items.length === 0 ? (
           <div className="documents-empty"><span className="empty-icon"><AudioLines size={25} /></span><h3>No audio files yet</h3><p>Save a recording with a document to see it here.</p><a className="primary-button audio-connect-link" href="/drive">Open Drive settings</a></div>
         ) : (
-          <div className="audio-library-list">{items.map((item) => (
-            <article className="audio-library-row" key={item.id}>
-              <span className="recording-file-icon"><AudioLines size={18} /></span>
-              <div className="recording-file-details"><strong>{item.file_name}</strong><span>{formatBytes(item.file_size)} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Date unavailable'}</span></div>
-              <div className="storage-status-group">
-                <StorageStatus item={item} label="Audio"/>
-                {item.transcript_backup_status&&item.transcript_backup_status!=='none'&&<StorageStatus label="Transcript" item={{backup_status:item.transcript_backup_status,storage_status:item.transcript_unavailable?'unavailable':undefined,content_expired_at:item.transcript_expired_at,fallback_created_at:item.transcript_fallback_created_at}}/>}
-              </div>
-              <div className="recording-actions">
-                {getStorageStatus(item)!=='expired' && (needsBackup(item)||item.transcript_backup_status==='not_backed_up') && (
-  <button className="secondary-button" type="button" onClick={() => void backup(item)} disabled={Boolean(busy)}>
-    {busy === item.id ? 'Backing up…' : 'Back up'}
-  </button>
-)}
-<button className="icon-button" type="button" onClick={() => void play(item)} disabled={Boolean(busy)||getStorageStatus(item)==='expired'} title="Play"><ExternalLink size={16} /></button>
-                <button className="icon-button" type="button" onClick={() => void download(item)} disabled={Boolean(busy)||getStorageStatus(item)==='expired'} title="Download"><Download size={16} /></button>
-                <button className="icon-button recording-delete" type="button" onClick={() => void remove(item)} disabled={Boolean(busy)} title="Delete"><Trash2 size={16} /></button>
-                {busy === item.id && <LoaderCircle className="spin-icon" size={15} />}
-              </div>
-            </article>
-          ))}</div>
+          <div className="audio-library-list">{items.map((item) => {
+            const expired = getStorageStatus(item) === 'expired'
+            const isPlaying = playing === item.id
+            return (
+              <article className="audio-library-row" key={item.id}>
+                <span className="recording-file-icon"><AudioLines size={18} /></span>
+                <div className="recording-file-details"><strong>{item.file_name}</strong><span>{formatBytes(item.file_size)} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Date unavailable'}</span></div>
+                <div className="storage-status-group">
+                  <StorageStatus item={item} label="Audio"/>
+                  {item.transcript_backup_status && item.transcript_backup_status !== 'none' && <StorageStatus label="Transcript" item={{backup_status:item.transcript_backup_status,storage_status:item.transcript_unavailable?'unavailable':undefined,content_expired_at:item.transcript_expired_at,fallback_created_at:item.transcript_fallback_created_at}}/>}
+                </div>
+                <div className="recording-actions" style={{flexWrap:'wrap'}}>
+                  {!expired && needsBackup(item) && <button className="secondary-button" type="button" onClick={() => void backup(item)} disabled={Boolean(busy)}>Back up audio</button>}
+                  {item.transcript_backup_status === 'not_backed_up' && !item.transcript_expired_at && <button className="secondary-button" type="button" onClick={() => void backup(item, true)} disabled={Boolean(busy)}>Back up transcript</button>}
+                  <button className="icon-button" type="button" onClick={() => void play(item)} disabled={Boolean(busy) || expired} title={isPlaying?'Stop':'Play'} aria-label={isPlaying?'Stop recording':'Play recording'}>{isPlaying?<Square size={16}/>:<Play size={16}/>}</button>
+                  <button className="icon-button" type="button" onClick={() => void download(item)} disabled={Boolean(busy) || expired} title="Download" aria-label="Download recording"><Download size={16} /></button>
+                  <button className="icon-button recording-delete" type="button" onClick={() => void remove(item)} disabled={Boolean(busy)} title="Move to Trash" aria-label="Move recording to Trash"><Trash2 size={16} /></button>
+                  {busy === item.id && <LoaderCircle className="spin-icon" size={15} aria-label="Working" />}
+                </div>
+                {typeof item.transcript === 'string' && item.transcript && !item.transcript_expired_at && <details style={{gridColumn:'1 / -1',minWidth:0,overflowWrap:'anywhere'}}><summary>View transcript</summary><p style={{whiteSpace:'pre-wrap'}}>{item.transcript}</p></details>}
+              </article>
+            )
+          })}</div>
         )}
         {!loading && pagination.total_pages > 1 && (
           <nav className="document-pagination audio-pagination" aria-label="Audio pagination">
-            <button className="secondary-button" type="button" disabled={!pagination.has_previous} onClick={() => setPage((current) => Math.max(1, current - 1))}>Previous</button>
+            <button className="secondary-button" type="button" disabled={Boolean(busy) || !pagination.has_previous} onClick={() => changePage(Math.max(1, page - 1))}>Previous</button>
             <span>Page {pagination.page} of {pagination.total_pages} · {pagination.total_records} recordings</span>
-            <button className="secondary-button" type="button" disabled={!pagination.has_next} onClick={() => setPage((current) => current + 1)}>Next</button>
+            <button className="secondary-button" type="button" disabled={Boolean(busy) || !pagination.has_next} onClick={() => changePage(page + 1)}>Next</button>
           </nav>
         )}
       </section>
