@@ -1,5 +1,6 @@
 import VerifyEmailDialog from '../components/VerifyEmailDialog'
 import AppearanceSettings from '../components/AppearanceSettings'
+import AiPrivacySettings from '../components/AiPrivacySettings'
 import { useEffect, useState } from 'react'
 import { Save, Settings, UserRound, Building2, Mic, Globe, CloudUpload, ShieldCheck, Cloud, Trash2, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -128,6 +129,7 @@ export default function ProfilePage() {
         ) : (
           <>
             <div className="mg-settings-grid"><AppearanceSettings/>
+            <AiPrivacySettings key={profileUser?.account_id || account.id || profileUser?.id}/>
             <form className="settings-card profile-language-settings" onSubmit={handleSaveLanguage}>
               <div className="speech-settings-intro">
                 <span className="speech-settings-icon"><Mic size={21} /></span>
