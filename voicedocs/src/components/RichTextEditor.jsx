@@ -19,7 +19,7 @@ function escapeHtml(value) {
 
 function toEditorContent(value) {
   if (!value) return '<p></p>'
-  // Existing VoiceDocs documents are plain text. Convert each line into a
+  // Existing DocsBee documents are plain text. Convert each line into a
   // paragraph; formatted documents are already stored as HTML.
   if (/<\/?[a-z][\s\S]*>/i.test(value)) return value
   return value.split(/\r?\n/).map((line) => `<p>${escapeHtml(line) || '<br>'}</p>`).join('')
