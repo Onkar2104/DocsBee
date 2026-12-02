@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../context/useAuth'
+import { useOrganizationAiPolicy } from '../current-user/useOrganizationAiPolicy'
 import { FileText, Pencil, Lock, CheckCircle } from 'lucide-react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -85,6 +87,8 @@ function DraftEditor({template,version,editable,admin,editMode,refresh,informati
   </div>
 }
 function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusyChange}) {
+  const { user } = useAuth()
+  const { allowed: aiAllowed, message: aiMessage } = useOrganizationAiPolicy(user?.account_id || user?.account?.id || user?.id)
   const [content,setContent]=useState(version.original_content_html ?? version.content_html)
   const [formatted,setFormatted]=useState(version.formatted_content_html ?? '')
   const [formattedFrom,setFormattedFrom]=useState(version.original_content_html ?? version.content_html)
@@ -135,6 +139,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     if(!options.alreadyInserted)insertTranscript(transcript)
   }
   async function format(){
+    if(!aiAllowed){setError(aiMessage);return}
     if(!editable||pending.current||dictationRef.current)return
     if(!new DOMParser().parseFromString(content,'text/html').body.textContent.trim()){
       setError('Enter template content before formatting.');return
@@ -185,12 +190,13 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     <div ref={toolbarRef} className="editor-toolbar">
       <div><h3>{editable?'Template editor':'Document preview'}</h3><span className="vt-editor-caption">{!editable&&<Lock size={13}/>} {template.status==='archived'?'Archived':version.activated_at?'Active':version.published_at?'Published':'Draft'}{dirty?' · Unsaved changes':''}{!editable?' · Read-only version':''}</span></div>
       <div className="document-toolbar-actions">
-        {editable&&<WorkspaceActionButton action="format" label="Format Template" title="Format Template" disabled={busy||dictating} onClick={format}/>}
+        {editable&&<WorkspaceActionButton action="format" label="Format Template" title={aiAllowed?"Format Template":aiMessage} disabled={!aiAllowed||busy||dictating} onClick={format}/>}
         {editable&&<WorkspaceActionButton action="save" label="Save Template" title={busy?'Saving template…':'Save Template'} disabled={busy||dictating} onClick={save}/>}
       </div>
     </div>
     {busy&&<WorkspaceActivity title={formatting?'Formatting template':'Saving template'} message={formatting?'AI is formatting your template…':'Saving template…'}/>}
     {busy&&<p role="status">{formatting?'AI is formatting your template…':'Saving template…'}</p>}
+    {editable&&!aiAllowed&&<p role="status">{aiMessage} Manual template editing and saving remain available.</p>}
     {dictating&&<p role="status">Finish dictation or audio transcription before saving, formatting or switching tabs.</p>}
     {error&&<p role="alert">{error}</p>}
     <DocumentContentTabs activeTab={tab} onChange={next=>{if(!pending.current&&!dictationRef.current)setTab(next)}} originalLabel="Template Document"/>
