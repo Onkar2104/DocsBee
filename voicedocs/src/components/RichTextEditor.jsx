@@ -70,7 +70,7 @@ const TOOL_GROUPS = [
   ],
 ]
 
-export default function RichTextEditor({ value, onChange, editable = true, editorRef, placeholder = 'Start writing your document…', documentMode = 'general', templateMode = false, workspace = false }) {
+export default function RichTextEditor({ value, onChange, editable = true, editorRef, placeholder = 'Start writing your document…', documentMode = 'general', templateMode = false, workspace = false, locked = false }) {
   const [zoom, setZoom] = useState(100)
   const [initialContent] = useState(() => toEditorContent(value || ''))
   const imageInputRef = useRef(null)
@@ -144,8 +144,8 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
 
   useEffect(() => {
     if (!editor) return
-    editor.setEditable(editable)
-  }, [editor, editable])
+    editor.setEditable(editable && !locked)
+  }, [editor, editable, locked])
 
   useEffect(() => {
     if (!editor) return
@@ -178,7 +178,7 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
   return (
     <div className={`rich-text-editor ${editable ? '' : 'rich-text-readonly'} ${documentMode === 'legal' ? 'legal-document-editor' : ''} ${workspace ? 'de-rich-editor' : ''}`} style={workspace ? {'--de-zoom': zoom / 100} : undefined}>
       {editable && (
-        <div className="rich-text-toolbar" role="toolbar" aria-label="Text formatting">
+        <div className="rich-text-toolbar" role="toolbar" aria-label="Text formatting" aria-disabled={locked} inert={locked || undefined}>
           {TOOL_GROUPS.map((group, groupIndex) => (
             <div className="rich-text-tool-group" key={groupIndex}>
               {group.map(({ label, icon: Icon, run, active }) => (
