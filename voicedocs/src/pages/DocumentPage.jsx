@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle, PanelLeft, PanelRight, Settings2, Cloud, CheckCircle } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
+import DocumentExportPermissions from '../features/documents/DocumentExportPermissions'
+import { authorizePdfExport } from '../features/documents/documentsApi'
 import { useOrganizationAiPolicy } from '../features/current-user/useOrganizationAiPolicy'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
@@ -124,6 +126,7 @@ export default function DocumentPage() {
   // A newly opened draft belongs to the current user and must be editable
   // before it has a persisted owner_user_id from the API.
   const canManage = Boolean(isNewDocument || (document && (isAccountAdmin || document.owner_user_id === user?.id)))
+  const canExport = Boolean(isNewDocument || document?.can_export === true)
   const canEdit = Boolean(isNewDocument || (document?.can_edit ?? canManage))
   const isTemplateDocument = document?.source_type === 'template'
   const originalTabLabel = isTemplateDocument ? 'Template Document' : document?.source_type === 'blank_case' ? 'Document' : 'Original Transcript'
@@ -634,6 +637,7 @@ export default function DocumentPage() {
   }
 
   async function handleDownload(format) {
+    if (!canExport || downloadFormat) { setError('Document export has not been authorized.'); return }
     setDownloadFormat(format)
     setError('')
     setNotice('')
@@ -641,6 +645,7 @@ export default function DocumentPage() {
       const exportTitle = canEdit ? title : document.title
       const exportContent = activeTab === 'formatted' ? formattedContent : (canEdit ? content : document.content)
       if (format === 'pdf') {
+        if (!isNewDocument) await authorizePdfExport(document.id)
         await downloadDocumentPdf(exportTitle, exportContent, document.document_language || defaultLanguage)
       } else {
         if (!document?.id || document.id === 'new') {
@@ -651,8 +656,7 @@ export default function DocumentPage() {
       }
       setNotice(format === 'pdf' ? 'PDF document download started.' : 'Word document download started.')
     } catch (downloadError) {
-      console.error('Document export failed:', downloadError)
-      setError('Could not generate the download. Please try again.')
+      setError(downloadError.response?.status === 403 ? 'Document export has not been authorized.' : 'Could not generate the download. Please try again.')
     } finally {
       setDownloadFormat('')
       setIsDownloadMenuOpen(false)
@@ -718,7 +722,7 @@ export default function DocumentPage() {
               </div>
             </div>
             <div className="document-toolbar-actions"><ThemeToggle/>
-              {!isNewDocument && document.drive_web_view_link && (
+              {!isNewDocument && canExport && document.drive_web_view_link && (
                 <a className="icon-button" href={document.drive_web_view_link} target="_blank" rel="noreferrer" title="Open in Google Drive" aria-label="Open in Google Drive"><ExternalLink size={17} /></a>
               )}
               {!isNewDocument && canEdit && (
@@ -739,7 +743,7 @@ export default function DocumentPage() {
                   onClick={() => setIsDownloadMenuOpen((open) => !open)}
                   aria-expanded={isDownloadMenuOpen}
                   aria-haspopup="menu"
-                  disabled={Boolean(downloadFormat)||editorBusy||voiceActive}
+                  disabled={!canExport||Boolean(downloadFormat)||editorBusy||voiceActive}
                 >
                   <Download size={17} /> <span>Export</span>
                 </button>
@@ -748,7 +752,7 @@ export default function DocumentPage() {
                     <button type="button" role="menuitem" onClick={() => void handleDownload('pdf')} disabled={Boolean(downloadFormat)||editorBusy||voiceActive}>
                       <FileText size={16} /> Download as PDF
                     </button>
-                    <button type="button" role="menuitem" onClick={() => void handleDownload('word')} disabled={isNewDocument||Boolean(downloadFormat)||editorBusy||voiceActive}>
+                    <button type="button" role="menuitem" onClick={() => void handleDownload('word')} disabled={!canExport||isNewDocument||Boolean(downloadFormat)||editorBusy||voiceActive}>
                       <FileText size={16} /> Download as Word (.docx)
                     </button>
                   </div>
@@ -764,6 +768,7 @@ export default function DocumentPage() {
 
             <div className="de-header-status">{!isNewDocument&&<><Clock3 size={13}/><span>Last updated {formatDate(document.updated_at)}</span><span className="storage-status-group"><StorageStatus item={document}/>{document.audio_backup_status==='not_backed_up'&&<StorageStatus item={{backup_status:'not_backed_up'}} label="Audio" compact/>}</span></>}</div>
           </header>
+          {!canExport && !isNewDocument && <p className="readonly-notice" role="status">Export is restricted. Ask the document owner or organization administrator for permission.</p>}
           {canEdit && !isNewDocument && !aiAllowed && <p className="alert" role="status">{aiPolicyMessage} Manual editing and saving remain available.</p>}
           <div className="de-tabbar">
             {!isNewDocument?<DocumentContentTabs activeTab={activeTab} onChange={changeEditorTab} originalLabel={originalTabLabel} disabled={voiceActive||editorBusy}/>:<span className="de-new-tab">New document</span>}
