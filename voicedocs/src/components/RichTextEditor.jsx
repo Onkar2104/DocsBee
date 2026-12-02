@@ -1,3 +1,4 @@
+import { useTheme } from '../theme/themeContext'
 import { useEffect, useRef, useState } from 'react'
 import { Node, mergeAttributes } from '@tiptap/core'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
@@ -71,6 +72,7 @@ const TOOL_GROUPS = [
 ]
 
 export default function RichTextEditor({ value, onChange, editable = true, editorRef, placeholder = 'Start writing your document…', documentMode = 'general', templateMode = false, workspace = false, locked = false }) {
+  const {theme,paperTheme,setPaperTheme}=useTheme()
   const [zoom, setZoom] = useState(100)
   const [initialContent] = useState(() => toEditorContent(value || ''))
   const imageInputRef = useRef(null)
@@ -220,7 +222,7 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
         </div>
       )}
       <EditorContent className="tiptap-canvas" editor={editor} />
-      {(editable || workspace) && <div className="rich-text-status"><span>{counts.words} words</span><span>{counts.characters} characters</span>{workspace && <div className="de-zoom"><button type="button" aria-label="Decrease zoom" disabled={zoom<=70} onClick={()=>setZoom(v=>Math.max(70,v-10))}>−</button><span>{zoom}%</span><button type="button" aria-label="Increase zoom" disabled={zoom>=140} onClick={()=>setZoom(v=>Math.min(140,v+10))}>+</button></div>}</div>}
+      {(editable || workspace) && <div className="rich-text-status"><span>{counts.words} words</span><span>{counts.characters} characters</span>{workspace && <div className="de-zoom">{theme==='dark'&&<button type="button" className="db-paper-toggle" aria-label={paperTheme==='dark'?'Switch to white paper':'Switch to dark paper'} title={paperTheme==='dark'?'Switch to white paper':'Switch to dark paper'} onClick={()=>setPaperTheme(paperTheme==='dark'?'light':'dark')}>{paperTheme==='dark'?'White paper':'Dark paper'}</button>}<button type="button" aria-label="Decrease zoom" disabled={zoom<=70} onClick={()=>setZoom(v=>Math.max(70,v-10))}>−</button><span>{zoom}%</span><button type="button" aria-label="Increase zoom" disabled={zoom>=140} onClick={()=>setZoom(v=>Math.min(140,v+10))}>+</button></div>}</div>}
     </div>
   )
 }
