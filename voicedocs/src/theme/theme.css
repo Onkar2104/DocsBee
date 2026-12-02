@@ -43,3 +43,9 @@
 .de-shell .de-zoom .db-paper-toggle{width:auto;height:26px;min-width:0;font-size:11px;padding:0 6px;white-space:nowrap}
 @media(max-width:760px){.db-auth-toggle{right:12px;top:10px}.da-shell .da-main{padding-top:54px}}
 @media(max-width:520px){.db-theme-options{grid-template-columns:1fr}.db-appearance .db-theme-option{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center}.db-theme-option>input{top:8px;right:8px}.db-theme-check{bottom:8px;right:8px}.db-appearance{padding:12px}.db-theme-toggle{width:32px;height:32px;flex-basis:32px}.de-shell .de-zoom{gap:4px}}
+
+/* Dark-theme contrast refinements; keep document paper independent. */
+:root[data-theme="dark"] .voicedocs-notification-bell{color:var(--db-muted)}
+:root[data-theme="dark"] .da-side:before,:root[data-theme="dark"] .da-side:after{border-color:var(--db-line)}
+:root[data-theme="dark"] .de-shell .de-zoom .db-paper-toggle{color:var(--db-ink)}
+@media(max-width:380px){.vd-home .vd-topbar .vd-top-search{max-width:95px}.vd-home .vd-topbar .vd-top-search input{width:100%;min-width:0}.vd-home .vd-topbar .db-theme-toggle{width:29px;height:29px;flex-basis:29px}}
