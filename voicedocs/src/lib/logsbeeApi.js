@@ -41,7 +41,7 @@ export async function loginWithPassword({ email, password }) {
   const response = await logsbeeApi.post('/auth/login/password', {
     email,
     password,
-  })
+  },{skipAuth:true})
   return response.data
 }
 
@@ -49,19 +49,19 @@ export async function verifyLoginOtp({ challengeId, otp }) {
   const response = await logsbeeApi.post('/auth/login/verify-otp', {
     challenge_id: challengeId,
     otp,
-  })
+  },{skipAuth:true})
   return response.data
 }
 
 export async function refreshLogsbeeToken(refreshToken) {
   const response = await logsbeeApi.post('/auth/login/refresh', {
     refresh_token: refreshToken,
-  })
+  },{skipAuth:true})
   return response.data
 }
 
 export async function registerAccount(payload) {
-  const response = await logsbeeApi.post('/accounts/register', payload)
+  const response = await logsbeeApi.post('/accounts/register', payload,{skipAuth:true})
   return response.data
 }
 
@@ -69,7 +69,7 @@ export async function resendRegistrationOtp(accountId, verificationType) {
   const response = await logsbeeApi.post('/accounts/register/resend-otp', {
     account_id: accountId,
     verification_type: verificationType,
-  })
+  },{skipAuth:true})
   return response.data
 }
 
@@ -82,23 +82,6 @@ export async function verifyAccountEmail(accountId, otp) {
 }
 
 export async function verifyRegistrationEmail(userId, otp) {
-  const response = await logsbeeApi.post(`/users/${userId}/verification/email`, { otp })
-  return response.data
-}
-
-
-// Account security is managed by Logsbee User Management, not VoiceDocs.
-export async function requestAccountTwoFactorOtp() {
-  const response = await logsbeeApi.post('/users/me/two-factor/email', {})
-  return response.data
-}
-
-export async function verifyAccountTwoFactorOtp(otp) {
-  const response = await logsbeeApi.post('/users/me/two-factor/email', { otp })
-  return response.data
-}
-
-export async function disableAccountTwoFactor() {
-  const response = await logsbeeApi.delete('/users/me/two-factor')
+  const response = await logsbeeApi.post(`/users/${userId}/verification/email`, { otp },{skipAuth:true})
   return response.data
 }
