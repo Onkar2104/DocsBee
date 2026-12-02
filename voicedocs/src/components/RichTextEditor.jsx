@@ -70,7 +70,8 @@ const TOOL_GROUPS = [
   ],
 ]
 
-export default function RichTextEditor({ value, onChange, editable = true, editorRef, placeholder = 'Start writing your document…', documentMode = 'general', templateMode = false }) {
+export default function RichTextEditor({ value, onChange, editable = true, editorRef, placeholder = 'Start writing your document…', documentMode = 'general', templateMode = false, workspace = false }) {
+  const [zoom, setZoom] = useState(100)
   const [initialContent] = useState(() => toEditorContent(value || ''))
   const imageInputRef = useRef(null)
   function handleImageSelected(event) {
@@ -166,7 +167,7 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
     selector: ({ editor: currentEditor }) => {
       const text = currentEditor?.getText() || ''
       return {
-        words: text.trim() ? text.trim().split(/\\s+/).length : 0,
+        words: text.trim() ? text.trim().split(/\s+/).length : 0,
         characters: text.length,
       }
     },
@@ -175,7 +176,7 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
   if (!editor) return <div className="rich-text-loading">Loading editor…</div>
 
   return (
-    <div className={`rich-text-editor ${editable ? '' : 'rich-text-readonly'} ${documentMode === 'legal' ? 'legal-document-editor' : ''}`}>
+    <div className={`rich-text-editor ${editable ? '' : 'rich-text-readonly'} ${documentMode === 'legal' ? 'legal-document-editor' : ''} ${workspace ? 'de-rich-editor' : ''}`} style={workspace ? {'--de-zoom': zoom / 100} : undefined}>
       {editable && (
         <div className="rich-text-toolbar" role="toolbar" aria-label="Text formatting">
           {TOOL_GROUPS.map((group, groupIndex) => (
@@ -213,7 +214,7 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
         </div>
       )}
       <EditorContent className="tiptap-canvas" editor={editor} />
-      {editable && <div className="rich-text-status"><span>{counts.words} words</span><span>{counts.characters} characters</span></div>}
+      {(editable || workspace) && <div className="rich-text-status"><span>{counts.words} words</span><span>{counts.characters} characters</span>{workspace && <div className="de-zoom"><button type="button" aria-label="Decrease zoom" disabled={zoom<=70} onClick={()=>setZoom(v=>Math.max(70,v-10))}>−</button><span>{zoom}%</span><button type="button" aria-label="Increase zoom" disabled={zoom>=140} onClick={()=>setZoom(v=>Math.min(140,v+10))}>+</button></div>}</div>}
     </div>
   )
 }
