@@ -21,7 +21,7 @@ function getErrorMessage(requestError) {
   return requestError?.message || 'Could not process this audio. Please try again.'
 }
 
-export default function VoiceDictation({ onTranscript, onLiveTranscript, onActivityChange, defaultLanguage = 'en' }) {
+export default function VoiceDictation({ onTranscript, onLiveTranscript, onActivityChange, defaultLanguage = 'en', disabled = false }) {
   const [language, setLanguage] = useState(defaultLanguage || 'en')
   const [englishLocale, setEnglishLocale] = useState('en-IN')
   const [previousDefaultLanguage, setPreviousDefaultLanguage] = useState(defaultLanguage)
@@ -295,7 +295,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
       <div className="voice-dictation-controls">
         <label className="voice-language-field">
           <span>Document language</span>
-          <select value={language} onChange={(event) => { languageRef.current = event.target.value; setLanguage(event.target.value) }} disabled={isRecording || isTranscribing}>
+          <select value={language} onChange={(event) => { languageRef.current = event.target.value; setLanguage(event.target.value) }} disabled={disabled || isRecording || isTranscribing}>
             {SUPPORTED_LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
@@ -308,7 +308,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
                 englishLocaleRef.current = event.target.value
                 setEnglishLocale(event.target.value)
               }}
-              disabled={isRecording || isTranscribing}
+              disabled={disabled || isRecording || isTranscribing}
             >
               <option value="en-IN">Indian English</option>
               <option value="en-US">US English</option>
@@ -319,9 +319,9 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
         )}
         {!isRecording ? (
           <div className="voice-start-actions">
-            <button type="button" className="voice-action-button" onClick={() => startRecording('live')} disabled={isTranscribing}><Mic size={15} /> Live dictation</button>
-            <button type="button" className="voice-action-button voice-action-secondary" onClick={() => uploadInputRef.current?.click()} disabled={isTranscribing}><Upload size={15} /> Upload audio</button>
-            <input ref={uploadInputRef} className="voice-file-input" type="file" accept="audio/*,.webm,.wav,.mp3,.m4a,.mp4,.ogg,.aac,.flac" onChange={handleAudioUpload} disabled={isTranscribing} aria-label="Choose an audio file to transcribe" />
+            <button type="button" className="voice-action-button" onClick={() => startRecording('live')} disabled={disabled || isTranscribing}><Mic size={15} /> Live dictation</button>
+            <button type="button" className="voice-action-button voice-action-secondary" onClick={() => uploadInputRef.current?.click()} disabled={disabled || isTranscribing}><Upload size={15} /> Upload audio</button>
+            <input ref={uploadInputRef} className="voice-file-input" type="file" accept="audio/*,.webm,.wav,.mp3,.m4a,.mp4,.ogg,.aac,.flac" onChange={handleAudioUpload} disabled={disabled || isTranscribing} aria-label="Choose an audio file to transcribe" />
           </div>
         ) : (
           <button type="button" className="voice-action-button voice-stop-button" onClick={stopRecording}><Square size={14} /> Stop recording</button>

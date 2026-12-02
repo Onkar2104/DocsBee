@@ -1,3 +1,4 @@
+import { useTheme } from '../theme/themeContext'
 import { useEffect, useRef, useState } from 'react'
 import { Node, mergeAttributes } from '@tiptap/core'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
@@ -19,7 +20,7 @@ function escapeHtml(value) {
 
 function toEditorContent(value) {
   if (!value) return '<p></p>'
-  // Existing VoiceDocs documents are plain text. Convert each line into a
+  // Existing DocsBee documents are plain text. Convert each line into a
   // paragraph; formatted documents are already stored as HTML.
   if (/<\/?[a-z][\s\S]*>/i.test(value)) return value
   return value.split(/\r?\n/).map((line) => `<p>${escapeHtml(line) || '<br>'}</p>`).join('')
@@ -70,7 +71,9 @@ const TOOL_GROUPS = [
   ],
 ]
 
-export default function RichTextEditor({ value, onChange, editable = true, editorRef, placeholder = 'Start writing your document…', documentMode = 'general', templateMode = false }) {
+export default function RichTextEditor({ value, onChange, editable = true, editorRef, placeholder = 'Start writing your document…', documentMode = 'general', templateMode = false, workspace = false, locked = false }) {
+  const {theme,paperTheme,setPaperTheme}=useTheme()
+  const [zoom, setZoom] = useState(100)
   const [initialContent] = useState(() => toEditorContent(value || ''))
   const imageInputRef = useRef(null)
   function handleImageSelected(event) {
@@ -143,8 +146,8 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
 
   useEffect(() => {
     if (!editor) return
-    editor.setEditable(editable)
-  }, [editor, editable])
+    editor.setEditable(editable && !locked, false)
+  }, [editor, editable, locked])
 
   useEffect(() => {
     if (!editor) return
@@ -166,19 +169,28 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
     selector: ({ editor: currentEditor }) => {
       const text = currentEditor?.getText() || ''
       return {
-        words: text.trim() ? text.trim().split(/\\s+/).length : 0,
+        words: text.trim() ? text.trim().split(/\s+/).length : 0,
         characters: text.length,
+        blockStyle: currentEditor?.isActive('heading', {level:1})?'h1':currentEditor?.isActive('heading', {level:2})?'h2':'p',
+        activeTools: workspace&&currentEditor?TOOL_GROUPS.flat().map(tool=>tool.active(currentEditor)):[],
+        canUndo: Boolean(currentEditor?.can().undo()),
+        canRedo: Boolean(currentEditor?.can().redo()),
       }
     },
   })
 
   if (!editor) return <div className="rich-text-loading">Loading editor…</div>
 
+  const historyTools = (<div className="rich-text-tool-group history-tools">
+            <button type="button" className="rich-text-tool" title="Undo" aria-label="Undo" disabled={!editor.can().undo()} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16} /></button>
+            <button type="button" className="rich-text-tool" title="Redo" aria-label="Redo" disabled={!editor.can().redo()} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().redo().run()}><Redo2 size={16} /></button>
+          </div>)
   return (
-    <div className={`rich-text-editor ${editable ? '' : 'rich-text-readonly'} ${documentMode === 'legal' ? 'legal-document-editor' : ''}`}>
+    <div className={`rich-text-editor ${editable ? '' : 'rich-text-readonly'} ${documentMode === 'legal' ? 'legal-document-editor' : ''} ${workspace ? 'de-rich-editor' : ''}`} style={workspace ? {'--de-zoom': zoom / 100} : undefined}>
       {editable && (
-        <div className="rich-text-toolbar" role="toolbar" aria-label="Text formatting">
-          {TOOL_GROUPS.map((group, groupIndex) => (
+        <div className="rich-text-toolbar" role="toolbar" aria-label="Text formatting" aria-disabled={locked} inert={locked || undefined}>
+          {workspace && <>{historyTools}<div className="rich-text-tool-group"><select className="de-block-style" aria-label="Paragraph style" value={counts.blockStyle} onChange={event=>{const style=event.target.value;const chain=editor.chain().focus();if(style==='p')chain.setParagraph().run();else chain.setHeading({level:style==='h1'?1:2}).run()}}><option value="p">Paragraph</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option></select></div></>}
+          {(workspace ? TOOL_GROUPS.slice(1) : TOOL_GROUPS).map((group, groupIndex) => (
             <div className="rich-text-tool-group" key={groupIndex}>
               {group.map(({ label, icon: Icon, run, active }) => (
                 <button
@@ -206,14 +218,11 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
             <button type="button" className="rich-text-tool" title="Remove link" aria-label="Remove link" disabled={!editor.isActive('link')} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().extendMarkRange('link').unsetLink().run()}><Unlink size={16} /></button>
           </div>
           </>}
-          <div className="rich-text-tool-group history-tools">
-            <button type="button" className="rich-text-tool" title="Undo" aria-label="Undo" disabled={!editor.can().undo()} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16} /></button>
-            <button type="button" className="rich-text-tool" title="Redo" aria-label="Redo" disabled={!editor.can().redo()} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().redo().run()}><Redo2 size={16} /></button>
-          </div>
+          {!workspace && historyTools}
         </div>
       )}
       <EditorContent className="tiptap-canvas" editor={editor} />
-      {editable && <div className="rich-text-status"><span>{counts.words} words</span><span>{counts.characters} characters</span></div>}
+      {(editable || workspace) && <div className="rich-text-status"><span>{counts.words} words</span><span>{counts.characters} characters</span>{workspace && <div className="de-zoom">{theme==='dark'&&<button type="button" className="db-paper-toggle" aria-label={paperTheme==='dark'?'Switch to white paper':'Switch to dark paper'} title={paperTheme==='dark'?'Switch to white paper':'Switch to dark paper'} onClick={()=>setPaperTheme(paperTheme==='dark'?'light':'dark')}>{paperTheme==='dark'?'White paper':'Dark paper'}</button>}<button type="button" aria-label="Decrease zoom" disabled={zoom<=70} onClick={()=>setZoom(v=>Math.max(70,v-10))}>−</button><span>{zoom}%</span><button type="button" aria-label="Increase zoom" disabled={zoom>=140} onClick={()=>setZoom(v=>Math.min(140,v+10))}>+</button></div>}</div>}
     </div>
   )
 }

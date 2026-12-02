@@ -1,0 +1,51 @@
+/* DocsBee Theme V1: dark overrides use light fallbacks in the original stylesheets. */
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --db-bg:#0f172a;--db-surface:#172235;--db-raised:#1e293b;--db-canvas:#0b1120;
+  --db-line:#334155;--db-focus:#91b0ff;--db-ink:#e8edf5;--db-muted:#b0bed1;--db-subtle:#9eacc0;
+  --db-accent:#91b0ff;--db-primary:#3159c9;--db-primary-hover:#284ba8;--db-blue-soft:#20345a;
+  --db-green:#70d9a8;--db-green-soft:#153b32;--db-green-solid:#16704f;
+  --db-red:#fda4af;--db-red-soft:#46242e;--db-red-solid:#b23b4d;
+  --db-gold:#f5c778;--db-gold-soft:#45341e;--db-gold-solid:#8c5c19;
+  --db-purple:#c4b5fd;--db-purple-soft:#382b56;--db-purple-solid:#6b4eb0;
+  --db-surface-overlay:rgba(23,34,53,.97);
+  --text-primary:var(--db-ink);--text-secondary:var(--db-muted);--surface:var(--db-surface);--border-color:var(--db-line);
+  background:var(--db-bg);color:var(--db-ink)
+}
+:root[data-theme="dark"] body{background:var(--db-bg);color:var(--db-ink)}
+:root[data-theme="dark"] :is(input,textarea,select){color-scheme:dark}
+:root[data-theme="dark"] :is(input,textarea)::placeholder{color:var(--db-subtle)}
+:root[data-theme="dark"] :is(button,a,input,textarea,select):focus-visible{outline-color:var(--db-focus)}
+/* Templates, exports and the optional white editor paper retain document colors. */
+:root[data-theme="dark"] :is(.case-template-paper,.legal-mini-paper,.da-paper),
+:root[data-theme="dark"][data-paper="light"] .rich-text-content,
+:root[data-theme="dark"][data-paper="dark"] .rich-text-editor:not(.de-rich-editor) .rich-text-content{
+  --db-bg:initial;--db-surface:initial;--db-raised:initial;--db-canvas:initial;--db-line:initial;--db-focus:initial;
+  --db-ink:initial;--db-muted:initial;--db-subtle:initial;--db-accent:initial;--db-primary:initial;--db-primary-hover:initial;
+  --db-blue-soft:initial;--db-green:initial;--db-green-soft:initial;--db-green-solid:initial;--db-red:initial;--db-red-soft:initial;--db-red-solid:initial;--db-gold:initial;--db-gold-soft:initial;--db-gold-solid:initial;--db-purple:initial;--db-purple-soft:initial;--db-purple-solid:initial;--db-surface-overlay:initial;
+  color-scheme:light;color:#19263d;background:#fff;--text-primary:#19263d;--text-secondary:#69788e
+}
+:root[data-theme="dark"][data-paper="dark"] .de-rich-editor .rich-text-content{color:var(--db-ink);background:var(--db-surface);border-color:var(--db-line)}
+:root[data-theme="dark"] .payment-email-preview iframe{color-scheme:light;background:#fff}
+.db-theme-toggle{width:36px;height:36px;flex:0 0 36px;display:inline-grid;place-items:center;padding:0;border:1px solid var(--db-line,#e1e7ef);border-radius:8px;background:var(--db-surface,#fff);color:var(--db-accent,#2447b7);cursor:pointer}
+.db-theme-toggle:hover{background:var(--db-blue-soft,#eaf0ff)}.db-theme-toggle:focus-visible{outline:2px solid var(--db-focus,#7290df);outline-offset:2px}
+.da-shell{position:relative}.db-auth-toggle{position:absolute;right:20px;top:18px;z-index:5}
+.db-appearance{grid-column:1/-1;min-width:0;border:1px solid var(--db-line,#e1e7ef);border-radius:12px;background:var(--db-surface,#fff);color:var(--db-ink,#19263d);padding:18px;display:grid;gap:16px}
+.db-appearance-heading{display:flex;align-items:center;gap:10px}.db-appearance-heading>svg{color:var(--db-accent,#2447b7);flex:none}.db-appearance h3{font-size:16px;margin:0 0 4px}.db-appearance p,.db-appearance small{font-size:12px;color:var(--db-muted,#69788e);line-height:1.5;margin:0}
+.db-appearance fieldset{border:0;margin:0;padding:0;min-width:0}.db-appearance legend{font-weight:650;font-size:13px;margin-bottom:10px}
+.db-theme-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.db-appearance .db-theme-option{display:flex;flex-direction:column;gap:8px;position:relative;min-width:0;cursor:pointer;border:1px solid var(--db-line,#e1e7ef);background:var(--db-raised,#f7f9fc);padding:10px;border-radius:9px;margin:0}
+.db-theme-option.selected{border-color:var(--db-accent,#2447b7);box-shadow:0 0 0 1px var(--db-accent,#2447b7)}.db-theme-option>input{position:absolute;top:11px;right:11px;width:16px!important;height:16px;margin:0;accent-color:var(--db-primary,#2447b7)}.db-theme-option:focus-within{outline:2px solid var(--db-focus,#7290df);outline-offset:2px}
+.db-theme-sample{display:flex;flex-direction:column;gap:6px;border:1px solid #dce5ef;padding:10px;border-radius:6px;background:#f5f7fb;color:#2447b7}.db-theme-sample.dark{background:#172235;color:#91b0ff;border-color:#334155}.db-theme-sample.system{background:linear-gradient(90deg,#f5f7fb 50%,#172235 50%);color:#2447b7}
+.db-theme-sample i{display:block;height:5px;width:70%;border-radius:3px;background:#aabbd3}.db-theme-sample i:last-child{width:45%;background:#3159c9}
+.db-theme-option strong,.db-theme-option small{display:block;overflow-wrap:anywhere}.db-theme-option strong{font-size:13px}.db-theme-check{position:absolute;bottom:10px;right:10px;color:var(--db-accent,#2447b7)}.db-theme-option span{padding-right:14px}
+.db-paper-options{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:8px}.db-appearance .db-paper-options label{display:flex;align-items:center;gap:6px;margin:0;font-size:13px}.db-paper-options input{width:16px!important;height:16px;accent-color:var(--db-primary,#2447b7)}
+.de-shell .de-zoom .db-paper-toggle{width:auto;height:26px;min-width:0;font-size:11px;padding:0 6px;white-space:nowrap}
+@media(max-width:760px){.db-auth-toggle{right:12px;top:10px}.da-shell .da-main{padding-top:54px}}
+@media(max-width:520px){.db-theme-options{grid-template-columns:1fr}.db-appearance .db-theme-option{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center}.db-theme-option>input{top:8px;right:8px}.db-theme-check{bottom:8px;right:8px}.db-appearance{padding:12px}.db-theme-toggle{width:32px;height:32px;flex-basis:32px}.de-shell .de-zoom{gap:4px}}
+
+/* Dark-theme contrast refinements; keep document paper independent. */
+:root[data-theme="dark"] .voicedocs-notification-bell{color:var(--db-muted)}
+:root[data-theme="dark"] .da-side:before,:root[data-theme="dark"] .da-side:after{border-color:var(--db-line)}
+:root[data-theme="dark"] .de-shell .de-zoom .db-paper-toggle{color:var(--db-ink)}
+@media(max-width:380px){.vd-home .vd-topbar .vd-top-search{max-width:95px}.vd-home .vd-topbar .vd-top-search input{width:100%;min-width:0}.vd-home .vd-topbar .db-theme-toggle{width:29px;height:29px;flex-basis:29px}}

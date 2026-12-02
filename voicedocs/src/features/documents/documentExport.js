@@ -11,7 +11,7 @@ function normalizeContent(content) {
 }
 
 function safeFileName(title) {
-  return (title || 'VoiceDocs document')
+  return (title || 'DocsBee document')
     .replace(/[<>:"/\\|?*]/g, '-')
     .split('')
     .map((character) => {
@@ -21,7 +21,7 @@ function safeFileName(title) {
     .join('')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 120) || 'VoiceDocs document'
+    .slice(0, 120) || 'DocsBee document'
 }
 
 function sanitizePrintHtml(content) {
@@ -45,7 +45,7 @@ export async function downloadDocumentPdf(title, content, language = 'en') {
   root.lang = language
   root.style.cssText = 'width:178mm;background:#fff;color:#202124;font-family:Arial,"Noto Sans Devanagari","Nirmala UI",sans-serif;font-size:11pt;line-height:1.55;overflow-wrap:break-word;box-sizing:border-box'
   const heading = document.createElement('h1')
-  heading.textContent = title || 'VoiceDocs document'
+  heading.textContent = title || 'DocsBee document'
   heading.style.cssText = 'font-size:22pt;margin:0 0 22pt'
   root.appendChild(heading)
   const body = document.createElement('div')

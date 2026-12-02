@@ -48,7 +48,7 @@ function NotificationDock({paymentEnabled}) {
       id,
       type: detail.type || 'info',
       category: detail.category || 'general',
-      title: detail.title || 'VoiceDocs notification',
+      title: detail.title || 'DocsBee notification',
       message: detail.message || '',
       documentId: detail.documentId || null,
       documentTitle: detail.documentTitle || '',
@@ -102,7 +102,7 @@ function NotificationDock({paymentEnabled}) {
         message: failed
           ? 'Open the document to review the error and try again.'
           : detail.backupPending
-            ? 'Saved in VoiceDocs. Google Drive backup is pending.'
+            ? 'Saved in DocsBee. Google Drive backup is pending.'
             : 'Your document has been prepared successfully.',
         documentId: detail.documentId,
         documentTitle: detail.title || '',

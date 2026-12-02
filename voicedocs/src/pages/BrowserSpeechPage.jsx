@@ -101,7 +101,7 @@ export default function BrowserSpeechPage() {
             language,
           })
           setDriveSaved(true)
-          setMessage('Recording saved to Google Drive. The transcript is stored with its VoiceDocs recording.')
+          setMessage('Recording saved to Google Drive. The transcript is stored with its DocsBee recording.')
         } catch (uploadError) {
           setError(uploadError.response?.data?.detail || 'Could not save the recording. Check your Google Drive connection.')
           setMessage('')
@@ -177,13 +177,13 @@ export default function BrowserSpeechPage() {
     <main className="browser-speech-shell">
       <header className="browser-speech-header">
         <Link className="browser-speech-back" to="/"><ArrowLeft size={17} /> Workspace</Link>
-        <span className="browser-speech-brand"><span className="brand-mark brand-mark-small">V</span> VoiceDocs</span>
+        <span className="browser-speech-brand"><span className="brand-mark brand-mark-small">D</span> DocsBee</span>
       </header>
       <section className="browser-speech-content">
         <div className="browser-speech-heading">
           <p className="eyebrow">BROWSER SPEECH RECOGNITION</p>
           <h1>Speak. See your words.</h1>
-          <p>Transcribe speech in your browser, back up the original audio to Google Drive, and keep the transcript with its VoiceDocs recording.</p>
+          <p>Transcribe speech in your browser, back up the original audio to Google Drive, and keep the transcript with its DocsBee recording.</p>
         </div>
         <section className="browser-speech-card">
           <div className="browser-speech-controls">

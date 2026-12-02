@@ -45,7 +45,7 @@ export function getApiErrorMessage(error) {
   }
 
   if (!error.response) {
-    return 'Unable to reach the VoiceDocs API. Check the backend URL and server status.'
+    return 'Unable to reach the DocsBee API. Check the backend URL and server status.'
   }
 
   return error.message || 'An unexpected API error occurred.'

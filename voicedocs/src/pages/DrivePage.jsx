@@ -1,33 +1,18 @@
-import { AudioLines, FileText, ShieldCheck } from 'lucide-react'
+import { AudioLines, FileText, ShieldCheck, ArrowUpRight, AlertTriangle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import GoogleDrivePanel from '../components/GoogleDrivePanel'
-import WorkspaceSidebar from '../components/WorkspaceSidebar'
+import ClientsWorkspace from '../features/clients/ClientsWorkspace'
+import './storageRedesign.css'
 
-export default function DrivePage() {
-  return (
-    <main className="workspace-with-sidebar">
-      <WorkspaceSidebar />
-      <section className="workspace-page">
-        <header className="workspace-page-heading"><h1>Google Drive</h1><p>Manage your Drive connection and browse the files VoiceDocs stores there.</p></header>
-
-        <div className="drive-library-grid drive-library-grid-top">
-          <article className="drive-library-card">
-            <span><AudioLines size={20} /></span>
-            <h2>Audio files</h2>
-            <p>Browse, play, download and remove audio recordings saved to your connected Google Drive.</p>
-            <Link to="/audio">Open audio library</Link>
-          </article>
-          <article className="drive-library-card">
-            <span><FileText size={20} /></span>
-            <h2>Documents</h2>
-            <p>Open and manage your VoiceDocs documents. Documents are stored as Word files in Google Drive when automatic backup is enabled.</p>
-            <Link to="/documents">Open documents</Link>
-            <span className="drive-coming-soon"><ShieldCheck size={14}/> DOCX backup supported</span>
-          </article>
-        </div>
-
-        <GoogleDrivePanel />
-      </section>
-    </main>
-  )
+export default function DrivePage(){
+  return <ClientsWorkspace title="Google Drive" contentClassName="fs-workspace">
+    <header className="fs-heading"><div><h1>Google Drive</h1><p>Manage your connection and secure file backups.</p></div></header>
+    <GoogleDrivePanel modern/>
+    <h2 className="fs-library-title">File libraries</h2>
+    <div className="fs-library-grid">
+      <article className="fs-panel fs-library-card"><span className="fs-symbol"><FileText size={21}/></span><h3>Documents</h3><p>Open and manage your DocsBee documents and Word document backups.</p><Link to="/documents">Open documents <ArrowUpRight size={15}/></Link><small><ShieldCheck size={14}/> DOCX backup supported</small></article>
+      <article className="fs-panel fs-library-card"><span className="fs-symbol"><AudioLines size={21}/></span><h3>Audio files</h3><p>Browse, play, download and manage audio recordings and transcripts.</p><Link to="/audio">Open audio library <ArrowUpRight size={15}/></Link></article>
+    </div>
+    <div className="fs-note fs-warning-note"><AlertTriangle size={19}/><div><strong>15-day fallback storage retention</strong><p>Unbacked temporary content is subject to the existing retention policy. Back up pending files before expiry. Disconnecting Drive does not delete files already backed up.</p></div></div>
+  </ClientsWorkspace>
 }

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AudioLines, Download, LoaderCircle, Play, RefreshCw, Square, Trash2 } from 'lucide-react'
-import WorkspaceSidebar from '../components/WorkspaceSidebar'
+import { Link } from 'react-router-dom'
+import { LayoutGrid, List, Search, Copy, ShieldCheck, Mic } from 'lucide-react'
+import ClientsWorkspace from '../features/clients/ClientsWorkspace'
+import { Pager } from '../features/clients/ClientControls'
+import StorageConfirm from '../components/StorageConfirm'
+import './storageRedesign.css'
 import StorageStatus from '../components/StorageStatus'
 import { getStorageStatus, needsBackup } from '../components/storageStatusUtils'
 import { getApiErrorMessage } from '../lib/api'
@@ -21,6 +26,8 @@ function RecordingTranscript({ item }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const request = useRef(null)
+  const [copyNotice,setCopyNotice]=useState('')
+  async function copyTranscript(){try{await navigator.clipboard.writeText(local?item.transcript:remote);setCopyNotice('Transcript copied.')}catch{setCopyNotice('Unable to copy. Select and copy the text manually.')}}
   const local = typeof item.transcript === 'string'
   const available = !item.transcript_expired_at && (item.transcript_available ?? (local || item.transcript_backup_status === 'backed_up'))
 
@@ -68,12 +75,12 @@ function RecordingTranscript({ item }) {
 
   if (!available) return null
   return (
-    <div style={{gridColumn:'1 / -1',minWidth:0,overflowWrap:'anywhere'}}>
+    <div className="fs-transcript">
       <button type="button" className="secondary-button" aria-expanded={open} onClick={() => void toggle()}>{open ? 'Hide transcript' : 'View transcript'}</button>
       {open && <>
         {loading && <p role="status">Loading transcript…</p>}
         {error && <div><p role="alert">{error}</p><button type="button" className="secondary-button" onClick={() => void retrieve()}>Retry transcript</button></div>}
-        {!loading && !error && <p style={{whiteSpace:'pre-wrap'}}>{(local ? item.transcript : remote) || 'No transcript text.'}</p>}
+        {!loading && !error && <div className="fs-transcript-body"><strong>Transcript preview</strong><p>{(local ? item.transcript : remote) || 'No transcript text.'}</p>{(local?item.transcript:remote)&&<button type="button" className="fs-text-button" onClick={()=>void copyTranscript()}><Copy size={14}/> Copy transcript</button>}{copyNotice&&<small role="status">{copyNotice}</small>}</div>}
       </>}
     </div>
   )
@@ -88,6 +95,9 @@ export default function AudioPage() {
   const [playing, setPlaying] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [layout,setLayout]=useState(()=>{try{return localStorage.getItem('voicedocs_audio_view')==='grid'?'grid':'list'}catch{return 'list'}})
+  const [query,setQuery]=useState(''),[filter,setFilter]=useState(''),[confirm,setConfirm]=useState(null)
+  function changeLayout(value){setLayout(value);try{localStorage.setItem('voicedocs_audio_view',value)}catch{/* storage unavailable */}}
   const live = useRef(false)
   const requestVersion = useRef(0)
   const action = useRef(null)
@@ -243,7 +253,6 @@ export default function AudioPage() {
   }
 
   function remove(item) {
-    if (!window.confirm(`Move "${item.file_name}" to Trash? It can be restored for 30 days.`)) return
     return runAction(item, async (signal) => {
       if (playing === item.id) stopPlayback()
       await deleteRecording(item.id)
@@ -256,29 +265,30 @@ export default function AudioPage() {
   function changePage(next) {
     stopPlayback()
     setPage(next)
+    setQuery('')
+    setFilter('')
   }
 
+  const visible=items.filter(item=>String(item.file_name||'').toLowerCase().includes(query.trim().toLowerCase())&&(!filter||getStorageStatus(item)===filter))
   return (
-    <main className="workspace-with-sidebar">
-      <WorkspaceSidebar />
-      <section className="workspace-page">
-        <header className="workspace-page-heading"><h1>Audio library</h1><p>Your recordings stored in VoiceDocs or backed up to Google Drive.</p></header>
-        <div className="audio-library-toolbar">
-          <span>{pagination.total_records} recordings</span>
-          <button className="icon-button" type="button" onClick={() => void load()} disabled={loading || Boolean(busy)} aria-label="Refresh audio"><RefreshCw size={17} /></button>
-        </div>
+    <ClientsWorkspace title="Audio" contentClassName="fs-workspace">
+      <header className="fs-heading"><div><h1>Audio library</h1><p>Manage recordings, transcripts and audio backups.</p></div><button className="fs-icon" type="button" onClick={()=>void load()} disabled={loading||Boolean(busy)} aria-label="Refresh audio"><RefreshCw size={17}/></button></header>
+      <div className="fs-note"><ShieldCheck size={19}/><div><strong>Audio and transcript storage</strong><p>Recordings and transcripts have separate backup states. Back up pending content before its retention deadline.</p></div></div>
+      <section className="fs-panel"><header className="fs-panel-head"><h2>Recordings <span className="fs-count">{pagination.total_records}</span></h2><div className="fs-toggle" role="group" aria-label="Recording view"><button type="button" aria-pressed={layout==='grid'} onClick={()=>changeLayout('grid')}><LayoutGrid size={16}/> Grid</button><button type="button" aria-pressed={layout==='list'} onClick={()=>changeLayout('list')}><List size={16}/> List</button></div></header>
+      <div className="fs-filters"><label className="fs-search"><Search size={17}/><input type="search" aria-label="Search recordings on this page" placeholder="Search recordings…" value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label="Storage status on this page" value={filter} onChange={e=>setFilter(e.target.value)}>{[['','All storage states'],['drive','Stored in Drive'],['verified','Backup verified'],['pending','Backup pending'],['legacy','Migration pending'],['expired','Content expired'],['unavailable','Content unavailable'],['unknown','Unknown']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div><p className="fs-filter-note">Search and storage filters apply to the current page.</p>
         {error && <p className="alert alert-error" role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         {loading ? <div className="documents-state"><LoaderCircle className="spin-icon" /> Loading audio…</div> : items.length === 0 ? (
-          <div className="documents-empty"><span className="empty-icon"><AudioLines size={25} /></span><h3>No audio files yet</h3><p>Save a recording with a document to see it here.</p><a className="primary-button audio-connect-link" href="/drive">Open Drive settings</a></div>
+          <div className="documents-empty"><span className="empty-icon"><AudioLines size={25} /></span><h3>No audio files yet</h3><p>Save a recording with a document to see it here.</p><Link className="primary-button audio-connect-link" to="/drive">Open Drive settings</Link></div>
         ) : (
-          <div className="audio-library-list">{items.map((item) => {
+          <div className={"fs-audio-records fs-"+layout}>{visible.map((item) => {
             const expired = getStorageStatus(item) === 'expired'
             const isPlaying = playing === item.id
             return (
-              <article className="audio-library-row" key={item.id}>
-                <span className="recording-file-icon"><AudioLines size={18} /></span>
-                <div className="recording-file-details"><strong>{item.file_name}</strong><span>{formatBytes(item.file_size)} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Date unavailable'}</span></div>
+              <article className="fs-audio-card" key={item.id}>
+                <div className="fs-file-heading"><span className="recording-file-icon"><AudioLines size={18} /></span>
+                <div className="recording-file-details"><strong>{item.file_name}</strong><span>{formatBytes(item.file_size)} · {item.created_at ? new Date(item.created_at).toLocaleString() : 'Date unavailable'}</span></div></div>
+                {layout==='grid'&&<div className={'fs-wave'+(isPlaying?' fs-playing':'')} aria-hidden="true">{Array.from({length:28},(_,i)=><i key={i} style={{height:(8+i*19%29)+'px',animationDelay:(i%5)*.08+'s'}}/>)}</div>}
                 <div className="storage-status-group">
                   <StorageStatus item={item} label="Audio"/>
                   {item.transcript_backup_status && item.transcript_backup_status !== 'none' && <StorageStatus label="Transcript" item={{backup_status:item.transcript_backup_status,storage_status:item.transcript_unavailable?'unavailable':undefined,content_expired_at:item.transcript_expired_at,fallback_created_at:item.transcript_fallback_created_at}}/>}
@@ -288,22 +298,18 @@ export default function AudioPage() {
                   {item.transcript_backup_status === 'not_backed_up' && !item.transcript_expired_at && <button className="secondary-button" type="button" onClick={() => void backup(item, true)} disabled={Boolean(busy)}>Back up transcript</button>}
                   <button className="icon-button" type="button" onClick={() => void play(item)} disabled={Boolean(busy) || expired} title={isPlaying?'Stop':'Play'} aria-label={isPlaying?'Stop recording':'Play recording'}>{isPlaying?<Square size={16}/>:<Play size={16}/>}</button>
                   <button className="icon-button" type="button" onClick={() => void download(item)} disabled={Boolean(busy) || expired} title="Download" aria-label="Download recording"><Download size={16} /></button>
-                  <button className="icon-button recording-delete" type="button" onClick={() => void remove(item)} disabled={Boolean(busy)} title="Move to Trash" aria-label="Move recording to Trash"><Trash2 size={16} /></button>
+                  <button className="icon-button recording-delete" type="button" onClick={() => setConfirm(item)} disabled={Boolean(busy)} title="Move to Trash" aria-label="Move recording to Trash"><Trash2 size={16} /></button>
                   {busy === item.id && <LoaderCircle className="spin-icon" size={15} aria-label="Working" />}
                 </div>
                 {!item.transcript_expired_at && <RecordingTranscript key={item.id + ':' + item.transcript_backup_status + ':' + String(item.transcript_available)} item={item}/>}
               </article>
             )
-          })}</div>
+          })}{!visible.length&&<div className="fs-empty">No matching recordings on this page.</div>}</div>
         )}
-        {!loading && pagination.total_pages > 1 && (
-          <nav className="document-pagination audio-pagination" aria-label="Audio pagination">
-            <button className="secondary-button" type="button" disabled={Boolean(busy) || !pagination.has_previous} onClick={() => changePage(Math.max(1, page - 1))}>Previous</button>
-            <span>Page {pagination.page} of {pagination.total_pages} · {pagination.total_records} recordings</span>
-            <button className="secondary-button" type="button" disabled={Boolean(busy) || !pagination.has_next} onClick={() => changePage(page + 1)}>Next</button>
-          </nav>
-        )}
+        {!loading&&<Pager profileLayout page={page} pagination={pagination} recordCount={items.length} disabled={Boolean(busy)} change={changePage}/>}
       </section>
-    </main>
+      <div className="fs-note"><Mic size={18}/><div>To record or upload audio, use the existing document workspace. <Link to="/documents/new">Open document workspace</Link></div></div>
+      {confirm&&<StorageConfirm title="Move to Trash?" message={'Move “'+confirm.file_name+'” to Trash? It can be restored within 30 days.'} confirmLabel="Move to Trash" onCancel={()=>setConfirm(null)} onConfirm={()=>{const item=confirm;setConfirm(null);void remove(item)}}/>}
+    </ClientsWorkspace>
   )
 }
