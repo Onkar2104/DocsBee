@@ -1,3 +1,4 @@
+import AppearanceSettings from '../components/AppearanceSettings'
 import { useEffect, useState } from 'react'
 import { Save, Settings, UserRound, Building2, Mic, Globe, CloudUpload, ShieldCheck, KeyRound, Monitor, Bell, Cloud, Trash2, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -187,7 +188,7 @@ export default function ProfilePage() {
           </>
         ) : (
           <>
-            <div className="mg-settings-grid">
+            <div className="mg-settings-grid"><AppearanceSettings/>
             <form className="settings-card profile-language-settings" onSubmit={handleSaveLanguage}>
               <div className="speech-settings-intro">
                 <span className="speech-settings-icon"><Mic size={21} /></span>
