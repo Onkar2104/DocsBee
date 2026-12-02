@@ -144,7 +144,7 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
 
   useEffect(() => {
     if (!editor) return
-    editor.setEditable(editable && !locked)
+    editor.setEditable(editable && !locked, false)
   }, [editor, editable, locked])
 
   useEffect(() => {
@@ -169,17 +169,26 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
       return {
         words: text.trim() ? text.trim().split(/\s+/).length : 0,
         characters: text.length,
+        blockStyle: currentEditor?.isActive('heading', {level:1})?'h1':currentEditor?.isActive('heading', {level:2})?'h2':'p',
+        activeTools: workspace&&currentEditor?TOOL_GROUPS.flat().map(tool=>tool.active(currentEditor)):[],
+        canUndo: Boolean(currentEditor?.can().undo()),
+        canRedo: Boolean(currentEditor?.can().redo()),
       }
     },
   })
 
   if (!editor) return <div className="rich-text-loading">Loading editor…</div>
 
+  const historyTools = (<div className="rich-text-tool-group history-tools">
+            <button type="button" className="rich-text-tool" title="Undo" aria-label="Undo" disabled={!editor.can().undo()} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16} /></button>
+            <button type="button" className="rich-text-tool" title="Redo" aria-label="Redo" disabled={!editor.can().redo()} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().redo().run()}><Redo2 size={16} /></button>
+          </div>)
   return (
     <div className={`rich-text-editor ${editable ? '' : 'rich-text-readonly'} ${documentMode === 'legal' ? 'legal-document-editor' : ''} ${workspace ? 'de-rich-editor' : ''}`} style={workspace ? {'--de-zoom': zoom / 100} : undefined}>
       {editable && (
         <div className="rich-text-toolbar" role="toolbar" aria-label="Text formatting" aria-disabled={locked} inert={locked || undefined}>
-          {TOOL_GROUPS.map((group, groupIndex) => (
+          {workspace && <>{historyTools}<div className="rich-text-tool-group"><select className="de-block-style" aria-label="Paragraph style" value={counts.blockStyle} onChange={event=>{const style=event.target.value;const chain=editor.chain().focus();if(style==='p')chain.setParagraph().run();else chain.setHeading({level:style==='h1'?1:2}).run()}}><option value="p">Paragraph</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option></select></div></>}
+          {(workspace ? TOOL_GROUPS.slice(1) : TOOL_GROUPS).map((group, groupIndex) => (
             <div className="rich-text-tool-group" key={groupIndex}>
               {group.map(({ label, icon: Icon, run, active }) => (
                 <button
@@ -207,10 +216,7 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
             <button type="button" className="rich-text-tool" title="Remove link" aria-label="Remove link" disabled={!editor.isActive('link')} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().extendMarkRange('link').unsetLink().run()}><Unlink size={16} /></button>
           </div>
           </>}
-          <div className="rich-text-tool-group history-tools">
-            <button type="button" className="rich-text-tool" title="Undo" aria-label="Undo" disabled={!editor.can().undo()} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={16} /></button>
-            <button type="button" className="rich-text-tool" title="Redo" aria-label="Redo" disabled={!editor.can().redo()} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().redo().run()}><Redo2 size={16} /></button>
-          </div>
+          {!workspace && historyTools}
         </div>
       )}
       <EditorContent className="tiptap-canvas" editor={editor} />
