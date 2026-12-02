@@ -25,7 +25,7 @@ export default function AcceptInvitationPage() {
     finally{setBusy(false)}
   }
   return <main className="auth-shell"><section className="auth-card">
-    <div className="brand-mark" aria-hidden="true">D</div>
+    <div className="brand-mark docsbee-brand"><img src="/docsbee-logo.png" alt="DocsBee" width="46" height="46"/></div>
     <p className="eyebrow">DOCSBEE WORKSPACE</p>
     <h1>{done?'Welcome to your organization':'Accept employee invitation'}</h1>
     {done?<><p role="status">Your employee account has been created. Sign in with your new password.</p><Link to="/login">Continue to sign in</Link></>:<>
