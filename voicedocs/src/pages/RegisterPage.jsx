@@ -1,193 +1,119 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { getApiErrorMessage } from '../lib/api'
-import {
-  registerAccount,
-  resendRegistrationOtp,
-  verifyAccountEmail,
-  verifyRegistrationEmail,
-} from '../lib/logsbeeApi'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft, CheckCircle, Mail, Phone } from 'lucide-react'
+import AuthLayout, { AuthHeading, AuthField, PasswordField, PasswordGuide, OtpField, AuthSubmit, AuthAlerts, AuthSuccess } from '../components/AuthLayout'
+import { authErrorMessage, normalizeRegistrationContact } from '../lib/authValidation'
+import { registerAccount, resendRegistrationOtp, verifyAccountEmail, verifyRegistrationEmail } from '../lib/logsbeeApi'
 
-const initialForm = {
-  organizationName: '',
-  organizationEmail: '',
-  organizationContact: '',
-  organizationAddress: '',
-  firstName: '',
-  lastName: '',
-  adminEmail: '',
-  adminContact: '',
-  password: '',
-  confirmPassword: '',
-}
+const initialForm={organizationName:'',organizationEmail:'',organizationContact:'+91 ',organizationAddress:'',firstName:'',lastName:'',adminEmail:'',adminContact:'+91 ',password:'',confirmPassword:''}
+const stages=['Organization','Admin details','Verify organization','Verify admin']
+const cooldownSeconds=60
 
-export default function RegisterPage() {
-  const navigate = useNavigate()
-  const [form, setForm] = useState(initialForm)
-  const [step, setStep] = useState('details')
-  const [accountId, setAccountId] = useState('')
-  const [adminUserId, setAdminUserId] = useState('')
-  const [otp, setOtp] = useState('')
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-
-  function updateField(event) {
-    setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
+export default function RegisterPage(){
+  const [form,setForm]=useState(initialForm),[step,setStep]=useState(0)
+  const [accountId,setAccountId]=useState(''),[adminUserId,setAdminUserId]=useState('')
+  const [otp,setOtp]=useState(''),[message,setMessage]=useState(''),[error,setError]=useState('')
+  const [busy,setBusy]=useState(false),[resendUntil,setResendUntil]=useState(0),[clock,setClock]=useState(0)
+  const lock=useRef(false)
+  const remaining=Math.max(0,Math.ceil((resendUntil-clock)/1000))
+  useEffect(()=>{
+    if(!resendUntil)return
+    const timer=setInterval(()=>setClock(Date.now()),1000)
+    return()=>clearInterval(timer)
+  },[resendUntil])
+  function startCooldown(sent=true){
+    const now=Date.now()
+    setClock(now);setResendUntil(sent?now+cooldownSeconds*1000:0)
   }
-
-  async function handleRegister(event) {
+  function updateField(event){const {name,value}=event.target;setForm(old=>({...old,[name]:value}))}
+  function field(name){return {name,value:form[name],onChange:updateField,disabled:busy}}
+  function nextOrganization(event){
+    event.preventDefault();setError('')
+    const contact=normalizeRegistrationContact(form.organizationContact)
+    if(!contact){setError('Enter a valid organization contact number. Use a 10-digit Indian number or include an international country code.');return}
+    if(form.organizationName.trim().length<2){setError('Enter an organization name.');return}
+    setForm(old=>({...old,organizationContact:contact}));setStep(1)
+  }
+  async function run(action){
+    if(lock.current)return
+    lock.current=true;setBusy(true);setError('');setMessage('')
+    try{await action()}catch(err){setError(authErrorMessage(err))}
+    finally{lock.current=false;setBusy(false)}
+  }
+  function handleRegister(event){
     event.preventDefault()
-    setError('')
-    setMessage('')
-
-    if (form.password !== form.confirmPassword) {
-      setError('Passwords do not match.')
-      return
-    }
-
-    setIsLoading(true)
-    try {
-      const result = await registerAccount({
-        name: form.organizationName,
-        email: form.organizationEmail,
-        contact: form.organizationContact || form.adminContact || null,
-        address: form.organizationAddress || null,
-        admin: {
-          first_name: form.firstName,
-          last_name: form.lastName,
-          email: form.adminEmail,
-          password: form.password,
-          contact: form.adminContact || null,
-        },
+    if(lock.current)return
+    const organizationContact=normalizeRegistrationContact(form.organizationContact),adminContact=normalizeRegistrationContact(form.adminContact)
+    if(!organizationContact){setStep(0);setError('Enter a valid organization contact number.');return}
+    if(!adminContact){setError('Enter a valid administrator contact number. Use a 10-digit Indian number or include an international country code.');return}
+    if(form.password!==form.confirmPassword){setError('Passwords do not match.');return}
+    if(!form.firstName.trim()||!form.lastName.trim()){setError('Enter the administrator’s first and last names.');return}
+    return run(async()=>{
+      const result=await registerAccount({
+        name:form.organizationName,email:form.organizationEmail,contact:organizationContact,address:form.organizationAddress||null,
+        admin:{first_name:form.firstName,last_name:form.lastName,email:form.adminEmail,password:form.password,contact:adminContact},
       })
-      setAccountId(result.account_id)
-      setAdminUserId(result.admin_user_id)
-      setMessage(result.message)
-      setStep('account-email')
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError))
-    } finally {
-      setIsLoading(false)
-    }
+      setAccountId(result.account_id);setAdminUserId(result.admin_user_id)
+      setForm(old=>({...old,organizationContact,adminContact,password:'',confirmPassword:''}))
+      setMessage(result.message);setOtp('');setStep(2);startCooldown(result.verification_email_sent!==false)
+    })
   }
-
-  async function handleVerify(event) {
+  function handleVerify(event){
     event.preventDefault()
-    setError('')
-    setMessage('')
-    setIsLoading(true)
-    try {
-      if (step === 'account-email') {
-        const result = await verifyAccountEmail(accountId, otp)
-        setMessage(result.message)
-        setStep('admin-email')
-      } else {
-        await verifyRegistrationEmail(adminUserId, otp)
-        setMessage('Both email addresses are verified. Your organization is active. You can now sign in.')
-        navigate('/login', { replace: true })
+    if(otp.length!==6)return
+    return run(async()=>{
+      if(step===2){
+        const result=await verifyAccountEmail(accountId,otp)
+        setMessage(result.message);setStep(3);startCooldown(result.admin_verification_email_sent!==false)
+      }else if(step===3){
+        await verifyRegistrationEmail(adminUserId,otp)
+        setStep(4);setResendUntil(0)
       }
       setOtp('')
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError))
-    } finally {
-      setIsLoading(false)
-    }
+    })
   }
-
-  async function handleResend() {
-    setError('')
-    setMessage('')
-    setIsLoading(true)
-    try {
-      const verificationType = step === 'account-email' ? 'account' : 'admin'
-      const result = await resendRegistrationOtp(accountId, verificationType)
-      setMessage(result.message)
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError))
-    } finally {
-      setIsLoading(false)
-    }
+  function handleResend(){
+    if(remaining>0||step<2||step>3)return
+    return run(async()=>{
+      const result=await resendRegistrationOtp(accountId,step===2?'account':'admin')
+      setMessage(result.message);setOtp('');startCooldown()
+    })
   }
-
-  const isAccountEmailStep = step === 'account-email'
-  const isAdminEmailStep = step === 'admin-email'
-  const isVerificationStep = isAccountEmailStep || isAdminEmailStep
-
-  return (
-    <main className="auth-shell">
-      <section className="auth-card register-card">
-        <div className="brand-mark docsbee-brand"><img src="/docsbee-logo.png" alt="DocsBee" width="46" height="46"/></div>
-        <p className="eyebrow">DOCSBEE WORKSPACE</p>
-        <h1>
-          {step === 'details'
-            ? 'Create your organization'
-            : isAccountEmailStep
-              ? 'Verify organization email'
-              : 'Verify Admin email'}
-        </h1>
-        <p className="auth-description">
-          {step === 'details'
-            ? 'Register your organization and create its first Admin account.'
-            : isAccountEmailStep
-              ? `First, enter the 6-digit code sent to the organization email ${form.organizationEmail}.`
-              : `Organization email verified. Now enter the 6-digit code sent to the Admin email ${form.adminEmail}.`}
-        </p>
-
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
-        {message && <div className="alert alert-info" role="status">{message}</div>}
-
-        {step === 'details' ? (
-          <form className="auth-form register-form" onSubmit={handleRegister}>
-            <h2>Organization details</h2>
-            <label htmlFor="organizationName">Organization name *</label>
-            <input id="organizationName" name="organizationName" value={form.organizationName} onChange={updateField} minLength={2} maxLength={150} required placeholder="Acme Technologies" />
-            <label htmlFor="organizationEmail">Organization email (verification required) *</label>
-            <input id="organizationEmail" name="organizationEmail" type="email" autoComplete="email" value={form.organizationEmail} onChange={updateField} required placeholder="contact@company.com" />
-            <label htmlFor="organizationContact">Organization contact</label>
-            <input id="organizationContact" name="organizationContact" value={form.organizationContact} onChange={updateField} maxLength={20} placeholder="+91 98765 43210" />
-            <label htmlFor="organizationAddress">Organization address</label>
-            <textarea id="organizationAddress" name="organizationAddress" value={form.organizationAddress} onChange={updateField} rows={2} placeholder="City, State, Country" />
-
-            <h2>First Admin account</h2>
-            <div className="register-two-column">
-              <div><label htmlFor="firstName">First name *</label><input id="firstName" name="firstName" value={form.firstName} onChange={updateField} required maxLength={100} /></div>
-              <div><label htmlFor="lastName">Last name *</label><input id="lastName" name="lastName" value={form.lastName} onChange={updateField} required maxLength={100} /></div>
-            </div>
-            <label htmlFor="adminEmail">Admin email (verification required) *</label>
-            <input id="adminEmail" name="adminEmail" type="email" autoComplete="email" value={form.adminEmail} onChange={updateField} required placeholder="you@company.com" />
-            <label htmlFor="adminContact">Admin contact</label>
-            <input id="adminContact" name="adminContact" value={form.adminContact} onChange={updateField} maxLength={20} placeholder="+91 98765 43210" />
-            <label htmlFor="password">Password *</label>
-            <input id="password" name="password" type="password" autoComplete="new-password" value={form.password} onChange={updateField} minLength={8} maxLength={128} required />
-            <label htmlFor="confirmPassword">Confirm password *</label>
-            <input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" value={form.confirmPassword} onChange={updateField} minLength={8} maxLength={128} required />
-            <button className="primary-button" type="submit" disabled={isLoading}>{isLoading ? 'Creating account…' : 'Create organization account'}</button>
-          </form>
-        ) : (
-          <form className="auth-form" onSubmit={handleVerify}>
-            <label htmlFor="registrationOtp">6-digit verification code</label>
-            <input id="registrationOtp" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" required />
-            <button className="primary-button" type="submit" disabled={isLoading || otp.length !== 6}>
-              {isLoading
-                ? 'Verifying…'
-                : isAccountEmailStep
-                  ? 'Verify organization email'
-                  : 'Verify Admin email and activate account'}
-            </button>
-            <button className="text-button" type="button" onClick={handleResend} disabled={isLoading}>
-              Resend {isAccountEmailStep ? 'organization' : 'Admin'} verification code
-            </button>
-          </form>
-        )}
-
-        <p className="auth-signup-link"><Link to="/login">Already have an account? Sign in</Link></p>
-        <p className="auth-footnote">
-          {isVerificationStep
-            ? 'Both organization and Admin email addresses must be verified before DocsBee access is enabled.'
-            : 'Email verification for both addresses is mandatory before your organization can access DocsBee.'}
-        </p>
-      </section>
-    </main>
-  )
+  const heading=[
+    ['Create your organization','Set up your legal workspace in a few simple steps.'],
+    ['Create your admin account','Set up the first administrator for your organization.'],
+    ['Verify organization email',<>Enter the code sent to <strong>{form.organizationEmail}</strong>.</>],
+    ['Verify admin email',<>Organization email verified. Enter the code sent to <strong>{form.adminEmail}</strong>.</>],
+  ]
+  return <AuthLayout>
+    {step===4?<AuthSuccess title="Your organization is ready!"><p role="status">Your DocsBee workspace has been successfully created.</p><ul>{['Organization account created','Organization email verified','Administrator email verified','Account activated'].map(label=><li key={label}><CheckCircle size={17}/>{label}</li>)}</ul><Link className="da-primary" to="/login">Continue to sign in</Link></AuthSuccess>:<>
+      <AuthHeading title={heading[step][0]} description={heading[step][1]} eyebrow={step>=2?'EMAIL VERIFICATION':'DOCSBEE WORKSPACE'}/>
+      <nav className="da-steps" aria-label="Registration progress">{stages.map((label,i)=><div key={label} aria-current={i===step?'step':undefined} className={'da-step '+(i===step?'active':i<step?'done':'')}><strong>{i<step?'✓':i+1}</strong><i/><span>{label}</span></div>)}</nav>
+      <AuthAlerts error={error} message={message}/>
+      {step===0?<form className="da-form" onSubmit={nextOrganization}>
+        <AuthField id="organizationName" label="Organization name *" {...field('organizationName')} required minLength={2} maxLength={150} autoComplete="organization" placeholder="Example Legal Associates"/>
+        <AuthField id="organizationEmail" label="Organization email *" icon={Mail} {...field('organizationEmail')} type="email" required maxLength={255} autoComplete="section-organization email" placeholder="office@example.com"/>
+        <AuthField id="organizationContact" label="Organization contact number *" icon={Phone} {...field('organizationContact')} type="tel" autoComplete="section-organization tel" required maxLength={40} placeholder="+91 98765 43210"/>
+        <div className="da-field"><label htmlFor="organizationAddress">Organization address (optional)</label><div className="da-input"><textarea id="organizationAddress" {...field('organizationAddress')} rows={2} autoComplete="street-address" placeholder="City, State, Country"/></div></div>
+        <p className="da-note">Use +91 for Indian numbers, or enter an international country code.</p>
+        <AuthSubmit>Continue</AuthSubmit>
+      </form>:step===1?<form className="da-form" onSubmit={handleRegister}>
+        <div className="da-grid"><AuthField id="firstName" label="First name *" {...field('firstName')} required maxLength={100} autoComplete="given-name"/><AuthField id="lastName" label="Last name *" {...field('lastName')} required maxLength={100} autoComplete="family-name"/></div>
+        <AuthField id="adminEmail" label="Admin email *" icon={Mail} {...field('adminEmail')} type="email" required maxLength={255} autoComplete="section-admin email" placeholder="admin@example.com"/>
+        <AuthField id="adminContact" label="Admin contact number *" icon={Phone} {...field('adminContact')} type="tel" required maxLength={40} autoComplete="section-admin tel" placeholder="+91 98765 43210"/>
+        <PasswordField id="password" label="Create password *" {...field('password')} autoComplete="new-password" minLength={8} maxLength={128} required/>
+        <PasswordField id="confirmPassword" label="Confirm password *" {...field('confirmPassword')} autoComplete="new-password" minLength={8} maxLength={128} required/>
+        <PasswordGuide password={form.password} confirm={form.confirmPassword}/>
+        <p className="da-note">Both email addresses must be verified to activate the organization. Contact numbers do not require SMS verification.</p>
+        <AuthSubmit busy={busy}>{busy?'Creating account…':'Create organization account'}</AuthSubmit>
+        <button type="button" className="da-link" disabled={busy} onClick={()=>{setStep(0);setError('')}}><ArrowLeft size={16}/> Back to organization details</button>
+      </form>:<form className="da-form" onSubmit={handleVerify}>
+        <OtpField key={step} id="registrationOtp" value={otp} onChange={setOtp} disabled={busy}/>
+        <AuthSubmit busy={busy} disabled={otp.length!==6}>{busy?'Please wait…':step===2?'Verify organization email':'Verify and activate account'}</AuthSubmit>
+        <div className="da-spread"><span className="da-description">Didn’t receive the code?</span><button type="button" className="da-link" disabled={busy||remaining>0} onClick={handleResend}>{remaining>0?'Resend in '+remaining+'s':'Resend code'}</button></div>
+        <p className="da-note">Both email verification steps are required before DocsBee access is enabled.</p>
+      </form>}
+      <p className="da-foot">Already have an account? <Link to="/login">Sign in</Link></p>
+    </>}
+  </AuthLayout>
 }
