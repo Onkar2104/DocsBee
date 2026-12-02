@@ -18,6 +18,7 @@ const AcceptInvitationPage = lazy(() => import('./pages/AcceptInvitationPage'))
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const RegisterPage = lazy(() => import('./pages/RegisterPage'))
+const SecurityPage = lazy(() => import('./pages/SecurityPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const DrivePage = lazy(() => import('./pages/DrivePage'))
 const AudioPage = lazy(() => import('./pages/AudioPage'))
@@ -58,6 +59,7 @@ function App() {
           <Route path="/documents/new" element={<ProtectedRoute><DocumentPage key="new-document" /></ProtectedRoute>} />
           <Route path="/documents/:documentId" element={<ProtectedRoute><DocumentPage /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+          <Route path="/profile/security" element={<ProtectedRoute><SecurityPage /></ProtectedRoute>} />
           <Route path="/settings" element={<Navigate to="/profile" replace />} />
           <Route path="/drive" element={<ProtectedRoute><DrivePage /></ProtectedRoute>} />
           <Route path="/audio" element={<ProtectedRoute><AudioPage /></ProtectedRoute>} />

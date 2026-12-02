@@ -1,3 +1,4 @@
+import { fetchSecurityActivity,securityEventLabel } from '../features/current-user/securityApi'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
@@ -25,16 +26,19 @@ function NotificationDock({paymentEnabled}) {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const navigate = useNavigate()
   const [filter,setFilter]=useState('all')
+  const [securityData,setSecurityData]=useState(null),[securityBusy,setSecurityBusy]=useState(false),[securityError,setSecurityError]=useState('')
+  async function loadSecurity(page=1){setSecurityBusy(true);setSecurityError('');try{setSecurityData(await fetchSecurityActivity(page))}catch{setSecurityError('Unable to load security activity.')}finally{setSecurityBusy(false)}}
+  const showSecurity=filter==='all'||filter==='security'
   const {data:paymentData,error:paymentError,busy:paymentBusy,load:loadPayments}=usePaymentNotifications(paymentEnabled)
   const {data:storageData,error:storageError,busy:storageBusy,load:loadStorage}=useRetentionNotices()
   const storagePage=storageData?.pagination?.page||1
   const storageUnread=storageData?.unread||0
-  const showPayment=paymentEnabled&&filter!=='storage'
-  const showStorage=filter!=='payment'
+  const showPayment=paymentEnabled&&(filter==='all'||filter==='payment')
+  const showStorage=filter==='all'||filter==='storage'
   const paymentPage=paymentData?.pagination?.page||1
   const paymentUnread=paymentData?.unread||0
   const localHistory=filter==='all'?history:history.filter(item=>item.category===filter)
-  const combined=[...localHistory.map(item=>({key:item.id,created:item.createdAt.getTime(),item})),...(showPayment?(paymentData?.items||[]).map(item=>({key:'payment-'+item.id,created:Date.parse(item.created_at)||0,payment:item})):[]),...(showStorage?(storageData?.items||[]).map(item=>({key:'storage-'+item.id,created:Date.parse(item.created_at)||0,storage:item})):[])].sort((a,b)=>b.created-a.created)
+  const combined=[...localHistory.map(item=>({key:item.id,created:item.createdAt.getTime(),item})),...(showPayment?(paymentData?.items||[]).map(item=>({key:'payment-'+item.id,created:Date.parse(item.created_at)||0,payment:item})):[]),...(showStorage?(storageData?.items||[]).map(item=>({key:'storage-'+item.id,created:Date.parse(item.created_at)||0,storage:item})):[]),...(showSecurity?(securityData?.items||[]).map(item=>({key:'security-'+item.id,created:Date.parse(item.created_at)||0,security:item})):[])].sort((a,b)=>b.created-a.created)
   const count=history.length+paymentUnread+storageUnread
 
   const visibleNotifications = useMemo(
@@ -259,17 +263,18 @@ function NotificationDock({paymentEnabled}) {
           <nav className="voicedocs-notification-tabs" aria-label="Notification filters">
             <button type="button" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>All</button>
             {paymentEnabled&&<button type="button" aria-pressed={filter==='payment'} onClick={()=>setFilter('payment')}>Payment</button>}
-            <button type="button" aria-pressed={filter==='storage'} onClick={()=>setFilter('storage')}>Storage</button>
+            <button type="button" aria-pressed={filter==='storage'} onClick={()=>setFilter('storage')}>Storage</button><button type="button" aria-pressed={filter==='security'} onClick={()=>{setFilter('security');void loadSecurity(1)}}>Security</button>
           </nav>
           {showPayment&&<div className="voicedocs-notification-controls"><button type="button" disabled={paymentBusy} onClick={()=>loadPayments(1,true)}>Refresh payments</button><button type="button" disabled={paymentBusy||!paymentUnread} onClick={()=>loadPayments(1,false,'all')}>Mark payments as read</button></div>}
           {showStorage&&<div className="voicedocs-notification-controls"><button type="button" disabled={storageBusy} onClick={()=>loadStorage(1,true)}>Refresh storage</button><button type="button" disabled={storageBusy||!storageUnread} onClick={()=>loadStorage(1,false,'all')}>Mark storage as read</button></div>}
-          <div className="voicedocs-notification-history-list">
+          {showSecurity&&<div className="voicedocs-notification-controls"><button type="button" disabled={securityBusy} onClick={()=>loadSecurity(1)}>Refresh security</button><button type="button" onClick={()=>{navigate('/profile/security');setIsHistoryOpen(false)}}>Security settings</button></div>}
+          <div className="voicedocs-notification-history-list">{showSecurity&&securityBusy&&<p role="status" className="voicedocs-notification-empty">Loading security activity…</p>}{showSecurity&&securityError&&<p role="alert" className="voicedocs-notification-empty">{securityError}</p>}
             {showStorage&&storageBusy&&<p role="status" className="voicedocs-notification-empty">Loading storage warnings…</p>}
             {showStorage&&storageError&&<p role="alert" className="voicedocs-notification-empty">{storageError}</p>}
             {showPayment&&paymentBusy&&<p role="status" className="voicedocs-notification-empty">Loading payment notifications…</p>}
             {showPayment&&paymentError&&<p role="alert" className="voicedocs-notification-empty">{paymentError}</p>}
-            {!combined.length&&!(showPayment&&(paymentBusy||paymentError))&&!(showStorage&&(storageBusy||storageError))&&<p className="voicedocs-notification-empty">{filter==='payment'?'No payment notifications.':filter==='storage'?'No storage warnings.':'No notifications yet.'}</p>}
-            {combined.map(({key,item,payment,storage}) => storage?<StorageNotice key={key} notice={storage} busy={storageBusy} onRead={()=>loadStorage(storagePage,false,storage.id)} onDrive={()=>{navigate('/drive');setIsHistoryOpen(false)}}/>:payment?<PaymentNotifications key={key} notification={payment} busy={paymentBusy} load={loadPayments} page={paymentPage} close={()=>setIsHistoryOpen(false)}/>:(
+            {!combined.length&&!(showSecurity&&(securityBusy||securityError))&&!(showPayment&&(paymentBusy||paymentError))&&!(showStorage&&(storageBusy||storageError))&&<p className="voicedocs-notification-empty">{filter==='payment'?'No payment notifications.':filter==='storage'?'No storage warnings.':'No notifications yet.'}</p>}
+            {combined.map(({key,item,payment,storage,security}) => security?<article className="voicedocs-history-item" key={key}><span className="voicedocs-history-icon"><Info size={17}/></span><div><strong>{securityEventLabel(security.event_type)}</strong><p>{security.device_label||'Account security'}</p><time>{new Date(security.created_at).toLocaleString()}</time></div></article>:storage?<StorageNotice key={key} notice={storage} busy={storageBusy} onRead={()=>loadStorage(storagePage,false,storage.id)} onDrive={()=>{navigate('/drive');setIsHistoryOpen(false)}}/>:payment?<PaymentNotifications key={key} notification={payment} busy={paymentBusy} load={loadPayments} page={paymentPage} close={()=>setIsHistoryOpen(false)}/>:(
               <div className="voicedocs-history-item" key={key}>
                 <span className={`voicedocs-history-icon voicedocs-history-icon-${item.type}`}>{notificationIcon(item.type)}</span>
                 <div>
@@ -291,6 +296,7 @@ function NotificationDock({paymentEnabled}) {
               </div>
             ))}
           </div>
+          {showSecurity&&securityData&&(securityData.pagination.page>1||securityData.pagination.has_next)&&<footer className="voicedocs-notification-controls"><button type="button" disabled={securityBusy||!securityData.pagination.has_previous} onClick={()=>loadSecurity(securityData.pagination.page-1)}>Previous</button><span>Security · Page {securityData.pagination.page}</span><button type="button" disabled={securityBusy||!securityData.pagination.has_next} onClick={()=>loadSecurity(securityData.pagination.page+1)}>Next</button></footer>}
           {showPayment&&paymentData&&(paymentPage>1||paymentData.pagination.has_next)&&<footer className="voicedocs-notification-controls"><button type="button" disabled={paymentBusy||paymentPage<=1} onClick={()=>loadPayments(paymentPage-1)}>Previous</button><span>Payments · Page {paymentPage}</span><button type="button" disabled={paymentBusy||!paymentData.pagination.has_next} onClick={()=>loadPayments(paymentPage+1)}>Next</button></footer>}
           {showStorage&&storageData&&(storagePage>1||storageData.pagination.has_next)&&<footer className="voicedocs-notification-controls"><button type="button" disabled={storageBusy||storagePage<=1} onClick={()=>loadStorage(storagePage-1)}>Previous</button><span>Storage · Page {storagePage}</span><button type="button" disabled={storageBusy||!storageData.pagination.has_next} onClick={()=>loadStorage(storagePage+1)}>Next</button></footer>}
         </section>
@@ -299,7 +305,7 @@ function NotificationDock({paymentEnabled}) {
       <button
         type="button"
         className={`voicedocs-notification-bell${isHistoryOpen ? ' is-open' : ''}`}
-        onClick={() => {if(!isHistoryOpen){setFilter('all');if(paymentEnabled)void loadPayments(1);void loadStorage(1,true)}setIsHistoryOpen(current=>!current)}}
+        onClick={() => {if(!isHistoryOpen){setFilter('all');if(paymentEnabled)void loadPayments(1);void loadStorage(1,true);void loadSecurity(1)}setIsHistoryOpen(current=>!current)}}
         aria-label={isHistoryOpen ? 'Close notifications' : 'Open notifications'}
         aria-expanded={isHistoryOpen}
       >

@@ -1,16 +1,14 @@
 import AppearanceSettings from '../components/AppearanceSettings'
 import { useEffect, useState } from 'react'
-import { Save, Settings, UserRound, Building2, Mic, Globe, CloudUpload, ShieldCheck, KeyRound, Monitor, Bell, Cloud, Trash2, ArrowUpRight } from 'lucide-react'
+import { Save, Settings, UserRound, Building2, Mic, Globe, CloudUpload, ShieldCheck, Cloud, Trash2, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import './clients.css'
 import ClientsWorkspace from '../features/clients/ClientsWorkspace'
-import StorageConfirm from '../components/StorageConfirm'
 import './managementRedesign.css'
 import './storageRedesign.css'
 import { fetchUserPreferences, updateUserPreferences } from '../features/current-user/preferencesApi'
 import { fetchCurrentUser } from '../features/current-user/currentUserApi'
-import { requestAccountTwoFactorOtp, verifyAccountTwoFactorOtp, disableAccountTwoFactor } from '../lib/logsbeeApi'
 import { SUPPORTED_LANGUAGES } from '../features/current-user/languages'
 
 function Detail({ label, value }) {
@@ -25,11 +23,6 @@ export default function ProfilePage() {
   const [language, setLanguage] = useState('en')
   const [jurisdictionCountry, setJurisdictionCountry] = useState('IN')
   const [automaticBackup, setAutomaticBackup] = useState(true)
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
-  const [twoFactorOtp, setTwoFactorOtp] = useState('')
-  const [twoFactorStep, setTwoFactorStep] = useState('idle')
-  const [confirmDisable,setConfirmDisable]=useState(false)
-  const [twoFactorBusy, setTwoFactorBusy] = useState(false)
   const [isLoadingPreferences, setIsLoadingPreferences] = useState(true)
   const [isSavingPreferences, setIsSavingPreferences] = useState(false)
   const [preferencesError, setPreferencesError] = useState('')
@@ -37,9 +30,6 @@ export default function ProfilePage() {
   const [backupError, setBackupError] = useState('')
   const [backupNotice, setBackupNotice] = useState('')
   const [isSavingBackup, setIsSavingBackup] = useState(false)
-  const [securityError, setSecurityError] = useState('')
-  const [securityNotice, setSecurityNotice] = useState('')
-  const [isLoadingAccount, setIsLoadingAccount] = useState(true)
 
   useEffect(() => {
     let active = true
@@ -47,10 +37,8 @@ export default function ProfilePage() {
       .then((freshUser) => {
         if (!active) return
         setAccountUser(freshUser)
-        setTwoFactorEnabled(Boolean(freshUser.is_two_factor_authenticated))
       })
       .catch(() => { if (active) setAccountUser(user) })
-      .finally(() => { if (active) setIsLoadingAccount(false) })
     fetchUserPreferences()
       .then((preferences) => {
         if (active) {
@@ -100,61 +88,6 @@ export default function ProfilePage() {
     }
   }
 
-  async function refreshAccountSecurity() {
-    const freshUser = await fetchCurrentUser()
-    setAccountUser(freshUser)
-    setTwoFactorEnabled(Boolean(freshUser.is_two_factor_authenticated))
-  }
-
-  async function handleRequestTwoFactorOtp() {
-    setTwoFactorBusy(true)
-    setSecurityError('')
-    setSecurityNotice('')
-    try {
-      await requestAccountTwoFactorOtp()
-      setTwoFactorStep('verify')
-      setSecurityNotice('A six-digit verification code has been sent to your registered email.')
-    } catch (requestError) {
-      setSecurityError(requestError.response?.data?.detail || 'Could not send the verification code.')
-    } finally {
-      setTwoFactorBusy(false)
-    }
-  }
-
-  async function handleVerifyTwoFactorOtp(event) {
-    event.preventDefault()
-    setTwoFactorBusy(true)
-    setSecurityError('')
-    setSecurityNotice('')
-    try {
-      await verifyAccountTwoFactorOtp(twoFactorOtp)
-      await refreshAccountSecurity()
-      setTwoFactorOtp('')
-      setTwoFactorStep('idle')
-      setSecurityNotice('Two-factor authentication is now enabled.')
-    } catch (requestError) {
-      setSecurityError(requestError.response?.data?.detail || 'Could not verify the code.')
-    } finally {
-      setTwoFactorBusy(false)
-    }
-  }
-
-  async function handleDisableTwoFactor() {
-    setTwoFactorBusy(true)
-    setSecurityError('')
-    setSecurityNotice('')
-    try {
-      await disableAccountTwoFactor()
-      await refreshAccountSecurity()
-      setTwoFactorStep('idle')
-      setSecurityNotice('Two-factor authentication has been disabled.')
-    } catch (requestError) {
-      setSecurityError(requestError.response?.data?.detail || 'Could not disable two-factor authentication.')
-    } finally {
-      setTwoFactorBusy(false)
-    }
-  }
-
   const profileUser = accountUser || user
 
   const fullName = [profileUser?.first_name, profileUser?.last_name].filter(Boolean).join(' ')
@@ -166,6 +99,7 @@ export default function ProfilePage() {
           <button type="button" role="tab" aria-selected={tab === 'profile'} className={`profile-tab ${tab === 'profile' ? 'active' : ''}`} onClick={() => setTab('profile')}><UserRound size={16}/> Personal details</button>
           <button type="button" role="tab" aria-selected={tab === 'settings'} className={`profile-tab ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}><Settings size={14} /> Settings</button>
 
+          <Link className="profile-tab" to="/profile/security"><ShieldCheck size={16}/> Security</Link>
         </nav>
 
         {tab === 'profile' ? (
@@ -475,43 +409,13 @@ export default function ProfilePage() {
               {backupNotice && <p className="alert alert-success" role="status">{backupNotice}</p>}
               <div className="settings-actions"><button className="primary-button save-button" type="submit" disabled={isLoadingPreferences || isSavingBackup}><Save size={16} /> {isSavingBackup ? 'Saving backup setting…' : 'Save backup setting'}</button></div>
             </form>
-              <article className="settings-card">
-                <span className="mg-symbol"><ShieldCheck size={21}/></span><h3>Two-factor authentication</h3>
-                <p>Require a one-time code sent to your registered Logsbee email address after password sign-in.</p>
-                <div className="setting-control-row two-factor-toggle-row">
-                  <span className={`setting-status ${twoFactorEnabled ? 'enabled' : ''}`}>{isLoadingAccount ? 'Checking status…' : twoFactorEnabled ? 'Enabled' : twoFactorStep === 'verify' ? 'Verification pending' : 'Disabled'}</span>
-                  <label className="two-factor-switch" aria-label="Enable or disable two-factor authentication">
-                    <input
-                      type="checkbox" role="switch" aria-label="Two-factor authentication"
-                      checked={twoFactorEnabled}
-                      disabled={twoFactorBusy || isLoadingAccount || (!profileUser?.is_email_verified && !twoFactorEnabled)}
-                      onChange={(event) => event.target.checked ? handleRequestTwoFactorOtp() : setConfirmDisable(true)}
-                    />
-                    <span className="two-factor-switch-track" />
-                  </label>
-                </div>
-                {twoFactorStep === 'verify' && !twoFactorEnabled && (
-                  <form className="two-factor-verify-form" onSubmit={handleVerifyTwoFactorOtp}>
-                    <label htmlFor="two-factor-otp">Enter the six-digit code sent to your email</label>
-                    <input id="two-factor-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={twoFactorOtp} onChange={(event) => setTwoFactorOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} required />
-                    <div className="settings-actions"><button className="primary-button save-button" type="submit" disabled={twoFactorBusy || twoFactorOtp.length !== 6}>{twoFactorBusy ? 'Verifying…' : 'Verify and enable'}</button><button className="secondary-button" type="button" onClick={() => { setTwoFactorStep('idle'); setTwoFactorOtp('') }} disabled={twoFactorBusy}>Cancel</button></div>
-                  </form>
-                )}
-                {securityError && <p className="alert alert-error" role="alert">{securityError}</p>}
-                {securityNotice && <p className="alert alert-success" role="status">{securityNotice}</p>}
-                {!profileUser?.is_email_verified && <p className="settings-warning">Verify your Logsbee email address before enabling 2FA.</p>}
-              </article>
-            </div><h2 className="mg-section-title">Security &amp; account settings</h2><div className="mg-settings-grid">
-              <article className="settings-card"><span className="mg-symbol"><KeyRound size={21}/></span><h3>Password & recovery</h3><p>Change your password, review recovery options and keep your sign-in details secure.</p><span className="setting-status">Managed by Logsbee User</span></article>
-              <article className="settings-card"><span className="mg-symbol"><Monitor size={21}/></span><h3>Active sessions</h3><p>Review signed-in devices and sign out sessions you no longer use.</p><span className="setting-status">Session management API required</span></article>
-              <article className="settings-card"><span className="mg-symbol"><Bell size={21}/></span><h3>Notifications</h3><p>Future preferences for document shares, edit requests and account security alerts.</p><span className="setting-status">Coming soon</span></article>
+              <article className="settings-card"><span className="mg-symbol"><ShieldCheck size={21}/></span><h3>Security &amp; privacy</h3><p>Manage passwords, email 2FA, sessions and account security alerts.</p><Link to="/profile/security">Open security settings <ArrowUpRight size={14}/></Link></article>
+            </div><h2 className="mg-section-title">Account settings</h2><div className="mg-settings-grid">
               <article className="settings-card"><span className="mg-symbol"><Cloud size={21}/></span><h3>Connected applications</h3><p>Manage connected services such as Google Drive.</p><Link to="/drive">Open Google Drive <ArrowUpRight size={14}/></Link></article>
               <article className="settings-card settings-danger"><span className="mg-symbol danger"><Trash2 size={21}/></span><h3>Delete organization account</h3><p>Deleting an organization affects all its members and stored documents. This should require Admin confirmation and a recovery window.</p><span className="setting-status">Deletion API and confirmation flow required</span><button className="danger-outline-button" type="button" disabled title="Organization deletion will be enabled after the secure deletion API is implemented">Delete organization</button></article>
             </div>
-            <p className="settings-warning">2FA activation and deactivation are handled by Logsbee. Activation requires a verified email and a successful one-time code.</p>
           </>
         )}
-        {confirmDisable&&<StorageConfirm title="Disable two-factor authentication?" message="This will remove the additional email verification step at sign-in." confirmLabel="Disable 2FA" danger onCancel={()=>setConfirmDisable(false)} onConfirm={()=>{setConfirmDisable(false);void handleDisableTwoFactor()}}/>}
     </ClientsWorkspace>
   )
 }

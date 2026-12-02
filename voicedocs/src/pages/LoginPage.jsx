@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { ArrowLeft, Mail } from 'lucide-react'
 import AuthLayout, { AuthHeading, AuthField, PasswordField, OtpField, AuthSubmit, AuthAlerts } from '../components/AuthLayout'
@@ -7,6 +7,7 @@ import { authErrorMessage } from '../lib/authValidation'
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { login, verifyOtp, isLoading } = useAuth()
   const lock=useRef(false)
   const [busy,setBusy]=useState(false)
@@ -15,7 +16,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [otp, setOtp] = useState('')
   const [challengeId, setChallengeId] = useState('')
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(()=>location.state?.securityMessage||'')
   const [error, setError] = useState('')
 
   async function handlePasswordSubmit(event) {
