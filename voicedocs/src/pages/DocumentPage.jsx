@@ -307,7 +307,7 @@ export default function DocumentPage() {
         setVersions(versionData.items || [])
         setNotice(savedVersion.backup_status === 'backed_up' && !audioBackupPending
           ? 'Formatted version saved and backed up to Google Drive.'
-          : 'Formatted version saved in VoiceDocs. A Google Drive backup is pending.')
+          : 'Formatted version saved in DocsBee. A Google Drive backup is pending.')
         return
       }
       const updated = isNewDocument
@@ -323,7 +323,7 @@ export default function DocumentPage() {
         setContent(refreshed.content || content)
         setNotice(refreshed.backup_status === 'backed_up' && refreshed.audio_backup_status !== 'not_backed_up' && !audioPending
           ? (isNewDocument ? 'Document and audio saved to Google Drive.' : 'Changes saved to Google Drive.')
-          : 'Saved in VoiceDocs database. Google Drive backup is pending; use Back up to Google Drive when available.')
+          : 'Saved in DocsBee database. Google Drive backup is pending; use Back up to Google Drive when available.')
       } catch (audioError) {
         setError(audioError.response?.data?.detail || audioError.message || 'The document was saved, but audio upload failed. Your pending audio can be backed up later.')
       }
@@ -456,9 +456,9 @@ export default function DocumentPage() {
       await backupDocumentVersion(document.id, selectedVersionId)
       const versionData = await fetchDocumentVersions(document.id)
       setVersions(versionData.items || [])
-      setNotice('Formatted version backed up to Google Drive. VoiceDocs database copy is retained.')
+      setNotice('Formatted version backed up to Google Drive. DocsBee database copy is retained.')
     } catch (backupError) {
-      setError(backupError.response?.data?.detail || 'Formatted version backup failed. It remains saved in VoiceDocs.')
+      setError(backupError.response?.data?.detail || 'Formatted version backup failed. It remains saved in DocsBee.')
     } finally {
       setIsSavingVersion(false)
     }
@@ -576,9 +576,9 @@ export default function DocumentPage() {
       setContent(refreshed.content || '')
       setNotice(result.audio_pending
         ? `Document backed up. ${result.audio_pending} audio file(s) still need backup; you can retry.`
-        : 'Document and associated audio are backed up to Google Drive. VoiceDocs database copies are retained.')
+        : 'Document and associated audio are backed up to Google Drive. DocsBee database copies are retained.')
     } catch (backupError) {
-      setError(backupError.response?.data?.detail || 'Backup failed. Your document and audio remain stored in VoiceDocs.')
+      setError(backupError.response?.data?.detail || 'Backup failed. Your document and audio remain stored in DocsBee.')
     } finally {
       setIsBackingUp(false)
     }
@@ -676,7 +676,7 @@ export default function DocumentPage() {
         {!isFormatting && !isContinuingLegalDraft && (isSaving || isBackingUp || Boolean(downloadFormat) || isSavingVersion || isRequestingAccess || isLoadingVersion) && (
           <WorkspaceActivity
             title={isSaving ? 'Saving document…' : isBackingUp ? 'Backing up to Google Drive…' : downloadFormat ? `Preparing ${downloadFormat.toUpperCase()} download…` : isSavingVersion ? 'Saving formatted version…' : isRequestingAccess ? 'Sending access request…' : 'Loading formatted version…'}
-            detail="Please wait while VoiceDocs completes this action."
+            detail="Please wait while DocsBee completes this action."
           />
         )}
         <div className="document-page-meta">
@@ -767,7 +767,7 @@ export default function DocumentPage() {
                     <X size={18} />
                   </button>
                 </div>
-                <p>VoiceDocs found details that may be needed. Add the missing details, or generate a draft with clearly marked placeholders. This check does not certify legal compliance.</p>
+                <p>DocsBee found details that may be needed. Add the missing details, or generate a draft with clearly marked placeholders. This check does not certify legal compliance.</p>
                 <div className="document-sticky-actions">
                   <button type="button" className="primary-button" onClick={() => { setError(''); setIsLegalDetailsModalOpen(true) }} disabled={isContinuingLegalDraft}>Add Missing Details</button>
                   <button type="button" className="secondary-button" onClick={() => void handleContinueLegalDraft(true)} disabled={isContinuingLegalDraft}>{isContinuingLegalDraft ? "Preparing draft…" : "Generate Draft with Placeholders"}</button>
@@ -821,7 +821,7 @@ export default function DocumentPage() {
                         <div>
                           <span className="eyebrow">DOCUMENT SETTINGS</span>
                           <h2 id="change-document-type-title">Change document type</h2>
-                          <p>Choose how VoiceDocs should prepare this document. Your original transcript will remain unchanged.</p>
+                          <p>Choose how DocsBee should prepare this document. Your original transcript will remain unchanged.</p>
                         </div>
                         <button className="legal-details-modal-close" type="button" onClick={() => setIsDocumentTypePanelOpen(false)} aria-label="Close document type settings">×</button>
                       </div>
@@ -856,14 +856,14 @@ export default function DocumentPage() {
                     </select>
                     <p className="legal-jurisdiction-note">
                       {documentMode === 'draft'
-                        ? 'VoiceDocs turns rough speech or notes into a complete, professional document while preserving supplied facts.'
-                        : 'VoiceDocs improves headings, paragraphs, lists and layout without rewriting your original wording.'}
+                        ? 'DocsBee turns rough speech or notes into a complete, professional document while preserving supplied facts.'
+                        : 'DocsBee improves headings, paragraphs, lists and layout without rewriting your original wording.'}
                     </p>
                   </div>
                 ) : (
                   <>
                   {jurisdiction !== 'IN' && <p className="settings-warning">Legal drafting templates are currently available for India only. Change your default country in Profile &amp; Settings under Settings to India to use legal drafting.</p>}
-                  <p className="legal-jurisdiction-note">When enabled, VoiceDocs transforms narration into a formal legal draft while preserving supplied facts. Review the draft with a qualified legal professional.</p>
+                  <p className="legal-jurisdiction-note">When enabled, DocsBee transforms narration into a formal legal draft while preserving supplied facts. Review the draft with a qualified legal professional.</p>
                   <div className="legal-document-selectors">
                     <div>
                       <label htmlFor="legal-category">Legal Category</label>
