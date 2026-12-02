@@ -1,14 +1,14 @@
 import '../components/legal-workspace.css'
+import './documentEditorV2.css'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle } from 'lucide-react'
+import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle, PanelLeft, PanelRight, Settings2, Cloud, CheckCircle } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
 import DocumentContentTabs from '../components/DocumentContentTabs'
 import WorkspaceActivity from '../components/WorkspaceActivity'
-import WorkspaceActionButton from '../components/WorkspaceActionButton'
 import DocumentAssociationPicker from '../components/DocumentAssociationPicker'
 import CaseCompletionPanel from '../features/cases/CaseCompletionPanel'
 import { get, can } from '../features/clients/clientsApi'
@@ -36,6 +36,9 @@ export default function DocumentPage() {
   // /documents/new is currently matched by a static route, so documentId can be undefined.
   const isNewDocument = !documentId || documentId === 'new'
   const [isDocumentTypePanelOpen, setIsDocumentTypePanelOpen] = useState(isNewDocument)
+  const [editorPanel,setEditorPanel]=useState(isNewDocument?'details':'')
+  const [navExpanded,setNavExpanded]=useState(false)
+  const [voiceActive,setVoiceActive]=useState(false)
   const navigate = useNavigate()
   const { user } = useAuth()
   const [association, setAssociation] = useState(() => {
@@ -150,6 +153,7 @@ export default function DocumentPage() {
         setActiveTab('original')
         setFormattingMode('general')
         setIsDocumentTypePanelOpen(true)
+        setEditorPanel('details')
         setIsFormattedContentDirty(false)
         setDocumentMode('draft')
         setJurisdiction(savedPreferences.jurisdiction_country || 'IN')
@@ -187,6 +191,7 @@ export default function DocumentPage() {
       setDocumentMode('draft')
       setJurisdiction(result.jurisdiction || savedPreferences.jurisdiction_country || 'IN')
       setIsDocumentTypePanelOpen(false)
+      setEditorPanel('')
       setLegalCategory(result.legal_category || '')
       setLegalDocumentType(result.document_type || '')
       setActiveTab('original')
@@ -625,7 +630,7 @@ export default function DocumentPage() {
         const blob = await exportDocumentDocx(document.id, exportContent)
         downloadBlobFile(blob, exportTitle)
       }
-      setNotice(format === 'pdf' ? 'Print window opened. Choose Save as PDF to download.' : 'Word document download started.')
+      setNotice(format === 'pdf' ? 'PDF document download started.' : 'Word document download started.')
     } catch (downloadError) {
       console.error('Document export failed:', downloadError)
       setError('Could not generate the download. Please try again.')
@@ -634,6 +639,10 @@ export default function DocumentPage() {
       setIsDownloadMenuOpen(false)
     }
   }
+
+  const editorBusy=isSaving||isFormatting||isContinuingLegalDraft||isSavingVersion||isBackingUp||isLoadingVersion||isRequestingAccess
+  const dirty=Boolean(isNewDocument||title!==document?.title||content!==(document?.content||'')||isFormattedContentDirty||pendingRecordings.length||formattingMode!==(document?.formatting_mode||'general')||(formattingMode==='legal'&&(legalCategory!==(document?.legal_category||'')||legalDocumentType!==(document?.document_type||'')||jurisdiction!==document?.jurisdiction)))
+  function changeEditorTab(next){if(!voiceActive&&!editorBusy)setActiveTab(next)}
 
   if (isLoading) {
     return (
@@ -668,7 +677,7 @@ export default function DocumentPage() {
   }
 
   return (
-    <main className="document-page-shell workspace-with-sidebar">
+    <main className={'document-page-shell workspace-with-sidebar de-shell '+(navExpanded?'de-nav-expanded':'')}>
       <WorkspaceSidebar />
 
       <section className="document-page-content">
@@ -679,28 +688,28 @@ export default function DocumentPage() {
             detail="Please wait while DocsBee completes this action."
           />
         )}
-        <div className="document-page-meta">
-          <Link className="legal-back-link" to={document.case_id?'/cases/'+document.case_id:'/documents'} aria-label="Back"><ArrowLeft size={21}/></Link><div className="document-title-icon"><FileText size={21} /></div>
-          <div><h1>{isNewDocument ? 'Untitled document' : document.title}</h1><p className="legal-doc-subtitle">{document.is_primary_case_document?'Primary case document':isTemplateDocument?'Supporting document':'Document'}{document.template_completion_status?' · '+document.template_completion_status.replaceAll('_',' '):''}</p></div>
-        </div>
-        <div className="document-editor-card legal-word-workspace">
-          <div className="editor-toolbar">
-            <span className="document-updated"><Clock3 size={14} /> Last updated {formatDate(document.updated_at)}</span>
-            {!isNewDocument && (
-              <span className="storage-status-group"><StorageStatus item={document}/>{document.audio_backup_status==='not_backed_up'&&<StorageStatus item={{backup_status:'not_backed_up'}} label="Audio" compact/>}</span>
-            )}
+        <div className="document-editor-card legal-word-workspace de-workspace">
+          <header className="de-header">
+            <div className="de-heading">
+              <button className="icon-button de-nav-toggle" type="button" onClick={()=>setNavExpanded(v=>!v)} aria-expanded={navExpanded} aria-label="Toggle navigation"><PanelLeft size={19}/></button>
+              <Link className="legal-back-link" to={document.case_id?'/cases/'+document.case_id:'/documents'} aria-label="Back"><ArrowLeft size={20}/></Link>
+              <div className="de-title">
+                {canEdit?<form id="document-editor-form" onSubmit={handleSave}><input id="edit-document-title" aria-label="Document title (required)" value={title} onChange={event=>setTitle(event.target.value)} maxLength={255} required placeholder="Enter document title" disabled={editorBusy}/></form>:<h1>{document.title}</h1>}
+                <div className="de-save-state" role="status">{!canEdit?<><FileText size={13}/> View only</>:isSaving?<><LoaderCircle className="app-loading-spinner" size={13}/> Saving…</>:dirty?<><Clock3 size={13}/> {isNewDocument?'Not yet created':'Unsaved changes'}</>:<><CheckCircle size={13}/> Saved</>}<span>· {document.is_primary_case_document?'Primary case document · Protected':isTemplateDocument?'Template document':'Document'}</span></div>
+              </div>
+            </div>
             <div className="document-toolbar-actions">
               {!isNewDocument && document.drive_web_view_link && (
                 <a className="icon-button" href={document.drive_web_view_link} target="_blank" rel="noreferrer" title="Open in Google Drive" aria-label="Open in Google Drive"><ExternalLink size={17} /></a>
               )}
-              {!isNewDocument && canEdit && activeTab !== 'formatted' && (
-                <WorkspaceActionButton action="format" type="button" onClick={handleFormatDocument} disabled={isFormatting || !content.trim() || !legalSelectionIsValid} title={isFormatting ? 'Preparing document…' : isTemplateDocument ? 'Improve document' : formattingMode === 'legal' ? 'Draft legal document' : 'Draft or format document'} label={isTemplateDocument ? 'Improve document' : formattingMode === 'legal' ? 'Draft legal document' : 'Format document'} />
+              {!isNewDocument && canEdit && (
+                <button className="de-action de-format" type="button" onClick={handleFormatDocument} disabled={editorBusy||voiceActive||!title.trim()||!content.trim()||!legalSelectionIsValid}><Sparkles size={17}/>{isTemplateDocument?'Improve document':formattingMode==='legal'?'Draft legal document':'Format document'}</button>
               )}
-              {canEdit && (activeTab !== 'formatted' || isFormattedContentDirty) && (
-                <WorkspaceActionButton action="save" type="submit" form="document-editor-form" disabled={isSaving || !title.trim() || !legalSelectionIsValid} title={isSaving ? 'Saving document…' : activeTab === 'formatted' ? 'Save formatted document' : isNewDocument ? 'Create document' : 'Save document'} label={activeTab === 'formatted' ? 'Save formatted document' : isNewDocument ? 'Create document' : 'Save document'} />
+              {canEdit && (
+                <button className="de-action de-save" type="submit" form="document-editor-form" disabled={editorBusy||voiceActive||!title.trim()||!legalSelectionIsValid||(activeTab==='formatted'&&!selectedVersionId)}><Save size={17}/>{isSaving?'Saving…':isNewDocument?'Create document':activeTab==='formatted'?'Save formatted document':'Save document'}</button>
               )}
               {!isNewDocument && canManage && getStorageStatus(document)!=='expired' && (needsBackup(document) || document.audio_backup_status === 'not_backed_up') && (
-                <button className="icon-button" type="button" onClick={handleBackup} disabled={isBackingUp} title={isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'} aria-label={isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'}>
+                <button className="icon-button" type="button" onClick={handleBackup} disabled={editorBusy||voiceActive} title={isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'} aria-label={isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'}>
                   <Save size={17} />
                 </button>
               )}
@@ -711,28 +720,36 @@ export default function DocumentPage() {
                   onClick={() => setIsDownloadMenuOpen((open) => !open)}
                   aria-expanded={isDownloadMenuOpen}
                   aria-haspopup="menu"
-                  disabled={Boolean(downloadFormat)}
+                  disabled={Boolean(downloadFormat)||editorBusy||voiceActive}
                 >
                   <Download size={17} /> <span>Export</span>
                 </button>
                 {isDownloadMenuOpen && (
                   <div className="document-download-menu" role="menu" aria-label="Choose download format">
-                    <button type="button" role="menuitem" onClick={() => void handleDownload('pdf')} disabled={Boolean(downloadFormat)}>
+                    <button type="button" role="menuitem" onClick={() => void handleDownload('pdf')} disabled={Boolean(downloadFormat)||editorBusy||voiceActive}>
                       <FileText size={16} /> Download as PDF
                     </button>
-                    <button type="button" role="menuitem" onClick={() => void handleDownload('word')} disabled={Boolean(downloadFormat)}>
+                    <button type="button" role="menuitem" onClick={() => void handleDownload('word')} disabled={isNewDocument||Boolean(downloadFormat)||editorBusy||voiceActive}>
                       <FileText size={16} /> Download as Word (.docx)
                     </button>
                   </div>
                 )}
               </div>
+              {!canEdit && <button className="de-action de-save" type="button" onClick={handleRequestEditAccess} disabled={editorBusy}>{isRequestingAccess?'Sending request…':'Request edit access'}</button>}
               {canDelete && (
-                <button className="icon-button delete-button" type="button" onClick={handleDelete} title="Delete document" aria-label="Delete document">
+                <button className="icon-button delete-button" type="button" onClick={handleDelete} disabled={editorBusy||voiceActive} title="Delete document" aria-label="Delete document">
                   <Trash2 size={17} />
                 </button>
               )}
             </div>
+
+            <div className="de-header-status">{!isNewDocument&&<><Clock3 size={13}/><span>Last updated {formatDate(document.updated_at)}</span><span className="storage-status-group"><StorageStatus item={document}/>{document.audio_backup_status==='not_backed_up'&&<StorageStatus item={{backup_status:'not_backed_up'}} label="Audio" compact/>}</span></>}</div>
+          </header>
+          <div className="de-tabbar">
+            {!isNewDocument?<DocumentContentTabs activeTab={activeTab} onChange={changeEditorTab} originalLabel={originalTabLabel} disabled={voiceActive||editorBusy}/>:<span className="de-new-tab">New document</span>}
+            <div className="de-panel-buttons"><button type="button" className={'de-panel-button '+(editorPanel==='details'?'active':'')} onClick={()=>setEditorPanel(v=>v==='details'?'':'details')} aria-expanded={editorPanel==='details'}><Settings2 size={16}/> Details</button>{!isNewDocument&&<button type="button" className={'de-panel-button '+(editorPanel==='versions'?'active':'')} onClick={()=>setEditorPanel(v=>v==='versions'?'':'versions')} aria-expanded={editorPanel==='versions'}><History size={16}/> Versions</button>}<button type="button" className="icon-button" aria-label="Toggle details panel" aria-expanded={Boolean(editorPanel)} onClick={()=>setEditorPanel(v=>v?'':'details')}><PanelRight size={17}/></button></div>
           </div>
+          {editorBusy&&<div className="de-progress" role="status"><LoaderCircle size={16} className="app-loading-spinner"/>{isFormatting||isContinuingLegalDraft?draftProgressMessage:isSaving?'Saving document…':isBackingUp?'Backing up…':isLoadingVersion?'Loading formatted version…':isRequestingAccess?'Sending access request…':'Updating formatted version…'}{(isFormatting||isContinuingLegalDraft)&&<progress max="100" value={draftProgress}/>}</div>}
           {isVersionTrashOpen && canManage && (
             <div className="legal-details-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsVersionTrashOpen(false) }}>
               <section className="legal-details-modal version-trash-modal" role="dialog" aria-modal="true" aria-labelledby="version-trash-title">
@@ -803,19 +820,27 @@ export default function DocumentPage() {
             </div>
           )}
 
-          <div className="legal-editor-layout">
-          {!isNewDocument && document.is_primary_case_document && document.case_id && <details className="legal-case-sidebar" open><summary>Case details</summary><CaseCompletionPanel key={document.id} document={document} user={user} dirty={content !== (document.content || '') || title !== document.title || isFormattedContentDirty || pendingRecordings.length > 0} disabled={isSaving || isFormatting || isBackingUp || isSavingVersion || isContinuingLegalDraft} onRefresh={loadDocument} onStatus={status=>setDocument(old=>({...old,template_completion_status:status}))}/></details>}
-          {canEdit ? (
-            <form id="document-editor-form" onSubmit={handleSave} className="document-editor-form">
+          <div className="de-body">
+            <div className="de-edit-main document-editor-form">
+              {canEdit && (activeTab==='original'||isNewDocument) && <VoiceDictation key={documentId} defaultLanguage={document?.document_language || defaultLanguage} onActivityChange={setVoiceActive} onTranscript={handleTranscriptInsert} onLiveTranscript={handleLiveTranscriptInsert} />}
+              {!canEdit&&<div className="readonly-notice">You have view access. Request edit access from the owner to make changes.</div>}
+              {activeTab==='formatted'&&selectedIsPreserved&&<p className="de-hint">Preserved content. Saving creates a new version; the preserved copy stays unchanged.</p>}
+              {activeTab==='formatted'&&!selectedVersionId&&<div className="de-empty"><FileText size={28}/><strong>No formatted version selected</strong><p>{canEdit?'Format your original document or choose an available version.':'No formatted document is available.'}</p></div>}
+              {(activeTab==='original'||selectedVersionId)&&<RichTextEditor key={documentId+'-'+activeTab} workspace editorRef={activeTab==='original'&&canEdit?contentTextareaRef:undefined} value={activeTab==='formatted'?formattedContent:canEdit?content:document.content||''} onChange={canEdit?(activeTab==='formatted'?(value)=>{setFormattedContent(value);setIsFormattedContentDirty(true)}:setContent):undefined} editable={canEdit} documentMode={canEdit?formattingMode:document.formatting_mode||'general'}/>}
+            </div>
+            <aside className="de-panel document-editor-form" hidden={!editorPanel} aria-label={editorPanel==='versions'?'Version history':'Document details'}>
+              <div className="de-panel-head"><strong>{editorPanel==='versions'?'Version history':'Document details'}</strong><button type="button" className="icon-button" onClick={()=>setEditorPanel('')} aria-label="Close panel"><X size={18}/></button></div>
+              <div hidden={editorPanel!=='details'} className="de-panel-content">
+                {canEdit?<>
               {!isNewDocument && !isTemplateDocument && !isDocumentTypePanelOpen && (
                 <div className="document-type-change-row">
-                  <span>Document type and formatting preferences are hidden after creation.</span>
+                  <span>Current mode: {formattingMode==='legal'?'Legal document':'General document'}</span>
                   <button className="secondary-button" type="button" onClick={() => setIsDocumentTypePanelOpen(true)}>Change Document Type</button>
                 </div>
               )}
               {(isNewDocument || (!isTemplateDocument && isDocumentTypePanelOpen)) && (
-                <div className={isNewDocument ? 'document-type-setup-inline' : 'document-type-modal-backdrop'}>
-                  <section className={isNewDocument ? 'document-format-mode-panel' : 'document-format-mode-panel document-type-modal'} role={isNewDocument ? undefined : 'dialog'} aria-modal={isNewDocument ? undefined : 'true'} aria-labelledby={isNewDocument ? undefined : 'change-document-type-title'}>
+                <div className={isNewDocument ? 'document-type-setup-inline' : 'de-type-inline'}>
+                  <section className={isNewDocument ? 'document-format-mode-panel' : 'document-format-mode-panel de-type-panel'} >
                     {!isNewDocument && (
                       <div className="document-type-modal-heading">
                         <div>
@@ -884,7 +909,7 @@ export default function DocumentPage() {
                 )}
                     {isDocumentTypePanelOpen && !isNewDocument && (
                       <div className="document-type-change-actions">
-                        <button className="primary-button" type="button" onClick={async () => { try { const updated = await updateDocument(document.id, { title: title.trim(), content, ...legalMetadata }); setDocument(updated); setIsDocumentTypePanelOpen(false); setNotice('Document type and formatting settings updated.') } catch (saveError) { setError(saveError.response?.data?.detail || 'Could not update document type.') } }}>Save Document Type</button>
+                        <button className="primary-button" type="button" disabled={editorBusy||voiceActive||!title.trim()||!legalSelectionIsValid} onClick={async () => { try { const updated = await updateDocument(document.id, { title: title.trim(), content, ...legalMetadata }); setDocument(updated); setIsDocumentTypePanelOpen(false); setNotice('Document type and formatting settings updated.') } catch (saveError) { setError(saveError.response?.data?.detail || 'Could not update document type.') } }}>Save Document Type</button>
                         <button className="secondary-button" type="button" onClick={() => { setFormattingMode(document.formatting_mode || 'general'); setJurisdiction(document.jurisdiction || jurisdiction); setLegalCategory(document.legal_category || ''); setLegalDocumentType(document.document_type || ''); setIsDocumentTypePanelOpen(false) }}>Cancel</button>
                       </div>
                     )}
@@ -892,36 +917,26 @@ export default function DocumentPage() {
                 </div>
               )}
               {formattingMode === 'legal' && isNewDocument && <p className="legal-review-note">Review the formatted document with a qualified legal professional before use.</p>}
-              <label htmlFor="edit-document-title">Document title <span className="required-label">*</span></label>
-              <input id="edit-document-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={255} required placeholder="Enter a document title" />
+
               {!associationLocked && <DocumentAssociationPicker key={documentId || 'new'} user={user} documentId={isNewDocument ? null : documentId} value={association} change={setAssociation} disabled={isSaving} />}
-              <label htmlFor="edit-document-content">Content</label>
-              {!isNewDocument && (
-                <DocumentContentTabs activeTab={activeTab} onChange={setActiveTab} originalLabel={originalTabLabel} />
-              )}
-              {activeTab === 'original' || isNewDocument ? (
-                <>
-                  <VoiceDictation key={documentId} defaultLanguage={document?.document_language || defaultLanguage} onTranscript={handleTranscriptInsert} onLiveTranscript={handleLiveTranscriptInsert} />
-                  <RichTextEditor editorRef={contentTextareaRef} value={content} onChange={setContent} documentMode={formattingMode} />
-                  <div className="editor-actions">
-                    <span className="editor-hint">{isNewDocument ? 'A title is required to create this document.' : 'The source document is kept separately from formatted versions.'}</span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="formatted-version-toolbar">
-                    <label htmlFor="formatted-version-select"><History size={15} /> Saved versions</label>
-                    <select id="formatted-version-select" value={selectedVersionId || ''} onChange={(event) => void handleSelectVersion(event.target.value)}>
-                      {versions.map((version) => <option key={version.id} value={version.id} disabled={getStorageStatus(version)==='expired'}>{versionLabel(version)} · {storageLabel(version)} · {formatDate(version.created_at)}</option>)}
-                    </select>
-                    <StorageStatus item={versions.find(version=>version.id===selectedVersionId)}/>
+
+                </>:<p className="de-hint">Formatting mode: {document.formatting_mode==='legal'?'Legal document':'General document'}</p>}
+                {associationLocked&&<p className="de-hint">Case association locked{document.case_title?' · '+document.case_title:''}.</p>}
+                {!isNewDocument && document.is_primary_case_document && document.case_id && <details className="legal-case-sidebar" open><summary>Case details</summary><CaseCompletionPanel key={document.id} document={document} user={user} dirty={content !== (document.content || '') || title !== document.title || isFormattedContentDirty || pendingRecordings.length > 0} disabled={isSaving || isFormatting || isBackingUp || isSavingVersion || isContinuingLegalDraft} onRefresh={loadDocument} onStatus={status=>setDocument(old=>({...old,template_completion_status:status}))}/></details>}
+                <div className="de-storage"><Cloud size={18}/><strong>Google Drive</strong>{!isNewDocument?<><StorageStatus item={document}/>{canManage&&getStorageStatus(document)!=='expired'&&(needsBackup(document)||document.audio_backup_status==='not_backed_up')&&<button className="secondary-button" type="button" onClick={handleBackup} disabled={editorBusy||voiceActive}>Back up</button>}</>:<p>Save your document first.</p>}</div>
+              </div>
+              <div hidden={editorPanel!=='versions'} className="de-panel-content">
+                <p className="de-hint">Source content stays separate from formatted drafts.</p>
+                {!versions.length&&<p className="de-hint">No formatted versions yet.</p>}
+                <div className="de-versions">{versions.map(version=><button key={version.id} type="button" disabled={editorBusy||voiceActive||getStorageStatus(version)==='expired'} className={'de-version '+(selectedVersionId===version.id?'active':'')} onClick={async()=>{await (canEdit?handleSelectVersion(version.id):handleViewVersion(version.id));setActiveTab('formatted')}}><strong>{versionLabel(version)}</strong><small>{formatDate(version.created_at)}</small><span>{storageLabel(version)}</span></button>)}</div>
+                {canEdit&&<div className="de-version-controls">
                     <div className="formatted-version-actions">
-                      <button className="icon-button" type="button" onClick={handleFormatDocument} disabled={isFormatting || !content.trim()} title={isFormatting ? 'Preparing document…' : 'Format again'} aria-label="Format again"><Sparkles size={17} /></button>
+                      <button className="icon-button" type="button" onClick={handleFormatDocument} disabled={editorBusy||voiceActive||!content.trim()||!legalSelectionIsValid} title={isFormatting ? 'Preparing document…' : 'Format again'} aria-label="Format again"><Sparkles size={17} /></button>
                       {canManage && selectedVersionId && versions.some((version) => version.id === selectedVersionId && getStorageStatus(version) !== 'expired' && (needsBackup(version) || version.backup_status === 'not_backed_up')) && (
-                        <button className="icon-button" type="button" onClick={handleBackupFormattedVersion} disabled={isSavingVersion} title={isSavingVersion ? 'Backing up formatted version' : 'Back up formatted version'} aria-label="Back up formatted version"><Save size={17} /></button>
+                        <button className="icon-button" type="button" onClick={handleBackupFormattedVersion} disabled={editorBusy||voiceActive} title={isSavingVersion ? 'Backing up formatted version' : 'Back up formatted version'} aria-label="Back up formatted version"><Save size={17} /></button>
                       )}
                       {canManage && selectedVersionId && (
-                        <button className="icon-button delete-button" type="button" onClick={handleDeleteVersion} disabled={isSavingVersion} title="Delete draft legal document" aria-label="Delete draft legal document">
+                        <button className="icon-button delete-button" type="button" onClick={handleDeleteVersion} disabled={editorBusy||voiceActive} title="Delete draft legal document" aria-label="Delete draft legal document">
                           <Trash2 size={17} />
                         </button>
                       )}
@@ -932,39 +947,10 @@ export default function DocumentPage() {
                         </button>
                       )}
                     </div>
-                  </div>
-                  {selectedIsPreserved && <p className="editor-hint">Preserved content. Saving changes creates a new version; the preserved copy stays unchanged.</p>}
-                  <RichTextEditor value={formattedContent} onChange={(value) => { setFormattedContent(value); setIsFormattedContentDirty(true) }} documentMode={formattingMode} />
-                  <div className="editor-actions">
-                    <span className="editor-hint">The source document remains unchanged.</span>
-                  </div>
-                </>
-              )}
-            </form>
-          ) : (
-            <div className="document-readonly">
-              <div className="readonly-notice">You have view access to this document. Request edit access from its owner if you need to make changes.</div>
-              <div className="readonly-actions"><button className="primary-button save-button" type="button" onClick={handleRequestEditAccess} disabled={isRequestingAccess}>{isRequestingAccess ? 'Sending request…' : 'Request edit access'}</button></div>
-              <h2>{document.title}</h2>
-              <DocumentContentTabs activeTab={activeTab} onChange={setActiveTab} originalLabel={originalTabLabel} />
-              {activeTab === 'original' ? (
-                <RichTextEditor value={document.content || ''} editable={false} documentMode={document.formatting_mode || 'general'} />
-              ) : (
-                <>
-                  {versions.length > 0 && (
-                    <div className="formatted-version-toolbar">
-                      <label htmlFor="readonly-version-select"><History size={15} /> Saved versions</label>
-                      <select id="readonly-version-select" value={selectedVersionId || ''} onChange={(event) => void handleViewVersion(event.target.value)}>
-                        {versions.map((version) => <option key={version.id} value={version.id} disabled={getStorageStatus(version)==='expired'}>{versionLabel(version)} · {storageLabel(version)} · {formatDate(version.created_at)}</option>)}
-                      </select>
-                      <StorageStatus item={versions.find(version=>version.id===selectedVersionId)}/>
-                    </div>
-                  )}
-                  {formattedContent ? <RichTextEditor value={formattedContent} editable={false} documentMode={document.formatting_mode || 'general'} /> : <p>No formatted version has been saved yet.</p>}
-                </>
-              )}
-            </div>
-          )}
+
+                </div>}
+              </div>
+            </aside>
           </div>
         </div>
       </section>
