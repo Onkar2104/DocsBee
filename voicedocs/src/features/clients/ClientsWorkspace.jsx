@@ -1,3 +1,4 @@
+import ThemeToggle from '../../components/ThemeToggle'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PanelLeft } from 'lucide-react'
@@ -23,7 +24,7 @@ export default function ClientsWorkspace({children,detail=false,title='Clients',
     <div className="vd-main">
       <header className="vd-topbar">
         <div><button type="button" className="vd-icon-button" aria-label={collapsed?'Expand sidebar':'Collapse sidebar'} aria-expanded={!collapsed} onClick={()=>setCollapsed(v=>!v)}><PanelLeft size={19}/></button><strong>{title}</strong></div>
-        <div><span className="vd-notification-slot" aria-hidden="true"/><Link className="vd-top-avatar" to="/profile" aria-label="Profile and settings">{initials}</Link></div>
+        <div><ThemeToggle/><span className="vd-notification-slot" aria-hidden="true"/><Link className="vd-top-avatar" to="/profile" aria-label="Profile and settings">{initials}</Link></div>
       </header>
       <section className={'dashboard-content cm vc-content'+(detail?' client-detail-modern':'')+' '+contentClassName}>{children}</section>
     </div>
