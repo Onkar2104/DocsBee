@@ -1,19 +1,19 @@
 /* Phase 1: scope the new design to the home/dashboard route. */
 .vd-home{--vd-blue:#2447b7;--vd-bg:#f5f7fb;--vd-line:#e3e8f0;--vd-text:#19263d;--vd-muted:#69788e;display:grid;grid-template-columns:220px minmax(0,1fr);background:var(--vd-bg);color:var(--vd-text);min-height:100vh;font-family:Inter,system-ui,sans-serif}
 .vd-home.vd-collapsed{grid-template-columns:64px minmax(0,1fr)}
-.vd-home .workspace-sidebar{width:100%;height:100dvh;overflow-y:auto;padding:20px 12px;position:sticky;top:0;align-self:start;display:flex;flex-direction:column;background:white;border-right:1px solid var(--vd-line);border-bottom:0;z-index:20}
-.vd-home .workspace-sidebar-brand{font-size:20px;padding:0 3px;gap:9px;white-space:nowrap}
-.vd-home .brand-mark{background:var(--vd-blue);color:white;border-radius:10px}
-.vd-home .workspace-sidebar-nav{display:flex;flex-direction:column;overflow:visible;margin-top:22px;gap:3px}
-.vd-home .workspace-sidebar-link{min-height:41px;padding:10px 9px;border-radius:7px;font-size:13px;color:#536176}
-.vd-home .workspace-sidebar-link.active,.vd-home .workspace-sidebar-link:hover{color:var(--vd-blue);background:#eaf0ff}
-.vd-home .vd-nav-heading{font-size:10px;font-weight:750;letter-spacing:1px;color:#7b899e;padding:16px 9px 4px}
-.vd-home .workspace-sidebar-bottom{display:grid;margin-top:auto;padding-top:14px;gap:9px}
-.vd-home .workspace-user-avatar{background:#e9efff;color:var(--vd-blue)}
-.vd-home.vd-collapsed .workspace-sidebar{padding:20px 8px}
-.vd-home.vd-collapsed .workspace-sidebar-brand{justify-content:center;padding:0}
-.vd-home.vd-collapsed .workspace-sidebar-brand>span:last-child,.vd-home.vd-collapsed .workspace-sidebar-link>span,.vd-home.vd-collapsed .vd-nav-heading,.vd-home.vd-collapsed .workspace-user-copy,.vd-home.vd-collapsed .workspace-logout>span{display:none}
-.vd-home.vd-collapsed .workspace-sidebar-link,.vd-home.vd-collapsed .workspace-user-chip,.vd-home.vd-collapsed .workspace-logout{justify-content:center;padding:9px 5px}
+:is(.vd-home,.vd-sidebar-theme) .workspace-sidebar{width:100%;height:100dvh;overflow-y:auto;padding:20px 12px;position:sticky;top:0;align-self:start;display:flex;flex-direction:column;background:white;border-right:1px solid var(--vd-line);border-bottom:0;z-index:20}
+:is(.vd-home,.vd-sidebar-theme) .workspace-sidebar-brand{font-size:20px;padding:0 3px;gap:9px;white-space:nowrap}
+:is(.vd-home,.vd-sidebar-theme) .brand-mark{background:var(--vd-blue);color:white;border-radius:10px}
+:is(.vd-home,.vd-sidebar-theme) .workspace-sidebar-nav{display:flex;flex-direction:column;overflow:visible;margin-top:22px;gap:3px}
+:is(.vd-home,.vd-sidebar-theme) .workspace-sidebar-link{min-height:41px;padding:10px 9px;border-radius:7px;font-size:13px;color:#536176}
+:is(.vd-home,.vd-sidebar-theme) .workspace-sidebar-link.active,:is(.vd-home,.vd-sidebar-theme) .workspace-sidebar-link:hover{color:var(--vd-blue);background:#eaf0ff}
+:is(.vd-home,.vd-sidebar-theme) .vd-nav-heading{font-size:10px;font-weight:750;letter-spacing:1px;color:#7b899e;padding:16px 9px 4px}
+:is(.vd-home,.vd-sidebar-theme) .workspace-sidebar-bottom{display:grid;margin-top:auto;padding-top:14px;gap:9px}
+:is(.vd-home,.vd-sidebar-theme) .workspace-user-avatar{background:#e9efff;color:var(--vd-blue)}
+:is(.vd-home,.vd-sidebar-theme).vd-collapsed .workspace-sidebar{padding:20px 8px}
+:is(.vd-home,.vd-sidebar-theme).vd-collapsed .workspace-sidebar-brand{justify-content:center;padding:0}
+:is(.vd-home,.vd-sidebar-theme).vd-collapsed .workspace-sidebar-brand>span:last-child,:is(.vd-home,.vd-sidebar-theme).vd-collapsed .workspace-sidebar-link>span,:is(.vd-home,.vd-sidebar-theme).vd-collapsed .vd-nav-heading,:is(.vd-home,.vd-sidebar-theme).vd-collapsed .workspace-user-copy,:is(.vd-home,.vd-sidebar-theme).vd-collapsed .workspace-logout>span{display:none}
+:is(.vd-home,.vd-sidebar-theme).vd-collapsed .workspace-sidebar-link,:is(.vd-home,.vd-sidebar-theme).vd-collapsed .workspace-user-chip,:is(.vd-home,.vd-sidebar-theme).vd-collapsed .workspace-logout{justify-content:center;padding:9px 5px}
 .vd-home .vd-main{min-width:0;grid-column:2}
 .vd-home .vd-topbar{height:64px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:white;border-bottom:1px solid var(--vd-line);position:sticky;top:0;z-index:15}
 .vd-home .vd-topbar>div{display:flex;align-items:center;gap:12px;min-width:0}
