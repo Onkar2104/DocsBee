@@ -1,3 +1,4 @@
+import ThemeToggle from '../components/ThemeToggle'
 import '../components/legal-workspace.css'
 import '../features/dashboard/home.css'
 import './documentEditorV2.css'
@@ -711,7 +712,7 @@ export default function DocumentPage() {
                 <div className="de-save-state" role="status">{!canEdit?<><FileText size={13}/> View only</>:isSaving?<><LoaderCircle className="app-loading-spinner" size={13}/> Saving…</>:dirty?<><Clock3 size={13}/> {isNewDocument?'Not yet created':'Unsaved changes'}</>:<><CheckCircle size={13}/> Saved</>}<span>· {document.is_primary_case_document?'Primary case document · Protected':isTemplateDocument?'Template document':'Document'}</span></div>
               </div>
             </div>
-            <div className="document-toolbar-actions">
+            <div className="document-toolbar-actions"><ThemeToggle/>
               {!isNewDocument && document.drive_web_view_link && (
                 <a className="icon-button" href={document.drive_web_view_link} target="_blank" rel="noreferrer" title="Open in Google Drive" aria-label="Open in Google Drive"><ExternalLink size={17} /></a>
               )}
