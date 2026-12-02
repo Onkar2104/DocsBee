@@ -191,7 +191,7 @@ export default function ProfilePage() {
             <form className="settings-card profile-language-settings" onSubmit={handleSaveLanguage}>
               <div className="speech-settings-intro">
                 <span className="speech-settings-icon"><Mic size={21} /></span>
-                <div><h3>Speech and dictation</h3><p>Choose the language VoiceDocs should select automatically whenever you create or open a document.</p></div>
+                <div><h3>Speech and dictation</h3><p>Choose the language DocsBee should select automatically whenever you create or open a document.</p></div>
               </div>
               <label htmlFor="profile-default-transcription-language">Your default language</label>
               <select id="profile-default-transcription-language" value={language} onChange={(event) => setLanguage(event.target.value)} disabled={isLoadingPreferences || isSavingPreferences}>
@@ -460,13 +460,13 @@ export default function ProfilePage() {
                   <option value="ZM">{new Intl.DisplayNames(['en'], { type: 'region' }).of('ZM')}</option>
                   <option value="ZW">{new Intl.DisplayNames(['en'], { type: 'region' }).of('ZW')}</option>
               </select>
-              {jurisdictionCountry !== 'IN' && <p className="settings-warning">India is currently the only country with a complete legal document catalogue in VoiceDocs. Other countries can be saved as your preference, but legal drafting templates for them are not available yet.</p>}
+              {jurisdictionCountry !== 'IN' && <p className="settings-warning">India is currently the only country with a complete legal document catalogue in DocsBee. Other countries can be saved as your preference, but legal drafting templates for them are not available yet.</p>}
               <div className="settings-actions"><button className="primary-button save-button" type="submit" disabled={isLoadingPreferences || isSavingPreferences}><Save size={16} /> {isSavingPreferences ? 'Saving preferences…' : 'Save country'}</button></div>
             </form>
             <form className="settings-card profile-language-settings" onSubmit={handleSaveBackup}>
               <div className="speech-settings-intro"><span className="speech-settings-icon"><CloudUpload size={21} /></span><div><h3>Google Drive &amp; backup</h3><p>Keep your documents and audio backed up to your connected Google Drive.</p></div></div>
               <div className="speech-backup-option">
-                <div><strong>Automatic Google Drive backup</strong><span>When enabled, pending files retry when you connect Drive, reopen VoiceDocs or return online. When disabled, you can back up each file manually.</span></div>
+                <div><strong>Automatic Google Drive backup</strong><span>When enabled, pending files retry when you connect Drive, reopen DocsBee or return online. When disabled, you can back up each file manually.</span></div>
                 <label className="setting-toggle-label"><input type="checkbox" role="switch" checked={automaticBackup} onChange={(event) => setAutomaticBackup(event.target.checked)} disabled={isLoadingPreferences || isSavingBackup} aria-label="Enable automatic Google Drive backup" /><span>{automaticBackup ? 'On' : 'Off'}</span></label>
               </div>
               {!automaticBackup && <p className="speech-settings-note">Automatic backup is off. Unbacked temporary content remains subject to the existing 15-day retention policy.</p>}
