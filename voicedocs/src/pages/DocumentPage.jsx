@@ -1,4 +1,5 @@
 import '../components/legal-workspace.css'
+import '../features/dashboard/home.css'
 import './documentEditorV2.css'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -37,7 +38,7 @@ export default function DocumentPage() {
   const isNewDocument = !documentId || documentId === 'new'
   const [isDocumentTypePanelOpen, setIsDocumentTypePanelOpen] = useState(isNewDocument)
   const [editorPanel,setEditorPanel]=useState(isNewDocument?'details':'')
-  const [navExpanded,setNavExpanded]=useState(false)
+  const [navExpanded,setNavExpanded]=useState(()=>window.matchMedia('(min-width: 1001px)').matches)
   const [voiceActive,setVoiceActive]=useState(false)
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -659,7 +660,7 @@ export default function DocumentPage() {
   if (isLoading) {
     return (
       <main className="document-page-shell workspace-with-sidebar">
-        <WorkspaceSidebar />
+        <WorkspaceSidebar dashboard/>
                 <section className="document-page-content"><div className="documents-state"><LoaderCircle className="app-loading-spinner" size={30} /><span>Opening your document…</span></div></section>
       </main>
     )
@@ -680,7 +681,7 @@ export default function DocumentPage() {
   if (!document) {
     return (
       <main className="document-page-shell workspace-with-sidebar">
-        <WorkspaceSidebar />
+        <WorkspaceSidebar dashboard/>
         <section className="document-page-content">
           <div className="document-editor-card"><p className="alert alert-error">The document could not be opened. Please return to your documents and try again.</p><Link className="back-link" to="/documents"><ArrowLeft size={16} /> Back to documents</Link></div>
         </section>
@@ -689,8 +690,8 @@ export default function DocumentPage() {
   }
 
   return (
-    <main className={'document-page-shell workspace-with-sidebar de-shell '+(navExpanded?'de-nav-expanded':'')}>
-      <WorkspaceSidebar />
+    <main className={'document-page-shell workspace-with-sidebar de-shell vd-sidebar-theme '+(navExpanded?'de-nav-expanded':'vd-collapsed')}>
+      <WorkspaceSidebar dashboard/>
 
       <section className="document-page-content">
         {(isFormatting || isContinuingLegalDraft) && <WorkspaceActivity title="Preparing your draft" detail={draftProgressMessage} progress={draftProgress} />}
@@ -703,7 +704,7 @@ export default function DocumentPage() {
         <div className="document-editor-card legal-word-workspace de-workspace">
           <header className="de-header">
             <div className="de-heading">
-              <button className="icon-button de-nav-toggle" type="button" onClick={()=>setNavExpanded(v=>!v)} aria-expanded={navExpanded} aria-label="Toggle navigation"><PanelLeft size={19}/></button>
+              <button className="icon-button de-nav-toggle" type="button" onClick={()=>setNavExpanded(v=>!v)} aria-expanded={navExpanded} aria-label={navExpanded?'Collapse sidebar':'Expand sidebar'}><PanelLeft size={19}/></button>
               <Link className="legal-back-link" to={document.case_id?'/cases/'+document.case_id:'/documents'} aria-label="Back"><ArrowLeft size={20}/></Link>
               <div className="de-title">
                 {canEdit?<form id="document-editor-form" onSubmit={handleSave}><input id="edit-document-title" aria-label="Document title (required)" value={title} onChange={event=>setTitle(event.target.value)} maxLength={255} required placeholder="Enter document title" disabled={editorBusy}/></form>:<h1>{document.title}</h1>}
