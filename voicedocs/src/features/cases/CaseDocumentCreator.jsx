@@ -1,6 +1,8 @@
 import { SplitWorkspace, CompletionProgress, LanguageSelector, WorkspaceSteps } from '../../components/LegalWorkspace'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/useAuth'
+import { useOrganizationAiPolicy } from '../current-user/useOrganizationAiPolicy'
 import { Loading, Pager } from '../clients/ClientControls'
 import { getApiErrorMessage } from '../../lib/api'
 import { fetchSupportingTemplates, fetchTemplateVersions, prepareSupportingTemplate, previewSupportingDocument, createSupportingDocument, createBlankCaseDocument } from '../templates/templatesApi'
@@ -15,15 +17,18 @@ function DetailInput({field,value,change}){
 
 export default function CaseDocumentCreator({item,close}){
  const navigate=useNavigate(),pending=useRef(false)
+ const { user } = useAuth()
+ const { allowed: aiAllowed, message: aiMessage } = useOrganizationAiPolicy(user?.account_id || user?.account?.id || user?.id)
  const [mode,setMode]=useState('blank'),[title,setTitle]=useState(''),[language,setLanguage]=useState(item.document_language||'en')
  const [scope,setScope]=useState(''),[search,setSearch]=useState(''),[page,setPage]=useState(1),[versionPage,setVersionPage]=useState(1)
  const [template,setTemplate]=useState(null),[version,setVersion]=useState(null),[values,setValues]=useState({})
  const [list,setList]=useState(null),[versions,setVersions]=useState(null),[result,setResult]=useState(null),[revision,retry]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const [prepared,setPrepared]=useState(null)
+ const policyBlocked=template?.template_scope==='custom'&&Boolean(version?.activated_at)&&version?.analysis_status!=='completed'&&!aiAllowed
  const prepareKey=JSON.stringify([item.id,template?.id,version?.id,revision])
  const preparationPayload=JSON.stringify({template_id:template?.id,version_id:version?.id})
- const prepareReady=prepared?.key===prepareKey&&!prepared.error
- useEffect(()=>{if(mode!=='template'||!version?.id)return;const c=new AbortController();prepareSupportingTemplate(item.id,JSON.parse(preparationPayload),c.signal).then(()=>{if(!c.signal.aborted)setPrepared({key:prepareKey})}).catch(e=>{if(!c.signal.aborted)setPrepared({key:prepareKey,error:getApiErrorMessage(e)})});return()=>c.abort()},[mode,version?.id,item.id,preparationPayload,prepareKey])
+ const prepareReady=!policyBlocked&&prepared?.key===prepareKey&&!prepared.error
+ useEffect(()=>{if(policyBlocked||mode!=='template'||!version?.id)return;const c=new AbortController();prepareSupportingTemplate(item.id,JSON.parse(preparationPayload),c.signal).then(()=>{if(!c.signal.aborted)setPrepared({key:prepareKey})}).catch(e=>{if(!c.signal.aborted)setPrepared({key:prepareKey,error:getApiErrorMessage(e)})});return()=>c.abort()},[policyBlocked,mode,version?.id,item.id,preparationPayload,prepareKey])
  const lang=language.trim().toLowerCase(),validLanguage=/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/.test(lang)&&lang.length<=35
  const listKey=JSON.stringify([item.id,lang,scope,search,page,revision]),versionKey=JSON.stringify([template?.id,lang,versionPage,revision])
  const payload=JSON.stringify({template_id:template?.id,version_id:version?.id,values})
@@ -32,7 +37,7 @@ export default function CaseDocumentCreator({item,close}){
  useEffect(()=>{if(mode!=='template'||!template?.id)return;const c=new AbortController();fetchTemplateVersions(template.id,{page:versionPage,language_code:lang,signal:c.signal}).then(data=>{if(!c.signal.aborted)setVersions({key:versionKey,data})}).catch(e=>{if(!c.signal.aborted)setVersions({key:versionKey,error:getApiErrorMessage(e)})});return()=>c.abort()},[mode,template?.id,versionPage,lang,versionKey])
  useEffect(()=>{if(mode!=='template'||!version?.id||!prepareReady)return;const c=new AbortController();const timer=setTimeout(()=>previewSupportingDocument(item.id,JSON.parse(payload),c.signal).then(data=>{if(!c.signal.aborted)setResult({key:previewKey,data})}).catch(e=>{if(!c.signal.aborted)setResult({key:previewKey,error:getApiErrorMessage(e)})}),350);return()=>{clearTimeout(timer);c.abort()}},[mode,version?.id,item.id,payload,previewKey,prepareReady])
  const current=list?.key===listKey?list:null,available=versions?.key===versionKey?versions:null
- const preview=!version?{status:'idle'}:prepared?.key===prepareKey&&prepared.error?{status:'error',error:prepared.error,retry:()=>retry(v=>v+1)}:!prepareReady?{status:'loading',preparing:true}:result?.key!==previewKey?{status:'loading'}:result.error?{status:'error',error:result.error,retry:()=>retry(v=>v+1)}:{status:'ready',data:result.data}
+ const preview=!version?{status:'idle'}:policyBlocked?{status:'error',error:aiMessage}:prepared?.key===prepareKey&&prepared.error?{status:'error',error:prepared.error,retry:()=>retry(v=>v+1)}:!prepareReady?{status:'loading',preparing:true}:result?.key!==previewKey?{status:'loading'}:result.error?{status:'error',error:result.error,retry:()=>retry(v=>v+1)}:{status:'ready',data:result.data}
  const ready=preview.status==='ready'&&!Object.keys(preview.data.errors||{}).length
  const missing=new Set(preview.status==='ready'?[...preview.data.missing_required_fields,...preview.data.missing_optional_fields].map(f=>f.key):[])
  function resetSelection(){setTemplate(null);setVersion(null);setValues({});setVersionPage(1);setResult(null);setPrepared(null)}
@@ -56,7 +61,7 @@ export default function CaseDocumentCreator({item,close}){
  <label>Search templates<input value={search} maxLength={255} onChange={e=>{setSearch(e.target.value);setPage(1);resetSelection()}}/></label>
  {!current?<Loading/>:current.error?<p role="alert">{current.error} <button type="button" onClick={()=>retry(v=>v+1)}>Retry</button></p>:<><label>Supporting template<select value={template?.id||''} onChange={e=>{const t=current.data.items.find(x=>x.id===e.target.value);resetSelection();setTemplate(t||null);if(t)setTitle(t.name)}}><option value="">Select template</option>{current.data.items.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>{!current.data.items.length&&<p>No published supporting templates for this language.</p>}<Pager page={page} pagination={current.data.pagination} change={v=>{setPage(v);resetSelection()}}/></>}
  {template&&(!available?<Loading/>:available.error?<p role="alert">{available.error} <button type="button" onClick={()=>retry(v=>v+1)}>Retry</button></p>:<><label>Approved version<select value={version?.id||''} onChange={e=>{setVersion(available.data.items.find(v=>v.id===e.target.value)||null);setValues({});setResult(null)}}><option value="">Select version</option>{available.data.items.map(v=><option key={v.id} value={v.id}>Version {v.version_number}</option>)}</select></label><Pager page={versionPage} pagination={available.data.pagination} change={v=>{setVersionPage(v);setVersion(null);setValues({})}}/></>)}
- {version&&<><h3>Document information</h3>{preview.status==='ready'&&<CompletionProgress data={preview.data}/>}{!prepareReady&&!prepared?.error&&<p role="status">Identifying template fields…</p>}{(preview.status==='ready'?(preview.data.field_schema??version.field_schema):version.field_schema).fields.filter(f=>!f.sensitive).map(f=>{const editable=f.key.startsWith('details.')&&(Object.hasOwn(values,f.key)||missing.has(f.key));return <div key={f.key} className={f.required&&missing.has(f.key)?'legal-required-field':undefined}><label>{f.label}{f.required?' *':''}{editable?<DetailInput field={f} value={values[f.key]} change={v=>setValues(old=>({...old,[f.key]:v}))}/>:<span> {preview.status==='ready'?String(preview.data.values[f.key]??'Not provided — update source record'):'Loading information…'}</span>}</label></div>})}</>}
+ {version&&<><h3>Document information</h3>{preview.status==='ready'&&<CompletionProgress data={preview.data}/>}{!policyBlocked&&!prepareReady&&!prepared?.error&&<p role="status">Identifying template fields…</p>}{(preview.status==='ready'?(preview.data.field_schema??version.field_schema):version.field_schema).fields.filter(f=>!f.sensitive).map(f=>{const editable=f.key.startsWith('details.')&&(Object.hasOwn(values,f.key)||missing.has(f.key));return <div key={f.key} className={f.required&&missing.has(f.key)?'legal-required-field':undefined}><label>{f.label}{f.required?' *':''}{editable?<DetailInput field={f} value={values[f.key]} change={v=>setValues(old=>({...old,[f.key]:v}))}/>:<span> {preview.status==='ready'?String(preview.data.values[f.key]??'Not provided — update source record'):'Loading information…'}</span>}</label></div>})}</>}
  </>}
  {error&&<p role="alert">{error}</p>}
  {busy&&<Loading/>}
