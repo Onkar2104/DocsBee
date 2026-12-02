@@ -1,3 +1,4 @@
+import ThemeToggle from './ThemeToggle'
 import { useState } from 'react'
 import { ArrowRight, AudioLines, BriefcaseBusiness, Check, CheckCircle, Cloud, Eye, EyeOff, FileText, LoaderCircle, LockKeyhole, ShieldCheck } from 'lucide-react'
 import './authRedesign.css'
@@ -5,7 +6,7 @@ import './authRedesign.css'
 function Brand(){return <div className="da-brand"><img src="/docsbee-logo.png" alt="" width="44" height="44"/><span>Docs<span>Bee</span></span></div>}
 
 export default function AuthLayout({children}){
-  return <main className="da-shell">
+  return <main className="da-shell"><div className="db-auth-toggle"><ThemeToggle/></div>
     <aside className="da-side"><div><Brand/><div className="da-intro"><h2>Your legal practice.<br/><span>One workspace.</span></h2><p>From spoken words to organized legal documents, manage your practice with DocsBee.</p></div>
       <div className="da-features">{[[AudioLines,'Voice-powered document drafting'],[BriefcaseBusiness,'Clients, cases and legal templates'],[ShieldCheck,'Role-based workspace access']].map(([Icon,label])=><div key={label}><span className="da-symbol"><Icon size={19}/></span>{label}</div>)}</div></div>
       <div><div className="da-mock" aria-hidden="true"><div className="da-mock-head"><span className="da-symbol"><FileText size={20}/></span><div><strong>Legal document</strong><small>Document workspace</small></div></div><div className="da-paper"><strong>LEGAL DOCUMENT</strong>{[100,94,75,100,85,62].map((w,i)=><i key={i} style={{width:w+'%'}}/>)}</div><div className="da-mock-foot"><Cloud size={16}/> Google Drive backup support</div></div><small>DocsBee by Logsbee</small></div>
