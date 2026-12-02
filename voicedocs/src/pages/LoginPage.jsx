@@ -48,8 +48,8 @@ export default function LoginPage() {
   return (
     <main className="auth-shell">
       <section className="auth-card">
-        <div className="brand-mark" aria-hidden="true">V</div>
-        <p className="eyebrow">VOICEDOCS WORKSPACE</p>
+        <div className="brand-mark" aria-hidden="true">D</div>
+        <p className="eyebrow">DOCSBEE WORKSPACE</p>
         <h1>{step === 'password' ? 'Welcome back' : 'Verify your identity'}</h1>
         <p className="auth-description">
           {step === 'password'
@@ -120,7 +120,7 @@ export default function LoginPage() {
           </form>
         )}
         {step === 'password' && (
-          <div><p className="auth-signup-link">New to VoiceDocs? <Link to="/register">Create an organization account</Link></p><p className="auth-signup-link">Invited by your organization? <Link to="/accept-invitation">Accept employee invitation</Link></p></div>
+          <div><p className="auth-signup-link">New to DocsBee? <Link to="/register">Create an organization account</Link></p><p className="auth-signup-link">Invited by your organization? <Link to="/accept-invitation">Accept employee invitation</Link></p></div>
         )}
         <p className="auth-footnote">Authentication is managed securely by Logsbee User Management.</p>
       </section>
