@@ -63,6 +63,7 @@ export default function LoginPage() {
     {step==='password'?<><form className="da-form" onSubmit={handlePasswordSubmit}>
       <AuthField id="email" label="Email address" icon={Mail} type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@organization.com" required disabled={disabled}/>
       <PasswordField id="password" label="Password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" required disabled={disabled}/>
+      <div className="da-spread"><span/><Link to="/forgot-password">Forgot password?</Link></div>
       <AuthSubmit busy={disabled}>{disabled?'Signing in…':'Sign in'}</AuthSubmit>
     </form><p className="da-foot">New to DocsBee? <Link to="/register">Create an account</Link></p><p className="da-foot">Invited by your organization? <Link to="/accept-invitation">Accept invitation</Link></p></>:<form className="da-form" onSubmit={handleOtpSubmit}>
       <OtpField id="otp" value={otp} onChange={setOtp} disabled={disabled}/>

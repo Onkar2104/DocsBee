@@ -1,3 +1,4 @@
+import { managedSessionsEnabled,attachManagedInterceptors,setManagedAccess,clearManagedAccess } from './sessionTransport'
 import axios from 'axios'
 import { env } from '../config/env'
 
@@ -11,9 +12,10 @@ export const logsbeeApi = axios.create({
 })
 
 // The Logsbee User service owns authentication and the canonical user profile.
-let logsbeeAccessToken = typeof window !== 'undefined' ? window.localStorage.getItem('voicedocs_access_token') : null
+let logsbeeAccessToken = !managedSessionsEnabled && typeof window !== 'undefined' ? window.localStorage.getItem('voicedocs_access_token') : null
 
 export function setLogsbeeAccessToken(token) {
+  if(managedSessionsEnabled){setManagedAccess(token);return}
   logsbeeAccessToken = token || null
   if (typeof window !== 'undefined') {
     if (logsbeeAccessToken) window.localStorage.setItem('voicedocs_access_token', logsbeeAccessToken)
@@ -22,12 +24,14 @@ export function setLogsbeeAccessToken(token) {
 }
 
 export function clearLogsbeeAccessToken() {
+  if(managedSessionsEnabled)clearManagedAccess()
   logsbeeAccessToken = null
   if (typeof window !== 'undefined') window.localStorage.removeItem('voicedocs_access_token')
 }
 
-logsbeeApi.interceptors.request.use((config) => {
-  if (logsbeeAccessToken) {
+if(managedSessionsEnabled)attachManagedInterceptors(logsbeeApi)
+else logsbeeApi.interceptors.request.use((config) => {
+  if (logsbeeAccessToken&&!config.skipAuth) {
     config.headers.Authorization = `Bearer ${logsbeeAccessToken}`
   }
   return config

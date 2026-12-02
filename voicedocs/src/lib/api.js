@@ -1,3 +1,4 @@
+import { managedSessionsEnabled,attachManagedInterceptors,setManagedAccess,clearManagedAccess } from './sessionTransport'
 import axios from 'axios'
 import { env } from '../config/env'
 
@@ -12,9 +13,10 @@ export const api = axios.create({
 
 // Persist the access token so a browser refresh does not discard the session.
 const ACCESS_TOKEN_STORAGE_KEY = 'voicedocs_access_token'
-let accessToken = typeof window !== 'undefined' ? window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY) : null
+let accessToken = !managedSessionsEnabled && typeof window !== 'undefined' ? window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY) : null
 
 export function setAccessToken(token) {
+  if(managedSessionsEnabled){setManagedAccess(token);return}
   accessToken = token || null
   if (typeof window !== 'undefined') {
     if (accessToken) window.localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, accessToken)
@@ -23,12 +25,14 @@ export function setAccessToken(token) {
 }
 
 export function clearAccessToken() {
+  if(managedSessionsEnabled)clearManagedAccess()
   accessToken = null
   if (typeof window !== 'undefined') window.localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY)
 }
 
-api.interceptors.request.use((config) => {
-  if (accessToken) {
+if(managedSessionsEnabled)attachManagedInterceptors(api)
+else api.interceptors.request.use((config) => {
+  if (accessToken&&!config.skipAuth) {
     config.headers.Authorization = `Bearer ${accessToken}`
   }
   return config

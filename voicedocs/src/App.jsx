@@ -15,6 +15,7 @@ const ClientDetailPage = lazy(() => import('./pages/ClientDetailPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const DocumentPage = lazy(() => import('./pages/DocumentPage'))
 const AcceptInvitationPage = lazy(() => import('./pages/AcceptInvitationPage'))
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const RegisterPage = lazy(() => import('./pages/RegisterPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
@@ -40,6 +41,7 @@ function App() {
         <Routes>
           <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/payments" element={<ProtectedRoute><PaymentsPage /></ProtectedRoute>} />
           <Route path="/employees" element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>} />
