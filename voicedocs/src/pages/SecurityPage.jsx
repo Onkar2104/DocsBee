@@ -27,7 +27,7 @@ function SensitiveForm({kind,user,onComplete}){
   const remaining=Math.max(0,Math.ceil((until-clock)/1000))
   useEffect(()=>{if(!until)return;const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer)},[until])
   async function run(action){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await action()}catch(e){setError(authErrorMessage(e))}finally{lock.current=false;setBusy(false)}}
-  function sendCode(){if(!current||remaining)return;return run(async()=>{await requestSecurityCode(current,two?'two_factor_change':'password_change');const now=Date.now();setClock(now);setUntil(now+60000);setOtp('');setNotice('Verification code requested. Check your registered email.')})}
+  function sendCode(){if(!current||remaining)return;return run(async()=>{const result=await requestSecurityCode(current,two?'two_factor_change':'password_change');const now=Date.now();setClock(now);setUntil(now+1000*result.resend_cooldown_seconds);setOtp('');setNotice('Verification code requested. Check your registered email.')})}
   function submit(e){e.preventDefault();if(!two&&password!==confirm){setError('Passwords do not match.');return}return run(async()=>{
     const result=two?await changeTwoFactor({current_password:current,enabled:!user.is_two_factor_authenticated,otp}):await changePassword({current_password:current,new_password:password,confirm_password:confirm,...(needsCode?{otp}:{})})
     setCurrent('');setPassword('');setConfirm('');setOtp('')
