@@ -85,3 +85,8 @@ export async function verifyRegistrationEmail(userId, otp) {
   const response = await logsbeeApi.post(`/users/${userId}/verification/email`, { otp },{skipAuth:true})
   return response.data
 }
+
+export async function verifyBeforeLogin(data) {
+  const response = await logsbeeApi.post('/users/verification/prelogin', data, {skipAuth:true})
+  return response.data
+}
