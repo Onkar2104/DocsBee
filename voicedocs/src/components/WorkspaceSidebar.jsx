@@ -67,8 +67,8 @@ export default function WorkspaceSidebar({ dashboard = false }) {
   const visibleLinks = dashboard ? groups.flatMap(([group, paths]) => allowed.filter(link=>paths.includes(link.to)).map((link,index)=>({...link,group:index===0?group:null}))) : allowed
   return (
     <aside className="workspace-sidebar">
-      <NavLink className="workspace-sidebar-brand" to="/" aria-label="VoiceDocs home">
-        <span className="brand-mark brand-mark-small">{dashboard?<AudioLines size={19}/>: 'V'}</span><span>VoiceDocs</span>
+      <NavLink className="workspace-sidebar-brand" to="/" aria-label="DocsBee home">
+        <span className="brand-mark brand-mark-small">{dashboard?<AudioLines size={19}/>: 'D'}</span><span>DocsBee</span>
       </NavLink>
       <nav className="workspace-sidebar-nav" aria-label="Main navigation">
         {visibleLinks.map(({to,label,icon:Icon,end,group})=>(
