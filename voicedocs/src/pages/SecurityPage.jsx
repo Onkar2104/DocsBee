@@ -48,9 +48,15 @@ function SensitiveForm({kind,user,onComplete}){
 }
 
 export default function SecurityPage(){
+  const {user}=useAuth()
+  if(!user?.id)return null
+  const identityKey = JSON.stringify([user.id, user.account_id, user.role?.name, user.role?.is_system_role])
+  return <SecurityWorkspace key={identityKey} identityKey={identityKey}/>
+}
+
+function SecurityWorkspace({identityKey}){
   const {user,signOutRevoked}=useAuth()
   const navigate=useNavigate()
-  const identityKey = JSON.stringify([user?.id, user?.account_id, user?.role?.name, user?.role?.is_system_role])
   const [adminCheck,setAdminCheck]=useState(null)
   useEffect(()=>{let active=true;fetchOrganizationAiPolicy().then(data=>{if(active)setAdminCheck({key:identityKey,allowed:data.can_manage===true})}).catch(()=>{if(active)setAdminCheck({key:identityKey,allowed:false})});return()=>{active=false}},[identityKey])
   const canManageWorkspace=adminCheck?.key===identityKey&&adminCheck.allowed
@@ -58,6 +64,8 @@ export default function SecurityPage(){
   const [tab,setTab]=useState('overview'),[sessionPage,setSessionPage]=useState(1),[activityPage,setActivityPage]=useState(1),[filter,setFilter]=useState('all')
   const [sessions,setSessions]=useState(null),[activity,setActivity]=useState(null),[preferences,setPreferences]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[confirm,setConfirm]=useState(null),[revision,setRevision]=useState(0)
   const lock=useRef(false)
+  const mounted=useRef(false)
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[])
   useEffect(()=>{
     let active=true
     const promise=tab==='overview'?Promise.all([fetchSessions(1),fetchSecurityActivity(1)]):tab==='sessions'?fetchSessions(sessionPage):tab==='activity'?fetchSecurityActivity(activityPage,filter):tab==='alerts'?fetchSecurityPreferences():null
@@ -66,7 +74,7 @@ export default function SecurityPage(){
     return()=>{active=false}
   },[tab,sessionPage,activityPage,filter,revision])
   const selectTab=t=>{setError('');setNotice('');setTab(t);setConfirm(null)}
-  const finish=useCallback(async message=>{await signOutRevoked();navigate('/login',{replace:true,state:{securityMessage:message||'Sign in again to continue.'}})},[signOutRevoked,navigate])
+  const finish=useCallback(async message=>{if(!mounted.current)return;await signOutRevoked();if(!mounted.current)return;navigate('/login',{replace:true,state:{securityMessage:message||'Sign in again to continue.'}})},[signOutRevoked,navigate])
   async function action(fn){
     if(lock.current)return
     lock.current=true;setBusy(true);setError('');setNotice('')
