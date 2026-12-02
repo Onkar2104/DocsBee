@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle, PanelLeft, PanelRight, Settings2, Cloud, CheckCircle } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
+import { useOrganizationAiPolicy } from '../features/current-user/useOrganizationAiPolicy'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
 import DocumentContentTabs from '../components/DocumentContentTabs'
@@ -43,6 +44,7 @@ export default function DocumentPage() {
   const [voiceActive,setVoiceActive]=useState(false)
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { allowed: aiAllowed, message: aiPolicyMessage } = useOrganizationAiPolicy(user?.account_id || user?.account?.id || user?.id)
   const [association, setAssociation] = useState(() => {
     const params = new URLSearchParams(window.location.search)
     return { client_id: params.get('client_id'), case_id: params.get('case_id') }
@@ -357,6 +359,7 @@ export default function DocumentPage() {
   }
 
   async function generateLegalDraft(legalDraftDetails = {}) {
+    if (!aiAllowed) throw new Error(aiPolicyMessage)
     draftFinishedEventRef.current = false
     window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-started', {
       detail: { documentId: document.id, title: title.trim() || document.title || 'Preparing legal document', progress: 60, message: 'Starting legal draft preparation…' },
@@ -401,6 +404,7 @@ export default function DocumentPage() {
   }
 
   async function handleFormatDocument() {
+    if (!aiAllowed) { setError(aiPolicyMessage); return }
     if (!canEdit || editorBusy || voiceActive || !title.trim() || !document?.id || document.id === 'new') return
     if (isFormattedContentDirty && !window.confirm('Generate a new formatted version and discard unsaved changes in the selected draft?')) return
     setIsFormatting(true); setError(''); setNotice(''); setLegalPreflight(null)
@@ -428,6 +432,7 @@ export default function DocumentPage() {
   }
 
   async function handleContinueLegalDraft(allowPlaceholders = false) {
+    if (!aiAllowed) { setError(aiPolicyMessage); return }
     if (!legalPreflight || !document?.id) return
     setIsContinuingLegalDraft(true); setDraftProgress(12); setDraftProgressMessage('Preparing the details you supplied…'); setError('')
     try {
@@ -717,7 +722,7 @@ export default function DocumentPage() {
                 <a className="icon-button" href={document.drive_web_view_link} target="_blank" rel="noreferrer" title="Open in Google Drive" aria-label="Open in Google Drive"><ExternalLink size={17} /></a>
               )}
               {!isNewDocument && canEdit && (
-                <button className="de-action de-format" type="button" onClick={handleFormatDocument} disabled={editorBusy||voiceActive||!title.trim()||!content.trim()||!legalSelectionIsValid}><Sparkles size={17}/>{isTemplateDocument?'Improve document':formattingMode==='legal'?'Draft legal document':'Format document'}</button>
+                <button className="de-action de-format" type="button" onClick={handleFormatDocument} disabled={!aiAllowed||editorBusy||voiceActive||!title.trim()||!content.trim()||!legalSelectionIsValid}><Sparkles size={17}/>{isTemplateDocument?'Improve document':formattingMode==='legal'?'Draft legal document':'Format document'}</button>
               )}
               {canEdit && (
                 <button className="de-action de-save" type="submit" form="document-editor-form" disabled={editorBusy||voiceActive||!title.trim()||!legalSelectionIsValid||(activeTab==='formatted'&&(!selectedVersionId||!isFormattedContentDirty))}><Save size={17}/>{isSaving?'Saving…':isNewDocument?'Create document':activeTab==='formatted'?'Save formatted document':'Save document'}</button>
@@ -759,6 +764,7 @@ export default function DocumentPage() {
 
             <div className="de-header-status">{!isNewDocument&&<><Clock3 size={13}/><span>Last updated {formatDate(document.updated_at)}</span><span className="storage-status-group"><StorageStatus item={document}/>{document.audio_backup_status==='not_backed_up'&&<StorageStatus item={{backup_status:'not_backed_up'}} label="Audio" compact/>}</span></>}</div>
           </header>
+          {canEdit && !isNewDocument && !aiAllowed && <p className="alert" role="status">{aiPolicyMessage} Manual editing and saving remain available.</p>}
           <div className="de-tabbar">
             {!isNewDocument?<DocumentContentTabs activeTab={activeTab} onChange={changeEditorTab} originalLabel={originalTabLabel} disabled={voiceActive||editorBusy}/>:<span className="de-new-tab">New document</span>}
             <div className="de-panel-buttons"><button type="button" className={'de-panel-button '+(editorPanel==='details'?'active':'')} onClick={()=>setEditorPanel(v=>v==='details'?'':'details')} aria-expanded={editorPanel==='details'}><Settings2 size={16}/> Details</button>{!isNewDocument&&<button type="button" className={'de-panel-button '+(editorPanel==='versions'?'active':'')} onClick={()=>setEditorPanel(v=>v==='versions'?'':'versions')} aria-expanded={editorPanel==='versions'}><History size={16}/> Versions</button>}<button type="button" className="icon-button" aria-label="Toggle details panel" aria-expanded={Boolean(editorPanel)} onClick={()=>setEditorPanel(v=>v?'':'details')}><PanelRight size={17}/></button></div>
@@ -801,7 +807,7 @@ export default function DocumentPage() {
                 <p>DocsBee found details that may be needed. Add the missing details, or generate a draft with clearly marked placeholders. This check does not certify legal compliance.</p>
                 <div className="document-sticky-actions">
                   <button type="button" className="primary-button" onClick={() => { setError(''); setIsLegalDetailsModalOpen(true) }} disabled={isContinuingLegalDraft}>Add Missing Details</button>
-                  <button type="button" className="secondary-button" onClick={() => void handleContinueLegalDraft(true)} disabled={isContinuingLegalDraft}>{isContinuingLegalDraft ? "Preparing draft…" : "Generate Draft with Placeholders"}</button>
+                  <button type="button" className="secondary-button" onClick={() => void handleContinueLegalDraft(true)} disabled={!aiAllowed||isContinuingLegalDraft}>{isContinuingLegalDraft ? "Preparing draft…" : "Generate Draft with Placeholders"}</button>
                   <button type="button" className="secondary-button" onClick={() => setLegalPreflight(null)} disabled={isContinuingLegalDraft}>Cancel</button>
                 </div>
                 <p className="legal-review-note">{legalPreflight.notice}</p>
@@ -827,7 +833,7 @@ export default function DocumentPage() {
                 ))}
                 {error && <p className="alert alert-error" role="alert">{error}</p>}
                 <div className="document-sticky-actions">
-                  <button type="button" className="primary-button" onClick={() => void handleContinueLegalDraft()} disabled={isContinuingLegalDraft}>{isContinuingLegalDraft ? "Generating draft…" : "Generate Legal Draft"}</button>
+                  <button type="button" className="primary-button" onClick={() => void handleContinueLegalDraft()} disabled={!aiAllowed||isContinuingLegalDraft}>{isContinuingLegalDraft ? "Generating draft…" : "Generate Legal Draft"}</button>
                   <button type="button" className="secondary-button" onClick={() => setIsLegalDetailsModalOpen(false)} disabled={isContinuingLegalDraft}>Back</button>
                 </div>
               </section>
@@ -948,7 +954,7 @@ export default function DocumentPage() {
                 <div className="de-versions">{versions.map(version=><button key={version.id} type="button" disabled={editorBusy||voiceActive||getStorageStatus(version)==='expired'} className={'de-version '+(selectedVersionId===version.id?'active':'')} onClick={async()=>{if(await (canEdit?handleSelectVersion(version.id):handleViewVersion(version.id)))setActiveTab('formatted')}}><strong>{versionLabel(version)}</strong><small>{formatDate(version.created_at)}</small><span>{storageLabel(version)}</span></button>)}</div>
                 {canEdit&&<div className="de-version-controls">
                     <div className="formatted-version-actions">
-                      <button className="icon-button" type="button" onClick={handleFormatDocument} disabled={editorBusy||voiceActive||!title.trim()||!content.trim()||!legalSelectionIsValid} title={isFormatting ? 'Preparing document…' : 'Format again'} aria-label="Format again"><Sparkles size={17} /></button>
+                      <button className="icon-button" type="button" onClick={handleFormatDocument} disabled={!aiAllowed||editorBusy||voiceActive||!title.trim()||!content.trim()||!legalSelectionIsValid} title={isFormatting ? 'Preparing document…' : 'Format again'} aria-label="Format again"><Sparkles size={17} /></button>
                       {canManage && selectedVersionId && versions.some((version) => version.id === selectedVersionId && getStorageStatus(version) !== 'expired' && (needsBackup(version) || version.backup_status === 'not_backed_up')) && (
                         <button className="icon-button" type="button" onClick={handleBackupFormattedVersion} disabled={editorBusy||voiceActive} title={isSavingVersion ? 'Backing up formatted version' : 'Back up formatted version'} aria-label="Back up formatted version"><Save size={17} /></button>
                       )}
