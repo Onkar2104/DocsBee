@@ -149,7 +149,7 @@ export default function DashboardPage() {
         setError(`Document backed up, but ${result.audio_pending} audio file(s) still need backup. Try again when Google Drive is available.`)
       }
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Backup failed. The document and audio remain stored in VoiceDocs.')
+      setError(requestError.response?.data?.detail || 'Backup failed. The document and audio remain stored in DocsBee.')
     } finally {
       setBackingUpDocumentId(null)
     }
