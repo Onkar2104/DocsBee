@@ -117,8 +117,8 @@ export default function RegisterPage() {
   return (
     <main className="auth-shell">
       <section className="auth-card register-card">
-        <div className="brand-mark" aria-hidden="true">V</div>
-        <p className="eyebrow">VOICEDOCS WORKSPACE</p>
+        <div className="brand-mark" aria-hidden="true">D</div>
+        <p className="eyebrow">DOCSBEE WORKSPACE</p>
         <h1>
           {step === 'details'
             ? 'Create your organization'
@@ -184,8 +184,8 @@ export default function RegisterPage() {
         <p className="auth-signup-link"><Link to="/login">Already have an account? Sign in</Link></p>
         <p className="auth-footnote">
           {isVerificationStep
-            ? 'Both organization and Admin email addresses must be verified before VoiceDocs access is enabled.'
-            : 'Email verification for both addresses is mandatory before your organization can access VoiceDocs.'}
+            ? 'Both organization and Admin email addresses must be verified before DocsBee access is enabled.'
+            : 'Email verification for both addresses is mandatory before your organization can access DocsBee.'}
         </p>
       </section>
     </main>
