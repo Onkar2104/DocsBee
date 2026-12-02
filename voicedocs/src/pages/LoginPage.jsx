@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { ArrowLeft, Mail } from 'lucide-react'
 import AuthLayout, { AuthHeading, AuthField, PasswordField, OtpField, AuthSubmit, AuthAlerts } from '../components/AuthLayout'
@@ -7,6 +7,7 @@ import { authErrorMessage } from '../lib/authValidation'
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { login, verifyOtp, isLoading } = useAuth()
   const lock=useRef(false)
   const [busy,setBusy]=useState(false)
@@ -15,7 +16,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [otp, setOtp] = useState('')
   const [challengeId, setChallengeId] = useState('')
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(()=>location.state?.securityMessage||'')
   const [error, setError] = useState('')
 
   async function handlePasswordSubmit(event) {
@@ -63,6 +64,7 @@ export default function LoginPage() {
     {step==='password'?<><form className="da-form" onSubmit={handlePasswordSubmit}>
       <AuthField id="email" label="Email address" icon={Mail} type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@organization.com" required disabled={disabled}/>
       <PasswordField id="password" label="Password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" required disabled={disabled}/>
+      <div className="da-spread"><span/><Link to="/forgot-password">Forgot password?</Link></div>
       <AuthSubmit busy={disabled}>{disabled?'Signing in…':'Sign in'}</AuthSubmit>
     </form><p className="da-foot">New to DocsBee? <Link to="/register">Create an account</Link></p><p className="da-foot">Invited by your organization? <Link to="/accept-invitation">Accept invitation</Link></p></>:<form className="da-form" onSubmit={handleOtpSubmit}>
       <OtpField id="otp" value={otp} onChange={setOtp} disabled={disabled}/>

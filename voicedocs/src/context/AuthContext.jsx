@@ -1,3 +1,4 @@
+import { managedSessionsEnabled,managedLogin,managedVerify,refreshManaged,managedLogout } from '../lib/sessionTransport'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './authContext'
 import { clearAccessToken, setAccessToken } from '../lib/api'
@@ -7,7 +8,7 @@ import { fetchCurrentUser } from '../features/current-user/currentUserApi'
 const REFRESH_TOKEN_KEY = 'voicedocs_refresh_token'
 
 function saveRefreshToken(token) {
-  if (token) window.localStorage.setItem(REFRESH_TOKEN_KEY, token)
+  if (!managedSessionsEnabled&&token) window.localStorage.setItem(REFRESH_TOKEN_KEY, token)
 }
 
 function clearStoredTokens() {
@@ -35,8 +36,15 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let cancelled = false
     async function restoreSession() {
-      const savedRefreshToken = window.localStorage.getItem(REFRESH_TOKEN_KEY)
       try {
+        if(managedSessionsEnabled){
+          window.localStorage.removeItem(REFRESH_TOKEN_KEY)
+          window.localStorage.removeItem('voicedocs_access_token')
+          const tokens=await refreshManaged()
+          if(!cancelled)await completeAuthentication(tokens)
+          return
+        }
+        const savedRefreshToken = window.localStorage.getItem(REFRESH_TOKEN_KEY)
         if (savedRefreshToken) {
           try {
             const tokens = await refreshLogsbeeToken(savedRefreshToken)
@@ -73,7 +81,7 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (credentials) => {
     setIsLoading(true)
     try {
-      const result = await loginWithPassword(credentials)
+      const result = await (managedSessionsEnabled?managedLogin(credentials):loginWithPassword(credentials))
       if (result.requires_2fa) return { requires2FA: true, challengeId: result.challenge_id, message: result.message }
       await completeAuthentication(result)
       return { requires2FA: false }
@@ -82,16 +90,33 @@ export function AuthProvider({ children }) {
 
   const verifyOtp = useCallback(async ({ challengeId, otp }) => {
     setIsLoading(true)
-    try { await completeAuthentication(await verifyLoginOtp({ challengeId, otp })) }
+    try { await completeAuthentication(await (managedSessionsEnabled?managedVerify({challengeId,otp}):verifyLoginOtp({ challengeId, otp }))) }
     finally { setIsLoading(false) }
   }, [completeAuthentication])
 
-  const logout = useCallback(() => {
-    clearStoredTokens()
-    setUser(null)
-    setIsAuthenticated(false)
-  }, [])
+  const finishSignOut=useCallback(()=>{clearStoredTokens();setUser(null);setIsAuthenticated(false)},[])
+  useEffect(()=>{window.addEventListener('docsbee:session-invalid',finishSignOut);return()=>window.removeEventListener('docsbee:session-invalid',finishSignOut)},[finishSignOut])
+  const logout = useCallback(async () => {
+    if(managedSessionsEnabled){
+      try{await managedLogout()}catch{
+        window.dispatchEvent(new CustomEvent('voicedocs:notification',{detail:{title:'Sign-out failed',message:'Could not reach the authentication service. Please retry.',type:'error'}}))
+        return false
+      }
+    }
+    finishSignOut()
+    return true
+  },[finishSignOut])
+  const signOutRevoked=useCallback(async()=>{
+    if(managedSessionsEnabled){try{await managedLogout()}catch{/* The completed server revocation already invalidates the cookie. */}}
+    finishSignOut()
+  },[finishSignOut])
 
-  const value = useMemo(() => ({ user, isAuthenticated, isLoading, login, verifyOtp, logout }), [user, isAuthenticated, isLoading, login, verifyOtp, logout])
+  const refreshUser=useCallback(async()=>{
+    const fresh=await fetchCurrentUser()
+    setUser(current=>current?.id===fresh.id?fresh:current)
+    return fresh
+  },[])
+
+  const value = useMemo(() => ({ user, isAuthenticated, isLoading, login, verifyOtp, logout, signOutRevoked, refreshUser }), [user, isAuthenticated, isLoading, login, verifyOtp, logout, signOutRevoked, refreshUser])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
