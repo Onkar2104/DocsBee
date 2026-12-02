@@ -44,7 +44,7 @@ export default function SettingsPage() {
   return (
     <main className="settings-page-shell">
       <header className="document-page-header">
-        <Link className="dashboard-brand" to="/"><span className="brand-mark brand-mark-small">V</span><span>VoiceDocs</span></Link>
+        <Link className="dashboard-brand" to="/"><span className="brand-mark brand-mark-small">D</span><span>DocsBee</span></Link>
         <Link className="back-link" to="/"><ArrowLeft size={16} /> Workspace</Link>
       </header>
       <section className="settings-content">
