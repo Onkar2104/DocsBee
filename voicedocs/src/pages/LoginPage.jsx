@@ -1,11 +1,15 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
-import { getApiErrorMessage } from '../lib/api'
+import { ArrowLeft, Mail } from 'lucide-react'
+import AuthLayout, { AuthHeading, AuthField, PasswordField, OtpField, AuthSubmit, AuthAlerts } from '../components/AuthLayout'
+import { authErrorMessage } from '../lib/authValidation'
 
 export default function LoginPage() {
   const navigate = useNavigate()
   const { login, verifyOtp, isLoading } = useAuth()
+  const lock=useRef(false)
+  const [busy,setBusy]=useState(false)
   const [step, setStep] = useState('password')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -16,6 +20,9 @@ export default function LoginPage() {
 
   async function handlePasswordSubmit(event) {
     event.preventDefault()
+    if(lock.current||isLoading)return
+    lock.current=true
+    setBusy(true)
     setError('')
     setMessage('')
 
@@ -24,106 +31,43 @@ export default function LoginPage() {
       if (result.requires2FA) {
         setChallengeId(result.challengeId)
         setMessage(result.message || 'A verification code has been sent to your registered email.')
+        setPassword('')
         setStep('otp')
       } else {
         navigate('/', { replace: true })
       }
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError))
-    }
+      setError(authErrorMessage(requestError))
+    } finally {lock.current=false;setBusy(false)}
   }
 
   async function handleOtpSubmit(event) {
     event.preventDefault()
+    if(lock.current||isLoading)return
+    lock.current=true
+    setBusy(true)
     setError('')
 
     try {
       await verifyOtp({ challengeId, otp })
       navigate('/', { replace: true })
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError))
-    }
+      setError(authErrorMessage(requestError))
+    } finally {lock.current=false;setBusy(false)}
   }
 
-  return (
-    <main className="auth-shell">
-      <section className="auth-card">
-        <div className="brand-mark docsbee-brand"><img src="/docsbee-logo.png" alt="DocsBee" width="46" height="46"/></div>
-        <p className="eyebrow">DOCSBEE WORKSPACE</p>
-        <h1>{step === 'password' ? 'Welcome back' : 'Verify your identity'}</h1>
-        <p className="auth-description">
-          {step === 'password'
-            ? 'Sign in with your Logsbee account to access your documents.'
-            : `Enter the verification code sent to the registered email for ${email}.`}
-        </p>
-
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
-        {message && <div className="alert alert-info" role="status">{message}</div>}
-
-        {step === 'password' ? (
-          <form className="auth-form" onSubmit={handlePasswordSubmit}>
-            <label htmlFor="email">Email address</label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@company.com"
-              required
-            />
-
-            <div className="field-heading">
-              <label htmlFor="password">Password</label>
-            </div>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Enter your password"
-              required
-            />
-
-            <button className="primary-button" type="submit" disabled={isLoading}>
-              {isLoading ? 'Signing in…' : 'Sign in'}
-            </button>
-          </form>
-        ) : (
-          <form className="auth-form" onSubmit={handleOtpSubmit}>
-            <label htmlFor="otp">6-digit verification code</label>
-            <input
-              id="otp"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              value={otp}
-              onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
-              placeholder="000000"
-              required
-            />
-            <button className="primary-button" type="submit" disabled={isLoading || otp.length !== 6}>
-              {isLoading ? 'Verifying…' : 'Verify and continue'}
-            </button>
-            <button className="text-button" type="button" onClick={() => {
-              setStep('password')
-              setOtp('')
-              setChallengeId('')
-              setMessage('')
-              setError('')
-            }}>
-              Back to sign in
-            </button>
-          </form>
-        )}
-        {step === 'password' && (
-          <div><p className="auth-signup-link">New to DocsBee? <Link to="/register">Create an organization account</Link></p><p className="auth-signup-link">Invited by your organization? <Link to="/accept-invitation">Accept employee invitation</Link></p></div>
-        )}
-        <p className="auth-footnote">Authentication is managed securely by Logsbee User Management.</p>
-      </section>
-    </main>
-  )
+  const disabled=busy||isLoading
+  return <AuthLayout>
+    <AuthHeading title={step==='password'?'Welcome back':'Verify your identity'} description={step==='password'?'Sign in to your DocsBee workspace.':<>Enter the verification code sent to your registered email: <strong>{email}</strong>.</>} eyebrow={step==='password'?'DOCSBEE WORKSPACE':'EMAIL VERIFICATION'}/>
+    <AuthAlerts error={error} message={message}/>
+    {step==='password'?<><form className="da-form" onSubmit={handlePasswordSubmit}>
+      <AuthField id="email" label="Email address" icon={Mail} type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@organization.com" required disabled={disabled}/>
+      <PasswordField id="password" label="Password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" required disabled={disabled}/>
+      <AuthSubmit busy={disabled}>{disabled?'Signing in…':'Sign in'}</AuthSubmit>
+    </form><p className="da-foot">New to DocsBee? <Link to="/register">Create an account</Link></p><p className="da-foot">Invited by your organization? <Link to="/accept-invitation">Accept invitation</Link></p></>:<form className="da-form" onSubmit={handleOtpSubmit}>
+      <OtpField id="otp" value={otp} onChange={setOtp} disabled={disabled}/>
+      <AuthSubmit busy={disabled} disabled={otp.length!==6}>{disabled?'Verifying…':'Verify and sign in'}</AuthSubmit>
+      <button className="da-link" type="button" disabled={disabled} onClick={()=>{setStep('password');setOtp('');setChallengeId('');setMessage('');setError('')}}><ArrowLeft size={16}/> Back to sign in</button>
+    </form>}
+  </AuthLayout>
 }
