@@ -1,6 +1,9 @@
-
 {
   "rewrites": [
+    {
+      "source": "/identity-api/auth/session/:path*",
+      "destination": "https://logsbee-user.onrender.com/api/auth/session/:path*"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"
