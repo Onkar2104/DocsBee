@@ -48,7 +48,7 @@ export default function LoginPage() {
   return (
     <main className="auth-shell">
       <section className="auth-card">
-        <div className="brand-mark" aria-hidden="true">D</div>
+        <div className="brand-mark docsbee-brand"><img src="/docsbee-logo.png" alt="DocsBee" width="46" height="46"/></div>
         <p className="eyebrow">DOCSBEE WORKSPACE</p>
         <h1>{step === 'password' ? 'Welcome back' : 'Verify your identity'}</h1>
         <p className="auth-description">
