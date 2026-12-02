@@ -111,6 +111,12 @@ export function AuthProvider({ children }) {
     finishSignOut()
   },[finishSignOut])
 
-  const value = useMemo(() => ({ user, isAuthenticated, isLoading, login, verifyOtp, logout, signOutRevoked }), [user, isAuthenticated, isLoading, login, verifyOtp, logout, signOutRevoked])
+  const refreshUser=useCallback(async()=>{
+    const fresh=await fetchCurrentUser()
+    setUser(current=>current?.id===fresh.id?fresh:current)
+    return fresh
+  },[])
+
+  const value = useMemo(() => ({ user, isAuthenticated, isLoading, login, verifyOtp, logout, signOutRevoked, refreshUser }), [user, isAuthenticated, isLoading, login, verifyOtp, logout, signOutRevoked, refreshUser])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

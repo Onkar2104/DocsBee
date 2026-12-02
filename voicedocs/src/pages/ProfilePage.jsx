@@ -1,3 +1,4 @@
+import VerifyEmailDialog from '../components/VerifyEmailDialog'
 import AppearanceSettings from '../components/AppearanceSettings'
 import { useEffect, useState } from 'react'
 import { Save, Settings, UserRound, Building2, Mic, Globe, CloudUpload, ShieldCheck, Cloud, Trash2, ArrowUpRight } from 'lucide-react'
@@ -16,7 +17,9 @@ function Detail({ label, value }) {
 }
 
 export default function ProfilePage() {
-  const { user } = useAuth()
+  const { user, refreshUser } = useAuth()
+  const [verifyEmailOpen, setVerifyEmailOpen] = useState(false)
+  const [verificationNotice, setVerificationNotice] = useState('')
  
   const [accountUser, setAccountUser] = useState(user)
   const [tab, setTab] = useState('profile')
@@ -94,6 +97,7 @@ export default function ProfilePage() {
   const account = profileUser?.account || {}
   return (
     <ClientsWorkspace title="Profile & Settings" contentClassName="mg-workspace">
+        {verifyEmailOpen && <VerifyEmailDialog email={profileUser?.email} onClose={()=>setVerifyEmailOpen(false)} onVerified={async()=>{const fresh=await refreshUser();if(!fresh?.is_email_verified)throw new Error('Email status could not be confirmed. Please retry.');setAccountUser(fresh);setVerificationNotice('Email verified successfully. Password recovery is now available.');setVerifyEmailOpen(false)}}/>}
         <header className="mg-heading"><div><h1>Profile &amp; Settings</h1><p>Manage your personal information, organization details, language, security and backup preferences.</p></div></header>
         <nav className="mg-tabs" role="tablist" aria-label="Profile sections">
           <button type="button" role="tab" aria-selected={tab === 'profile'} className={`profile-tab ${tab === 'profile' ? 'active' : ''}`} onClick={() => setTab('profile')}><UserRound size={16}/> Personal details</button>
@@ -102,6 +106,7 @@ export default function ProfilePage() {
           <Link className="profile-tab" to="/profile/security"><ShieldCheck size={16}/> Security</Link>
         </nav>
 
+        {verificationNotice&&<p className="alert alert-success" role="status">{verificationNotice}</p>}
         {tab === 'profile' ? (
           <>
             <section className="mg-hero"><span className="mg-avatar large" aria-hidden="true">{[profileUser?.first_name,profileUser?.last_name].filter(Boolean).map(n=>n[0]?.toUpperCase()).join('')||profileUser?.email?.[0]?.toUpperCase()||'U'}</span><div className="mg-hero-copy"><small>YOUR ACCOUNT</small><h2>{fullName||'Your profile'}</h2><p>{profileUser?.email}</p><div className="mg-tools"><span className="mg-status role">{profileUser?.role?.name||'Unassigned'}</span><span className={'mg-status '+(profileUser?.is_email_verified?'active':'inactive')}>{profileUser?.is_email_verified?'Email verified':'Email not verified'}</span></div></div></section>
@@ -110,7 +115,7 @@ export default function ProfilePage() {
               <Detail label="Email address" value={profileUser?.email} />
               <Detail label="Contact number" value={profileUser?.contact} />
               <Detail label="Role" value={profileUser?.role?.name} />
-              <Detail label="Email verification" value={profileUser?.is_email_verified ? 'Verified' : 'Not verified'} />
+              <article className="profile-detail-card"><span>Email verification</span><strong>{profileUser?.is_email_verified ? 'Verified' : 'Not verified'}</strong>{profileUser?.is_email_verified===false&&<button type="button" className="primary-button" onClick={()=>setVerifyEmailOpen(true)}>Verify email</button>}</article>
               <Detail label="Contact verification" value={profileUser?.is_contact_verified ? 'Verified' : 'Not verified'} />
             </div></section>
             <section className="mg-card"><header><span className="mg-symbol"><Building2 size={21}/></span><h2>Organization details</h2></header><div className="profile-details-grid">
