@@ -147,3 +147,19 @@ export async function fetchAllDeletedDocumentVersions() {
   const response = await api.get('/documents/version-trash')
   return response.data
 }
+
+
+export async function authorizePdfExport(documentId) {
+  const response = await api.post(`/documents/${documentId}/export/pdf/authorize`)
+  if (response.data?.authorized !== true) throw new Error('Export authorization unavailable.')
+}
+
+export async function fetchDocumentShares(documentId) {
+  const response = await api.get(`/documents/${documentId}/shares`)
+  return response.data
+}
+
+export async function updateShareExport(documentId, userId, enabled) {
+  const response = await api.patch(`/documents/${documentId}/shares/${userId}/export`, { can_export: enabled })
+  return response.data
+}
