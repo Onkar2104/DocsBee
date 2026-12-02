@@ -60,8 +60,10 @@ export async function refreshLogsbeeToken(refreshToken) {
   return response.data
 }
 
+export const verificationRequestOptions = { skipAuth: true, timeout: 60000 }
+
 export async function registerAccount(payload) {
-  const response = await logsbeeApi.post('/accounts/register', payload,{skipAuth:true})
+  const response = await logsbeeApi.post('/accounts/register', payload, verificationRequestOptions)
   return response.data
 }
 
@@ -69,7 +71,7 @@ export async function resendRegistrationOtp(accountId, verificationType) {
   const response = await logsbeeApi.post('/accounts/register/resend-otp', {
     account_id: accountId,
     verification_type: verificationType,
-  },{skipAuth:true})
+  }, verificationRequestOptions)
   return response.data
 }
 
@@ -77,7 +79,7 @@ export async function verifyAccountEmail(accountId, otp) {
   const response = await logsbeeApi.post('/accounts/register/verify-account-email', {
     account_id: accountId,
     otp,
-  })
+  }, verificationRequestOptions)
   return response.data
 }
 
