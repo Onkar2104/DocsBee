@@ -68,7 +68,7 @@ export default function WorkspaceSidebar({ dashboard = false }) {
   return (
     <aside className="workspace-sidebar">
       <NavLink className="workspace-sidebar-brand" to="/" aria-label="DocsBee home">
-        <span className="brand-mark brand-mark-small">{dashboard?<AudioLines size={19}/>: 'D'}</span><span>DocsBee</span>
+        <span className="brand-mark brand-mark-small docsbee-brand"><img src="/docsbee-logo.png" alt="" width="34" height="34"/></span><span>DocsBee</span>
       </NavLink>
       <nav className="workspace-sidebar-nav" aria-label="Main navigation">
         {visibleLinks.map(({to,label,icon:Icon,end,group})=>(
