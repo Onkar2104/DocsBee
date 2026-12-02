@@ -80,9 +80,9 @@
 .mg-workspace .speech-backup-option>div{flex:1;min-width:0}
 .mg-workspace .speech-backup-option>div>span{display:block;color:var(--db-muted,#69788e);font-size:12px;line-height:1.5;margin-top:5px}
 .mg-workspace .setting-toggle-label{display:flex;align-items:center;gap:6px}
-.mg-workspace .setting-toggle-label input,.mg-modal .mg-switch{appearance:none;width:43px;height:24px;position:relative;border:0;border-radius:15px;background:var(--db-primary,#aeb9ca);flex:none;cursor:pointer;margin:0;padding:0}
+.mg-workspace .setting-toggle-label input,.mg-modal .mg-switch{appearance:none;width:43px;height:24px;position:relative;border:0;border-radius:15px;background:var(--db-line,#aeb9ca);flex:none;cursor:pointer;margin:0;padding:0}
 .mg-workspace .setting-toggle-label input:checked,.mg-modal .mg-switch:checked{background:var(--db-primary,#2447b7)}
-.mg-workspace .setting-toggle-label input:after,.mg-modal .mg-switch:after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--db-surface,white)}
+.mg-workspace .setting-toggle-label input:after,.mg-modal .mg-switch:after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white}
 .mg-workspace .setting-toggle-label input:checked:after,.mg-modal .mg-switch:checked:after{transform:translateX(19px)}
 .mg-workspace .mg-settings-grid .settings-card>.mg-symbol{margin-bottom:12px}
 .mg-workspace .mg-settings-grid .setting-status{font-size:11px}
