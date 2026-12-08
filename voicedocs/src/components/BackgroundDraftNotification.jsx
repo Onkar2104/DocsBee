@@ -58,6 +58,7 @@ function NotificationDock({paymentEnabled}) {
       title: detail.title || 'DocsBee notification',
       message: detail.message || '',
       documentId: detail.documentId || null,
+      templateId: detail.templateId || null,
       documentTitle: detail.documentTitle || '',
       createdAt: new Date(),
     }
@@ -234,8 +235,8 @@ function NotificationDock({paymentEnabled}) {
           <button
             type="button"
             className="voicedocs-toast-content"
-            onClick={() => item.documentId && openDocument(item.documentId)}
-            disabled={!item.documentId}
+            onClick={() => {if(item.templateId){navigate('/templates/'+item.templateId+'/edit');setIsHistoryOpen(false)}else if(item.documentId)openDocument(item.documentId)}}
+            disabled={!item.documentId&&!item.templateId}
           >
             <strong>{item.title}</strong>
             {item.message && <span>{item.message}</span>}
@@ -282,6 +283,7 @@ function NotificationDock({paymentEnabled}) {
                   <strong>{item.title}</strong>
                   {item.message && <p>{item.message}</p>}
                   {item.documentTitle && <small>{item.documentTitle}</small>}
+                  {item.templateId&&<button type="button" onClick={()=>{navigate('/templates/'+item.templateId+'/edit');setIsHistoryOpen(false)}}>Open template</button>}
                   <time>{item.createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
                 </div>
                 <button
