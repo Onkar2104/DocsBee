@@ -11,6 +11,9 @@ import './storageRedesign.css'
 import { fetchUserPreferences, updateUserPreferences } from '../features/current-user/preferencesApi'
 import { fetchCurrentUser } from '../features/current-user/currentUserApi'
 import { SUPPORTED_LANGUAGES } from '../features/current-user/languages'
+import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
+import { checkOrganizationNameAvailability, renameOrganization } from '../lib/logsbeeApi'
+import { normalizeOrganizationDisplayName } from '../lib/organizationName'
 
 function Detail({ label, value }) {
   return <article className="profile-detail-card"><span>{label}</span><strong>{value || 'Not provided'}</strong></article>
@@ -20,6 +23,11 @@ export default function ProfilePage() {
   const { user, refreshUser } = useAuth()
   const [verifyEmailOpen, setVerifyEmailOpen] = useState(false)
   const [verificationNotice, setVerificationNotice] = useState('')
+  const [organizationName, setOrganizationName] = useState(user?.account?.name || '')
+  const [organizationNameStatus, setOrganizationNameStatus] = useState({ status: 'idle', message: '', name: '' })
+  const [organizationNameError, setOrganizationNameError] = useState('')
+  const [organizationNameNotice, setOrganizationNameNotice] = useState('')
+  const [savingOrganizationName, setSavingOrganizationName] = useState(false)
  
   const [accountUser, setAccountUser] = useState(user)
   const [tab, setTab] = useState('profile')
@@ -40,6 +48,7 @@ export default function ProfilePage() {
       .then((freshUser) => {
         if (!active) return
         setAccountUser(freshUser)
+        setOrganizationName(freshUser?.account?.name || '')
       })
       .catch(() => { if (active) setAccountUser(user) })
     fetchUserPreferences()
@@ -95,6 +104,56 @@ export default function ProfilePage() {
 
   const fullName = [profileUser?.first_name, profileUser?.last_name].filter(Boolean).join(' ')
   const account = profileUser?.account || {}
+  const canRenameOrganization = isOrganizationAdmin(profileUser)
+
+  useEffect(() => {
+    if (!canRenameOrganization) return undefined
+    const normalized = normalizeOrganizationDisplayName(organizationName)
+    if (normalized.error) {
+      const timer = window.setTimeout(() => setOrganizationNameStatus({ status: 'invalid', message: normalized.error, name: normalized.name }), 0)
+      return () => window.clearTimeout(timer)
+    }
+    if (normalized.name === account.name) {
+      const timer = window.setTimeout(() => setOrganizationNameStatus({ status: 'unchanged', message: 'This is the current organization name.', name: normalized.name }), 0)
+      return () => window.clearTimeout(timer)
+    }
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      setOrganizationNameStatus({ status: 'checking', message: 'Checking organization name…', name: normalized.name })
+      checkOrganizationNameAvailability(normalized.name, { signal: controller.signal, authenticated: true })
+        .then((result) => {
+          if (!controller.signal.aborted) setOrganizationNameStatus(result.available
+            ? { status: 'available', message: 'Organization name is available.', name: normalized.name }
+            : { status: 'unavailable', message: 'Organization name is already registered.', name: normalized.name })
+        })
+        .catch((requestError) => {
+          if (!controller.signal.aborted && requestError.code !== 'ERR_CANCELED') {
+            setOrganizationNameStatus({ status: 'error', message: 'Unable to check availability. Please try again.', name: normalized.name })
+          }
+        })
+    }, 350)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [organizationName, account.name, canRenameOrganization])
+
+  async function handleRenameOrganization(event) {
+    event.preventDefault()
+    const normalized = normalizeOrganizationDisplayName(organizationName)
+    if (normalized.error || organizationNameStatus.status !== 'available' || organizationNameStatus.name !== normalized.name) return
+    setSavingOrganizationName(true)
+    setOrganizationNameError('')
+    setOrganizationNameNotice('')
+    try {
+      await renameOrganization(normalized.name)
+      const fresh = await refreshUser()
+      setAccountUser(fresh)
+      setOrganizationName(fresh?.account?.name || normalized.name)
+      setOrganizationNameNotice('Organization name updated.')
+    } catch (requestError) {
+      setOrganizationNameError(requestError.response?.data?.detail || requestError.message || 'Could not update organization name.')
+    } finally {
+      setSavingOrganizationName(false)
+    }
+  }
   return (
     <ClientsWorkspace title="Profile & Settings" contentClassName="mg-workspace">
         {verifyEmailOpen && <VerifyEmailDialog email={profileUser?.email} onClose={()=>setVerifyEmailOpen(false)} onVerified={async()=>{const fresh=await refreshUser();if(!fresh?.is_email_verified)throw new Error('Email status could not be confirmed. Please retry.');setAccountUser(fresh);setVerificationNotice('Email verified successfully. Password recovery is now available.');setVerifyEmailOpen(false)}}/>}
@@ -119,7 +178,14 @@ export default function ProfilePage() {
               <Detail label="Contact verification" value={profileUser?.is_contact_verified ? 'Verified' : 'Not verified'} />
             </div></section>
             <section className="mg-card"><header><span className="mg-symbol"><Building2 size={21}/></span><h2>Organization details</h2></header><div className="profile-details-grid">
-              <Detail label="Organization" value={account.name} />
+              {canRenameOrganization ? <form className="settings-card profile-language-settings" onSubmit={handleRenameOrganization}>
+                <label htmlFor="organization-name">Organization name</label>
+                <input id="organization-name" value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required minLength={3} maxLength={150} autoComplete="organization" />
+                <p className="da-note" role="status" aria-live="polite">{organizationNameStatus.message}</p>
+                {organizationNameError && <p className="alert alert-error" role="alert">{organizationNameError}</p>}
+                {organizationNameNotice && <p className="alert alert-success" role="status">{organizationNameNotice}</p>}
+                <div className="settings-actions"><button className="primary-button save-button" type="submit" disabled={savingOrganizationName || organizationNameStatus.status !== 'available' || organizationNameStatus.name !== normalizeOrganizationDisplayName(organizationName).name}><Save size={16}/>{savingOrganizationName ? 'Saving…' : 'Save organization name'}</button></div>
+              </form> : <Detail label="Organization" value={account.name} />}
               <Detail label="Address" value={account.address} />
             </div></section></div>
           </>
