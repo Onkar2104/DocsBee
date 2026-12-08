@@ -1,3 +1,4 @@
+import { useAuth } from '../../context/useAuth'
 import AIContentWarning from '../../components/formatting/AIContentWarning'
 import { useEffect, useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -85,7 +86,12 @@ function DraftEditor({template,version,editable,admin,editMode,refresh,informati
     </div><aside className="vt-editor-side">{information}<div hidden={tab!=='document'}><PlaceholderPicker editor={editor} fields={fields} change={setFields} editable={editable} busy={locked}/></div><TemplateVersionActions template={template} version={version} admin={admin} editMode={editMode} busy={busy} onWorking={setWorkflowBusy} refresh={refresh}/></aside>
   </div>
 }
+const templateFormattingJobs = new Map()
 function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusyChange}) {
+  const {user}=useAuth()
+  const jobKey=JSON.stringify([user?.account_id,user?.id,template.id,version.id])
+  const mounted=useRef(false)
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[])
   const [content,setContent]=useState(version.original_content_html ?? version.content_html)
   const [formatted,setFormatted]=useState(version.formatted_content_html ?? '')
   const [formattedFrom,setFormattedFrom]=useState(version.original_content_html ?? version.content_html)
@@ -113,6 +119,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
       if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
       const link=event.target instanceof Element?event.target.closest('a[href]'):null
       if(!link||link.target==='_blank'||link.hasAttribute('download')||link.href===window.location.href)return
+      if(formatting&&!dictating)return
       if(busy||dictating||!window.confirm('Leave this template? Unsaved changes may be lost.')){
         event.preventDefault()
         event.stopPropagation()
@@ -124,7 +131,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
       window.removeEventListener('beforeunload',warn)
       document.removeEventListener('click',guard,true)
     }
-  },[dirty,busy,dictating])
+  },[dirty,busy,dictating,formatting])
   const pending=useRef(false)
   const editorRef=useRef(null)
   function insertTranscript(text){
@@ -136,22 +143,48 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     if(!options.alreadyInserted)insertTranscript(transcript)
   }
   async function format(){
-    if(!editable||pending.current||dictationRef.current)return
+    if(!editable||pending.current||dictationRef.current||templateFormattingJobs.has(jobKey))return
     if(!new DOMParser().parseFromString(content,'text/html').body.textContent.trim()){
       setError('Enter template content before formatting.');return
     }
     if(formatted&&!window.confirm('Replace the existing formatted version? The original template will be preserved.'))return
     pending.current=true;setBusy(true);setFormatting(true);setTab('formatted');setError('')
+    const id='template-format:'+jobKey
+    const emit=(name,detail)=>window.dispatchEvent(new CustomEvent('voicedocs:'+name,{detail}))
+    emit('activity-updated',{id,title:'Formatting template',message:'AI is formatting your template…'})
+    const job={content,status:'processing'}
+    templateFormattingJobs.set(jobKey,job)
     try{
       const result=await formatTemplateWorkspace(template.id,content)
       if(!result.formatted_content_html)throw new Error('No formatted content returned.')
-      setFormatted(result.formatted_content_html)
-      setFormattedFrom(content)
-      setTab('formatted')
-      setActiveVariant('formatted')
-    }catch(err){setError(getApiErrorMessage(err))}
-    finally{pending.current=false;setBusy(false);setFormatting(false)}
+      job.status='completed';job.formatted=result.formatted_content_html
+      if(mounted.current){setFormatted(job.formatted);setFormattedFrom(content);setActiveVariant('formatted')}
+      emit('notification',{type:'success',title:'Template formatting completed',message:'Return to the template to review and save the formatted version.',category:'general',templateId:template.id})
+    }catch(err){
+      job.status='failed';job.error=getApiErrorMessage(err)
+      if(mounted.current)setError(job.error)
+      emit('notification',{type:'error',title:'Template formatting failed',message:'Return to the template to retry.',templateId:template.id})
+    }finally{
+      emit('activity-finished',{id})
+      if(mounted.current){templateFormattingJobs.delete(jobKey);pending.current=false;setBusy(false);setFormatting(false)}
+    }
   }
+  useEffect(()=>{
+    const job=templateFormattingJobs.get(jobKey)
+    if(!job)return
+    const restore=()=>{
+      if(job.status==='processing'){pending.current=true;setBusy(true);setFormatting(true);return}
+      pending.current=false;setBusy(false);setFormatting(false)
+      if(job.status==='completed'){setContent(job.content);setFormatted(job.formatted);setFormattedFrom(job.content);setActiveVariant('formatted');setTab('formatted')}
+      else setError(job.error)
+      templateFormattingJobs.delete(jobKey)
+    }
+    restore()
+    if(job.status!=='processing')return
+    const timer=window.setInterval(()=>{if(job.status!=='processing'){window.clearInterval(timer);restore()}},300)
+    return()=>window.clearInterval(timer)
+  },[jobKey])
+
   async function save(){
     if(!editable||pending.current||dictationRef.current)return
     const hasText=html=>Boolean(new DOMParser().parseFromString(html,'text/html').body.textContent.trim())
@@ -190,11 +223,11 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
         {editable&&<WorkspaceActionButton action="save" label="Save Template" title={busy?'Saving template…':'Save Template'} disabled={busy||dictating} onClick={save}/>}
       </div>
     </div>
-    {busy&&<WorkspaceActivity title={formatting?'Formatting template':'Saving template'} detail={formatting?'AI is formatting your template…':'Saving template…'}/>}
+    {busy&&!formatting&&<WorkspaceActivity title="Saving template" detail="Saving template…"/>}
     {busy&&<p role="status">{formatting?'AI is formatting your template…':'Saving template…'}</p>}
     {dictating&&<p role="status">Finish dictation or audio transcription before saving, formatting or switching tabs.</p>}
     {error&&<p role="alert">{error}</p>}
-    <DocumentContentTabs activeTab={tab} onChange={next=>{if(!pending.current&&!dictationRef.current)setTab(next)}} originalLabel="Template Document"/>
+    <DocumentContentTabs activeTab={tab} onChange={next=>{if((!pending.current||formatting)&&!dictationRef.current)setTab(next)}} originalLabel="Template Document"/>
     {tab==='formatted'&&formatted&&<AIContentWarning/>}
     {editable&&formattedStale&&<p role="status">The original template has changed since formatting. Review or regenerate the formatted version before using it for cases.</p>}
     {editable&&<label className="vt-active-variant">Use for case creation <select value={activeVariant} disabled={busy||dictating} onChange={e=>setActiveVariant(e.target.value)}>
