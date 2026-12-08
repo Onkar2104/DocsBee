@@ -229,7 +229,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     {dictating&&<p role="status">Finish dictation or audio transcription before saving, formatting or switching tabs.</p>}
     {error&&<p role="alert">{error}</p>}
     <DocumentContentTabs activeTab={tab} onChange={next=>{if((!pending.current||formatting)&&!dictationRef.current)setTab(next)}} originalLabel="Template Document"/>
-    {tab==='formatted'&&formatted&&<AIContentWarning/>}
+    {tab==='formatted'&&formatted&&<AIContentWarning key={version.id} content={formatted} disabled={busy||!editable}/>}
     {editable&&formattedStale&&<p role="status">The original template has changed since formatting. Review or regenerate the formatted version before using it for cases.</p>}
     {editable&&<label className="vt-active-variant">Use for case creation <select value={activeVariant} disabled={busy||dictating} onChange={e=>setActiveVariant(e.target.value)}>
       <option value="original">Template Document</option>
