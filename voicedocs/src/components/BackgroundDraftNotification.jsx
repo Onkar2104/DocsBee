@@ -8,7 +8,7 @@ import { usePaymentNotifications } from '../features/payments/usePaymentNotifica
 import { useRetentionNotices } from '../features/recordings/useRetentionNotices'
 import './BackgroundDraftNotification.css'
 import { useStorageClock } from './useStorageClock'
-import { AlertCircle, Bell, CheckCircle2, FileText, Info, LoaderCircle, X, RefreshCw, CheckCheck, Trash2 } from 'lucide-react'
+import { AlertCircle, Bell, CheckCircle2, FileText, Info, LoaderCircle, X, RefreshCw, CheckCheck, Trash2, ArrowUpRight } from 'lucide-react'
 
 const DISMISS_AFTER_MS = 5000
 
@@ -290,7 +290,7 @@ function NotificationDock({paymentEnabled,scope}) {
                   <strong>{item.title}</strong>
                   {item.message && <p>{item.message}</p>}
                   {item.documentTitle && <small>{item.documentTitle}</small>}
-                  {(item.templateId||item.documentId)&&<button type="button" onClick={()=>{if(item.templateId){navigate('/templates/'+item.templateId+'/edit?tab=formatted');setIsHistoryOpen(false)}else openDocument(item.documentId)}}>Open</button>}
+                  {(item.templateId||item.documentId)&&<button type="button" className="notification-open-action" aria-label={item.templateId?'Open template':'Open document'} title={item.templateId?'Open template':'Open document'} onClick={()=>{if(item.templateId){navigate('/templates/'+item.templateId+'/edit?tab=formatted');setIsHistoryOpen(false)}else openDocument(item.documentId)}}><ArrowUpRight size={15} aria-hidden="true"/> <span>Open</span></button>}
                   <time>{item.createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
                 </div>
                 <button
