@@ -1,3 +1,4 @@
+import AmountInput from '../inputs/AmountInput'
 import { useEffect, useState } from 'react'
 import SearchPicker from '../SearchPicker'
 import LocalDateInput from '../inputs/DateInput'
@@ -32,9 +33,9 @@ export default function ChargeForm({mode,clientId,caseId,admin,archived,revision
  {!caseId&&mode!=='payment'&&<SearchPicker required path={'/clients/'+clientId+'/cases'} value={selectedCase} change={id=>{setSelectedCase(id);setSchedule('once')}} label="Associated case *" title={row=>row.case_title} disabled={busy}/>}
  {mode==='fee'&&<><label>Fee title<input name="title" required maxLength={255}/></label><label>Payment arrangement<select value={schedule} onChange={e=>setSchedule(e.target.value)}>{Object.entries(schedules).filter(([v])=>chargeCase||!['hearing_fixed','hearing_additional','completion'].includes(v)).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></>}
  {mode==='expense'&&<label>Category<input name="category" required maxLength={100}/></label>}
- <label>Amount (INR)<input name="amount" type="number" min={mode==='fee'?0:0.01} max="999999999999.99" step="0.01" required/></label>
- {mode==='fee'&&['monthly','hearing_fixed','hearing_additional'].includes(schedule)&&<label>Installment / hearing amount<input name="installment" type="number" min="0.01" step="0.01" required/></label>}
- {mode==='fee'&&schedule==='custom'&&<div>{custom.map((row,i)=><div className="cm-row" key={i}><label>Amount<input type="number" min="0.01" step="0.01" required value={row.amount} onChange={e=>setCustom(old=>old.map((x,j)=>j===i?{...x,amount:e.target.value}:x))}/></label><label>Due date<LocalDateInput name={"installment-date-"+i} required value={row.due_date} onChange={date=>setCustom(old=>old.map((x,j)=>j===i?{...x,due_date:date}:x))}/></label>{custom.length>1&&<button type="button" onClick={()=>setCustom(old=>old.filter((_,j)=>j!==i))}>Remove</button>}</div>)}<button type="button" disabled={custom.length>=600} onClick={()=>setCustom(old=>[...old,{amount:'',due_date:''}])}>Add installment</button></div>}
+ <label>Amount (INR)<AmountInput name="amount" min={mode==='fee'?0:0.01} max="999999999999.99" step="0.01" required/></label>
+ {mode==='fee'&&['monthly','hearing_fixed','hearing_additional'].includes(schedule)&&<label>Installment / hearing amount<AmountInput name="installment" min="0.01" step="0.01" required/></label>}
+ {mode==='fee'&&schedule==='custom'&&<div>{custom.map((row,i)=><div className="cm-row" key={i}><label>Amount<AmountInput min="0.01" step="0.01" required value={row.amount} onChange={e=>setCustom(old=>old.map((x,j)=>j===i?{...x,amount:e.target.value}:x))}/></label><label>Due date<LocalDateInput name={"installment-date-"+i} required value={row.due_date} onChange={date=>setCustom(old=>old.map((x,j)=>j===i?{...x,due_date:date}:x))}/></label>{custom.length>1&&<button type="button" onClick={()=>setCustom(old=>old.filter((_,j)=>j!==i))}>Remove</button>}</div>)}<button type="button" disabled={custom.length>=600} onClick={()=>setCustom(old=>[...old,{amount:'',due_date:''}])}>Add installment</button></div>}
  {(mode==='expense'||mode==='fee'&&['once','monthly','hearing_additional'].includes(schedule))&&<label>Due date<LocalDateInput name="due" required={mode==='fee'&&['once','monthly'].includes(schedule)}/></label>}
  {mode!=='fee'&&<label>Date<LocalDateInput name="date" defaultValue={today()} required/></label>}
  {mode==='expense'&&<label><input type="checkbox" name="billable" defaultChecked/> Billable to client</label>}
