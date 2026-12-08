@@ -8,17 +8,19 @@ import { usePaymentNotifications } from '../features/payments/usePaymentNotifica
 import { useRetentionNotices } from '../features/recordings/useRetentionNotices'
 import './BackgroundDraftNotification.css'
 import { useStorageClock } from './useStorageClock'
-import { AlertCircle, Bell, CheckCircle2, FileText, Info, LoaderCircle, X, RefreshCw, CheckCheck } from 'lucide-react'
+import { AlertCircle, Bell, CheckCircle2, FileText, Info, LoaderCircle, X, RefreshCw, CheckCheck, Trash2 } from 'lucide-react'
 
 const DISMISS_AFTER_MS = 5000
 
 export default function BackgroundDraftNotification() {
   const {user,isAuthenticated}=useAuth()
   if(!isAuthenticated||!user)return null
-  return <NotificationDock key={user.id+':'+user.account_id+':'+isOrganizationAdmin(user)} paymentEnabled={isOrganizationAdmin(user)}/>
+  return <NotificationDock key={user.id+':'+user.account_id+':'+isOrganizationAdmin(user)} paymentEnabled={isOrganizationAdmin(user)} scope={user.account_id+':'+user.id}/>
 }
 
-function NotificationDock({paymentEnabled}) {
+function NotificationDock({paymentEnabled,scope}) {
+  const storageKey='docsbee:notification-cleared:'+scope
+  const [clearedAt,setClearedAt]=useState(()=>{try{return Number(localStorage.getItem(storageKey))||0}catch{return 0}})
   const [draft, setDraft] = useState(null)
   const [activities, setActivities] = useState([])
   const [history, setHistory] = useState([])
@@ -38,7 +40,7 @@ function NotificationDock({paymentEnabled}) {
   const paymentPage=paymentData?.pagination?.page||1
   const paymentUnread=paymentData?.unread||0
   const localHistory=filter==='all'?history:history.filter(item=>item.category===filter)
-  const combined=[...localHistory.map(item=>({key:item.id,created:item.createdAt.getTime(),item})),...(showPayment?(paymentData?.items||[]).map(item=>({key:'payment-'+item.id,created:Date.parse(item.created_at)||0,payment:item})):[]),...(showStorage?(storageData?.items||[]).map(item=>({key:'storage-'+item.id,created:Date.parse(item.created_at)||0,storage:item})):[]),...(showSecurity?(securityData?.items||[]).map(item=>({key:'security-'+item.id,created:Date.parse(item.created_at)||0,security:item})):[])].sort((a,b)=>b.created-a.created)
+  const combined=[...localHistory.map(item=>({key:item.id,created:item.createdAt.getTime(),item})),...(showPayment?(paymentData?.items||[]).map(item=>({key:'payment-'+item.id,created:Date.parse(item.created_at)||0,payment:item})):[]),...(showStorage?(storageData?.items||[]).map(item=>({key:'storage-'+item.id,created:Date.parse(item.created_at)||0,storage:item})):[]),...(showSecurity?(securityData?.items||[]).map(item=>({key:'security-'+item.id,created:Date.parse(item.created_at)||0,security:item})):[])].filter(entry=>entry.created>clearedAt).sort((a,b)=>b.created-a.created)
   const count=history.length+paymentUnread+storageUnread
   const notificationBusy=paymentBusy||storageBusy||securityBusy
   function refreshAll(){if(paymentEnabled)void loadPayments(1,true);void loadStorage(1,true);void loadSecurity(1)}
@@ -158,13 +160,16 @@ function NotificationDock({paymentEnabled}) {
   }, [])
 
   function clearAllNotifications() {
-    const ids=new Set(localHistory.map(item=>item.id))
-    setHistory(current=>current.filter(item=>!ids.has(item.id)))
-    setVisibleIds(current=>current.filter(id=>!ids.has(id)))
+    const cutoff=Date.now()
+    setClearedAt(cutoff)
+    try{localStorage.setItem(storageKey,String(cutoff))}catch{/* Storage may be unavailable. */}
+    setHistory([])
+    setVisibleIds([])
+    markAllRead()
   }
 
   function openDocument(documentId) {
-    if (documentId) navigate(`/documents/${documentId}`)
+    if (documentId) navigate(`/documents/${documentId}?tab=formatted`)
     setIsHistoryOpen(false)
   }
 
@@ -262,7 +267,7 @@ function NotificationDock({paymentEnabled}) {
               <strong>Notifications</strong>
               <span>{paymentUnread+storageUnread} unread</span>
             </div>
-            <button type="button" onClick={clearAllNotifications} aria-label="Clear displayed local notifications" title="Clear local notifications">
+            <button type="button" onClick={()=>setIsHistoryOpen(false)} aria-label="Close notifications" title="Close notifications">
               <X size={17} />
             </button>
           </header>
@@ -271,7 +276,7 @@ function NotificationDock({paymentEnabled}) {
             {paymentEnabled&&<button type="button" aria-pressed={filter==='payment'} onClick={()=>setFilter('payment')}>Payment</button>}
             <button type="button" aria-pressed={filter==='storage'} onClick={()=>setFilter('storage')}>Storage</button><button type="button" aria-pressed={filter==='security'} onClick={()=>{setFilter('security');void loadSecurity(1)}}>Security</button>
           </nav>
-          <div className="voicedocs-notification-controls notification-global-actions"><button type="button" disabled={notificationBusy} onClick={refreshAll} aria-label="Refresh all notifications" title="Refresh all notifications"><RefreshCw size={17} aria-hidden="true"/></button><button type="button" disabled={notificationBusy||!(paymentUnread+storageUnread)} onClick={markAllRead} aria-label="Mark all notifications as read" title="Mark all notifications as read"><CheckCheck size={17} aria-hidden="true"/></button>{showSecurity&&<button type="button" onClick={()=>{navigate('/profile/security');setIsHistoryOpen(false)}}>Security settings</button>}</div>
+          <div className="voicedocs-notification-controls notification-global-actions"><button type="button" disabled={notificationBusy} onClick={refreshAll} aria-label="Refresh all notifications" title="Refresh all notifications"><RefreshCw size={17} aria-hidden="true"/></button><button type="button" disabled={notificationBusy||!(paymentUnread+storageUnread)} onClick={markAllRead} aria-label="Mark all notifications as read" title="Mark all notifications as read"><CheckCheck size={17} aria-hidden="true"/></button><button type="button" onClick={clearAllNotifications} aria-label="Clear all notifications" title="Clear all notifications"><Trash2 size={17} aria-hidden="true"/></button>{filter==='security'&&<button type="button" onClick={()=>{navigate('/profile/security');setIsHistoryOpen(false)}}>Security settings</button>}</div>
           <div className="voicedocs-notification-history-list">{showSecurity&&securityBusy&&<p role="status" className="voicedocs-notification-empty">Loading security activity…</p>}{showSecurity&&securityError&&<p role="alert" className="voicedocs-notification-empty">{securityError}</p>}
             {showStorage&&storageBusy&&<p role="status" className="voicedocs-notification-empty">Loading storage warnings…</p>}
             {showStorage&&storageError&&<p role="alert" className="voicedocs-notification-empty">{storageError}</p>}
@@ -285,7 +290,7 @@ function NotificationDock({paymentEnabled}) {
                   <strong>{item.title}</strong>
                   {item.message && <p>{item.message}</p>}
                   {item.documentTitle && <small>{item.documentTitle}</small>}
-                  {item.templateId&&<button type="button" onClick={()=>{navigate('/templates/'+item.templateId+'/edit');setIsHistoryOpen(false)}}>Open template</button>}
+                  {(item.templateId||item.documentId)&&<button type="button" onClick={()=>{if(item.templateId){navigate('/templates/'+item.templateId+'/edit?tab=formatted');setIsHistoryOpen(false)}else openDocument(item.documentId)}}>Open</button>}
                   <time>{item.createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
                 </div>
                 <button
