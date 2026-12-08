@@ -73,14 +73,6 @@ export async function resendRegistrationOtp(accountId, verificationType) {
   return response.data
 }
 
-export async function verifyAccountEmail(accountId, otp) {
-  const response = await logsbeeApi.post('/accounts/register/verify-account-email', {
-    account_id: accountId,
-    otp,
-  })
-  return response.data
-}
-
 export async function verifyRegistrationEmail(userId, otp) {
   const response = await logsbeeApi.post(`/users/${userId}/verification/email`, { otp },{skipAuth:true})
   return response.data

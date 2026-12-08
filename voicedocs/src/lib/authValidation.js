@@ -15,7 +15,6 @@ export function authErrorMessage(error){
   if(Array.isArray(detail)){
     return detail.map(item=>{
       const path=Array.isArray(item.loc)?item.loc.filter(part=>part!=='body').join('.'):''
-      if(path==='contact')return 'Enter a valid organization contact number.'
       if(path==='admin.contact')return 'Enter a valid administrator contact number.'
       if(path.includes('password'))return 'Check your password requirements.'
       if(path.includes('otp'))return 'Enter a valid six-digit verification code.'

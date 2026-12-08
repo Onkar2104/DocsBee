@@ -120,8 +120,6 @@ export default function ProfilePage() {
             </div></section>
             <section className="mg-card"><header><span className="mg-symbol"><Building2 size={21}/></span><h2>Organization details</h2></header><div className="profile-details-grid">
               <Detail label="Organization" value={account.name} />
-              <Detail label="Organization email" value={account.email} />
-              <Detail label="Organization contact" value={account.contact} />
               <Detail label="Address" value={account.address} />
             </div></section></div>
           </>
