@@ -110,4 +110,7 @@
 .voicedocs-notification-controls.notification-global-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .notification-global-actions>button[aria-label]{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;min-height:34px;padding:0;box-sizing:border-box}
 
-.voicedocs-history-item button.notification-open-action{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;min-height:28px;padding:4px 9px;margin:6px 0;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;font-size:12px;font-weight:600;line-height:18px;cursor:pointer}.voicedocs-history-item button.notification-open-action:hover{background:rgba(127,127,127,.12)}.voicedocs-history-item button.notification-open-action:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.voicedocs-history-item button.notification-open-action{display:inline-flex;align-items:center;justify-content:center;flex-direction:row-reverse;gap:3px;width:fit-content;min-width:0;height:24px;min-height:24px;padding:2px 5px;margin:3px 0;border:0;border-radius:5px;background:transparent;color:var(--notification-open-color,#2563eb);font-size:12px;font-weight:600;line-height:16px;cursor:pointer}.voicedocs-history-item button.notification-open-action:hover{background:rgba(59,130,246,.12)}.voicedocs-history-item button.notification-open-action:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+[data-theme='dark'] .voicedocs-history-item button.notification-open-action{--notification-open-color:#93c5fd}
+.voicedocs-history-item button.notification-open-action svg{width:12px;height:12px}
