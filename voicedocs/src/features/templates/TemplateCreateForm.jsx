@@ -4,6 +4,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { fetchLegalDocumentCatalog } from '../documents/documentsApi'
 import { getApiErrorMessage } from '../../lib/api'
 import { createTemplate } from './templatesApi'
+import { SUPPORTED_LANGUAGES } from '../current-user/languages'
 
 const supporting = [['affidavit','Affidavit'],['legal-notice','Legal Notice'],['written-statement','Written Statement'],['evidence-list','Evidence List'],['supporting-application','Supporting Application']]
 const escapeHtml = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -31,8 +32,8 @@ export default function TemplateCreateForm({backTo='/templates'}) {
     if(pending.current)return
     const name=form.name.trim(),language=form.language_code.trim().toLowerCase()
     const documentType=form.template_kind==='primary'?form.case_type:form.document_type
-    if(!name||!types.some(t=>t.id===form.case_type)||!documentType||language.length>35||!/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/.test(language)){
-      setError('Complete all required fields and enter a valid language code.');return
+    if(!name||!types.some(t=>t.id===form.case_type)||!documentType||!SUPPORTED_LANGUAGES.some(item=>item.value===language)){
+      setError('Complete all required fields and select a supported language.');return
     }
     if (/[{}]/.test(name)) {setError('Template name cannot contain braces.');return}
     const content='<h1>'+escapeHtml(name)+'</h1>'
@@ -66,12 +67,12 @@ export default function TemplateCreateForm({backTo='/templates'}) {
         <label>Case type *<select required value={form.case_type} onChange={e=>set('case_type',e.target.value)}><option value="">Select case type</option>{types.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
         <div className="vt-wide"><span className="vt-field-label">Template type</span><div className="vt-kind-options">{[['primary','Primary','Main legal document for a case.'],['supporting','Supporting','Additional document for a case.']].map(([value,label,description])=><label key={value}><span><input type="radio" name="template_kind" value={value} checked={form.template_kind===value} onChange={()=>set('template_kind',value)}/> <strong>{label}</strong></span><small>{description}</small></label>)}</div></div>
         {form.template_kind==='supporting'?<label className="vt-wide">Supporting document *<select required value={form.document_type} onChange={e=>set('document_type',e.target.value)}><option value="">Select document type</option>{supporting.filter(([id])=>id!==form.case_type).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>:<p className="vt-note vt-wide">Primary document type matches the selected case type.</p>}
-        <label>Language code *<input required maxLength={35} value={form.language_code} onChange={e=>set('language_code',e.target.value)} placeholder="en, mr, hi"/></label>
+        <label>Language *<select required value={form.language_code} onChange={e=>set('language_code',e.target.value)}>{SUPPORTED_LANGUAGES.map(({value,label})=><option key={value} value={value}>{label}</option>)}</select></label>
         <label>Jurisdiction<input value="India" readOnly aria-readonly="true"/></label>
       </fieldset>
       {!catalog&&!error&&<p role="status">Loading legal categories…</p>}
       {error&&<p role="alert">{error}</p>}
-      </section><aside><section className="vt-form-card"><h2>Template summary</h2><div className="legal-template-thumbnail" aria-hidden="true"><span className="legal-mini-paper"><i/><i/>{Array.from({length:7},(_,i)=><b key={i}/>)}</span></div><h3>{form.name.trim()||'Untitled template'}</h3><div className="vt-summary-tags"><span className="vt-status vt-blue">Organization</span><span className="vt-status" data-status="draft">Draft</span></div><dl className="vt-info-list">{[['Category',catalog?.find(c=>c.id===form.legal_category)?.label],['Case type',types.find(t=>t.id===form.case_type)?.label],['Type',form.template_kind==='primary'?'Primary':'Supporting'],['Document type',form.template_kind==='primary'?types.find(t=>t.id===form.case_type)?.label:supporting.find(([id])=>id===form.document_type)?.[1]],['Language',({en:'English',mr:'Marathi',hi:'Hindi'})[form.language_code.trim().toLowerCase()]||form.language_code]].map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value||'Not selected'}</dd></div>)}</dl></section><div className="vt-note"><FileText size={18}/><div><strong>What happens next?</strong><p>An editable draft opens in the document workspace. Write or dictate your content, format it and save when ready.</p></div></div></aside></div>
+      </section><aside><section className="vt-form-card"><h2>Template summary</h2><h3>{form.name.trim()||'Untitled template'}</h3><div className="vt-summary-tags"><span className="vt-status vt-blue">Organization</span><span className="vt-status" data-status="draft">Draft</span></div><dl className="vt-info-list">{[['Category',catalog?.find(c=>c.id===form.legal_category)?.label],['Case type',types.find(t=>t.id===form.case_type)?.label],['Type',form.template_kind==='primary'?'Primary':'Supporting'],['Document type',form.template_kind==='primary'?types.find(t=>t.id===form.case_type)?.label:supporting.find(([id])=>id===form.document_type)?.[1]],['Language',SUPPORTED_LANGUAGES.find(item=>item.value===form.language_code)?.label]].map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value||'Not selected'}</dd></div>)}</dl></section><div className="vt-note"><FileText size={18}/><div><strong>What happens next?</strong><p>An editable draft opens in the document workspace. Write or dictate your content, format it and save when ready.</p></div></div></aside></div>
       <footer className="vt-create-footer"><span className="vt-muted">Step 1 of 2</span><div className="vt-tools"><Link className="vt-secondary" to={backTo} aria-disabled={busy}>Cancel</Link><button className="primary-button" disabled={busy||!catalog} type="submit">{busy?'Opening workspace…':'Continue to workspace'} <ArrowRight size={16}/></button></div></footer>
     </form>
   </div>

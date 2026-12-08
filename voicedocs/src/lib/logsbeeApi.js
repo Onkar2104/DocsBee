@@ -65,19 +65,30 @@ export async function registerAccount(payload) {
   return response.data
 }
 
+export async function checkOrganizationNameAvailability(name, { signal, authenticated = false } = {}) {
+  const response = await logsbeeApi.get('/accounts/organization-name-availability', {
+    params: { name }, signal, skipAuth: !authenticated,
+  })
+  return response.data
+}
+
+export async function fetchRegistrationStatus(accountId, adminUserId) {
+  const response = await logsbeeApi.get('/accounts/register/status', {
+    params: { account_id: accountId, admin_user_id: adminUserId }, skipAuth: true,
+  })
+  return response.data
+}
+
+export async function renameOrganization(name) {
+  const response = await logsbeeApi.patch('/accounts/me/name', { name })
+  return response.data
+}
+
 export async function resendRegistrationOtp(accountId, verificationType) {
   const response = await logsbeeApi.post('/accounts/register/resend-otp', {
     account_id: accountId,
     verification_type: verificationType,
   },{skipAuth:true})
-  return response.data
-}
-
-export async function verifyAccountEmail(accountId, otp) {
-  const response = await logsbeeApi.post('/accounts/register/verify-account-email', {
-    account_id: accountId,
-    otp,
-  })
   return response.data
 }
 

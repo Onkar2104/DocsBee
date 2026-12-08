@@ -56,3 +56,7 @@
 
 /* Phase 63: manual reminder email preview */
 .payment-reminder-recipient{display:grid;gap:7px;margin:12px 0;padding:12px;border:1px solid var(--db-line,#dce3ec);border-radius:8px;overflow-wrap:anywhere}.payment-reminder-recipient>span:first-child{font-size:12px;color:var(--db-muted,#64748b)}.payment-reminder-recipient>.payment-status{justify-self:start}.payment-email-preview{display:grid;gap:10px;margin:14px 0;min-width:0}.payment-email-preview h3{margin:0;font-size:14px}.payment-email-preview dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;margin:0;font-size:12px}.payment-email-preview dt{color:var(--db-muted,#64748b)}.payment-email-preview dd{margin:0;overflow-wrap:anywhere}.payment-email-preview iframe{width:100%;height:340px;border:1px solid var(--db-line,#dce3ec);border-radius:8px;background:var(--db-surface,#fff)}.payment-modal .payment-email-preview p{margin:0}
+
+.payment-receipt-actions.payment-receipt-icons{grid-template-columns:repeat(3,40px);justify-content:start;gap:8px}
+.payment-receipt-icons>button{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-height:40px;padding:0;box-sizing:border-box}
+.payment-receipt-icons:has(>.cm-panel),.payment-receipt-icons:has(>p){grid-template-columns:repeat(3,minmax(0,1fr))}

@@ -1,3 +1,4 @@
+import AIContentWarning from '../components/formatting/AIContentWarning'
 import ThemeToggle from '../components/ThemeToggle'
 import '../components/legal-workspace.css'
 import '../features/dashboard/home.css'
@@ -56,7 +57,7 @@ export default function DocumentPage() {
   const [isVersionTrashOpen, setIsVersionTrashOpen] = useState(false)
   const [selectedVersionId, setSelectedVersionId] = useState(null)
 
-  const [activeTab, setActiveTab] = useState('original')
+  const [activeTab, setActiveTab] = useState(()=>new URLSearchParams(window.location.search).get('tab')==='formatted'?'formatted':'original')
   const [isFormatting, setIsFormatting] = useState(false)
   const [draftProgress, setDraftProgress] = useState(0)
   const [draftProgressMessage, setDraftProgressMessage] = useState('Preparing your document…')
@@ -152,7 +153,7 @@ export default function DocumentPage() {
         setVersions([])
         setDeletedVersions([])
         setSelectedVersionId(null)
-        setActiveTab('original')
+        setActiveTab(new URLSearchParams(window.location.search).get('tab')==='formatted'?'formatted':'original')
         setVoiceActive(false)
         setFormattingMode('general')
         setIsDocumentTypePanelOpen(true)
@@ -197,7 +198,7 @@ export default function DocumentPage() {
       setEditorPanel(window.matchMedia('(min-width: 1051px)').matches ? 'details' : '')
       setLegalCategory(result.legal_category || '')
       setLegalDocumentType(result.document_type || '')
-      setActiveTab('original')
+      setActiveTab(new URLSearchParams(window.location.search).get('tab')==='formatted'?'formatted':'original')
       setVoiceActive(false)
       try {
         const versionData = await fetchDocumentVersions(result.id)
@@ -403,7 +404,7 @@ export default function DocumentPage() {
   async function handleFormatDocument() {
     if (!canEdit || editorBusy || voiceActive || !title.trim() || !document?.id || document.id === 'new') return
     if (isFormattedContentDirty && !window.confirm('Generate a new formatted version and discard unsaved changes in the selected draft?')) return
-    setIsFormatting(true); setError(''); setNotice(''); setLegalPreflight(null)
+    setIsFormatting(true); setActiveTab('formatted'); setError(''); setNotice(''); setLegalPreflight(null)
     draftFinishedEventRef.current = false
     publishDraftProgress(8, 'Checking document settings…')
     window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-started', {
@@ -629,6 +630,7 @@ export default function DocumentPage() {
   }
 
   async function handleDownload(format) {
+    if(activeTab==='formatted'&&!window.confirm('This formatted content has not been verified. Review its accuracy before use. Continue downloading?'))return
     setDownloadFormat(format)
     setError('')
     setNotice('')
@@ -763,6 +765,7 @@ export default function DocumentPage() {
             {!isNewDocument?<DocumentContentTabs activeTab={activeTab} onChange={changeEditorTab} originalLabel={originalTabLabel} disabled={voiceActive||editorBusy}/>:<span className="de-new-tab">New document</span>}
             <div className="de-panel-buttons"><button type="button" className={'de-panel-button '+(editorPanel==='details'?'active':'')} onClick={()=>setEditorPanel(v=>v==='details'?'':'details')} aria-expanded={editorPanel==='details'}><Settings2 size={16}/> Details</button>{!isNewDocument&&<button type="button" className={'de-panel-button '+(editorPanel==='versions'?'active':'')} onClick={()=>setEditorPanel(v=>v==='versions'?'':'versions')} aria-expanded={editorPanel==='versions'}><History size={16}/> Versions</button>}<button type="button" className="icon-button" aria-label="Toggle details panel" aria-expanded={Boolean(editorPanel)} onClick={()=>setEditorPanel(v=>v?'':'details')}><PanelRight size={17}/></button></div>
           </div>
+          {(isFormatting||isContinuingLegalDraft)&&<p role="status" className="de-hint">Formatting is in progress. You can continue working in DocsBee, but please do not refresh the page or close this browser tab until formatting is complete.</p>}
           {editorBusy&&<div className="de-progress" role="status"><LoaderCircle size={16} className="app-loading-spinner"/>{isFormatting||isContinuingLegalDraft?draftProgressMessage:isSaving?'Saving document…':isBackingUp?'Backing up…':isLoadingVersion?'Loading formatted version…':isRequestingAccess?'Sending access request…':downloadFormat?'Preparing download…':'Updating formatted version…'}{(isFormatting||isContinuingLegalDraft)&&<progress max="100" value={draftProgress}/>}</div>}
           {isVersionTrashOpen && canManage && (
             <div className="legal-details-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsVersionTrashOpen(false) }}>
@@ -838,6 +841,7 @@ export default function DocumentPage() {
             <div className="de-edit-main document-editor-form">
               {canEdit && (activeTab==='original'||isNewDocument) && <VoiceDictation key={documentId} defaultLanguage={document?.document_language || defaultLanguage} disabled={editorBusy} onActivityChange={setVoiceActive} onTranscript={handleTranscriptInsert} onLiveTranscript={handleLiveTranscriptInsert} />}
               {!canEdit&&<div className="readonly-notice">You have view access. Request edit access from the owner to make changes.</div>}
+              {activeTab==='formatted'&&selectedVersionId&&<AIContentWarning key={selectedVersionId} content={formattedContent} disabled={editorBusy||!canEdit}/>}
               {activeTab==='formatted'&&selectedVersionId&&<div className="de-current-version"><History size={14}/><span>{versions.find(v=>v.id===selectedVersionId)?versionLabel(versions.find(v=>v.id===selectedVersionId)):'Selected version'}</span><StorageStatus item={versions.find(v=>v.id===selectedVersionId)}/></div>}
               {activeTab==='formatted'&&selectedIsPreserved&&<p className="de-hint">Preserved content. Saving creates a new version; the preserved copy stays unchanged.</p>}
               {activeTab==='formatted'&&!selectedVersionId&&<div className="de-empty"><FileText size={28}/><strong>No formatted version selected</strong><p>{canEdit?'Format your original document or choose an available version.':'No formatted document is available.'}</p></div>}

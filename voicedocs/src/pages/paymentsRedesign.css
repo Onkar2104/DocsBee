@@ -101,7 +101,7 @@
 .pv-record-dialog .pv-client-avatar{width:34px;height:34px;border-radius:50%;background:var(--db-blue-soft,#eaf0ff);color:var(--db-accent,#2447b7);display:grid;place-items:center;font-weight:650;flex:none}
 .pv-record-dialog .payment-client-picker{background:var(--db-surface,#f8faff);border-color:var(--db-line,#e1e7ef)}
 .pv-record-dialog .payment-client-options button{background:var(--db-surface,white);border-color:var(--db-line,#e1e7ef);padding:10px}
-.pv-record-dialog .pv-amount input{font-size:23px;font-weight:700;padding:12px}
+.pv-record-dialog .pv-amount input{font-size:14px;font-weight:400;padding:7px 10px;height:36px;min-height:36px;box-sizing:border-box}
 .pv-record-dialog .pv-payment-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .pv-record-dialog .pv-wide{grid-column:1/-1}
 .pv-record-dialog .payment-allocation{background:var(--db-surface,#f8faff);border:1px solid var(--db-line,#e1e7ef);border-radius:8px;padding:13px;min-width:0}
@@ -130,3 +130,27 @@
 .pay-v1 .payment-channel-card .pv-channel-copy{overflow-wrap:anywhere}
 .pay-v1 .payment-channel-card .payment-toggle:focus-visible{outline:2px solid var(--db-focus,#7290df);outline-offset:3px}
 .pv-record-dialog .payment-client-options button:hover{background:var(--db-blue-soft,#edf2ff);color:var(--db-accent,#2447b7)}
+
+/* V8: compact shared payment dialog, single dialog scroll area. */
+.cm-modal.v8-record-dialog>section{width:min(760px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:16px;box-sizing:border-box}
+.v8-record-dialog form,.v8-record-dialog fieldset{display:grid;gap:10px;min-width:0;margin:0}
+.v8-record-dialog .pv-payment-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.v8-record-dialog .pv-payment-fields label{min-width:0;display:grid;gap:4px}
+.v8-record-dialog input:not([type=hidden]):not([type=checkbox]),.v8-record-dialog select{min-height:36px;box-sizing:border-box;max-width:100%}
+.v8-record-dialog .payment-summary-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.v8-record-dialog .payment-summary-item{padding:8px;min-width:0}
+.v8-record-dialog .payment-summary-item strong{font-size:15px;overflow-wrap:anywhere}
+.v8-record-dialog .payment-summary-item i{display:none}
+.v8-record-dialog .payment-client-options{max-height:none;overflow:visible}
+.v8-record-dialog .v8-payment-extra{border:1px solid var(--db-line,#dce3ec);border-radius:8px;padding:10px}
+.v8-record-dialog .v8-payment-extra summary{cursor:pointer;font-weight:600}
+.v8-record-dialog .v8-payment-extra[open]>summary{margin-bottom:8px}
+.v8-record-dialog .payment-dialog-footer{position:sticky;bottom:-16px;background:var(--db-surface,#fff);padding:10px 0;z-index:2}
+@media(max-width:600px){.v8-record-dialog .pv-payment-fields{grid-template-columns:minmax(0,1fr)}.v8-record-dialog .payment-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cm-modal.v8-record-dialog>section{padding:12px;max-height:calc(100dvh - 16px)}}
+
+/* V9: keep payment forms within a single vertical scroll surface. */
+.cm-modal.v8-record-dialog>section{min-width:0;overscroll-behavior:contain}
+.v8-record-dialog form,.v8-record-dialog fieldset,.v8-record-dialog .pv-payment-fields{min-width:0;max-width:100%;box-sizing:border-box}
+.v8-record-dialog .payment-allocation{max-height:none;overflow:visible}
+.v8-record-dialog .payment-allocation .cm-table-wrap{overflow-x:auto;max-width:100%}
+@media(max-width:600px){.cm-modal.v8-record-dialog{padding:8px}.v8-record-dialog .payment-dialog-footer>button{min-width:0;flex:1}}

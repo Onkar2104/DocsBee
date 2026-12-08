@@ -464,7 +464,10 @@
   display: flex;
   flex-direction: column;
   width: 252px;
-  height: 100vh;
+  height: 100dvh;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 24px 16px 18px;
   border-right: 1px solid var(--db-line,#e7ebf3);
   background: var(--db-surface,#fff);
