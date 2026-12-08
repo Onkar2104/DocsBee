@@ -193,7 +193,7 @@ function NotificationDock({paymentEnabled}) {
             <div className="voicedocs-draft-progress-track">
               <span style={{ width: `${Math.min(100, Math.max(0, draft.progress))}%` }} />
             </div>
-            <p className="voicedocs-draft-details-hint">Preparation continues while you navigate to other pages.</p>
+            <p className="voicedocs-draft-details-hint">Formatting is in progress. You can continue working in DocsBee, but please do not refresh the page or close this browser tab until formatting is complete.</p>
           </div>
           <button
             type="button"
@@ -205,6 +205,7 @@ function NotificationDock({paymentEnabled}) {
             <span className="voicedocs-draft-card-copy">
               <strong>{draft.title}</strong>
               <span>{draft.message}</span>
+              <small>Please do not refresh or close this browser tab.</small>
               <span className="voicedocs-draft-card-track">
                 <span style={{ width: `${Math.min(100, Math.max(0, draft.progress))}%` }} />
               </span>
@@ -220,6 +221,7 @@ function NotificationDock({paymentEnabled}) {
           <div className="voicedocs-toast-content voicedocs-activity-content">
             <strong>{activity.title}</strong>
             {activity.message && <span>{activity.message}</span>}
+            {/formatting template|preparing your draft/i.test(activity.title||'')&&<small>Formatting is in progress. You can continue working in DocsBee, but please do not refresh the page or close this browser tab until formatting is complete.</small>}
             {Number.isFinite(activity.progress) && (
               <span className="voicedocs-toast-progress">
                 <span style={{ width: `${Math.min(100, Math.max(0, activity.progress))}%` }} />
