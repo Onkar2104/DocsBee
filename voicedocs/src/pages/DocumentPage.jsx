@@ -57,7 +57,7 @@ export default function DocumentPage() {
   const [isVersionTrashOpen, setIsVersionTrashOpen] = useState(false)
   const [selectedVersionId, setSelectedVersionId] = useState(null)
 
-  const [activeTab, setActiveTab] = useState('original')
+  const [activeTab, setActiveTab] = useState(()=>new URLSearchParams(window.location.search).get('tab')==='formatted'?'formatted':'original')
   const [isFormatting, setIsFormatting] = useState(false)
   const [draftProgress, setDraftProgress] = useState(0)
   const [draftProgressMessage, setDraftProgressMessage] = useState('Preparing your document…')
@@ -153,7 +153,7 @@ export default function DocumentPage() {
         setVersions([])
         setDeletedVersions([])
         setSelectedVersionId(null)
-        setActiveTab('original')
+        setActiveTab(new URLSearchParams(window.location.search).get('tab')==='formatted'?'formatted':'original')
         setVoiceActive(false)
         setFormattingMode('general')
         setIsDocumentTypePanelOpen(true)
@@ -198,7 +198,7 @@ export default function DocumentPage() {
       setEditorPanel(window.matchMedia('(min-width: 1051px)').matches ? 'details' : '')
       setLegalCategory(result.legal_category || '')
       setLegalDocumentType(result.document_type || '')
-      setActiveTab('original')
+      setActiveTab(new URLSearchParams(window.location.search).get('tab')==='formatted'?'formatted':'original')
       setVoiceActive(false)
       try {
         const versionData = await fetchDocumentVersions(result.id)
