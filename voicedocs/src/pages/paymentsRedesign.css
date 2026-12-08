@@ -101,7 +101,7 @@
 .pv-record-dialog .pv-client-avatar{width:34px;height:34px;border-radius:50%;background:var(--db-blue-soft,#eaf0ff);color:var(--db-accent,#2447b7);display:grid;place-items:center;font-weight:650;flex:none}
 .pv-record-dialog .payment-client-picker{background:var(--db-surface,#f8faff);border-color:var(--db-line,#e1e7ef)}
 .pv-record-dialog .payment-client-options button{background:var(--db-surface,white);border-color:var(--db-line,#e1e7ef);padding:10px}
-.pv-record-dialog .pv-amount input{font-size:23px;font-weight:700;padding:12px}
+.pv-record-dialog .pv-amount input{font-size:14px;font-weight:400;padding:7px 10px;height:36px;min-height:36px;box-sizing:border-box}
 .pv-record-dialog .pv-payment-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .pv-record-dialog .pv-wide{grid-column:1/-1}
 .pv-record-dialog .payment-allocation{background:var(--db-surface,#f8faff);border:1px solid var(--db-line,#e1e7ef);border-radius:8px;padding:13px;min-width:0}
