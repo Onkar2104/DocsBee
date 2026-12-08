@@ -7,12 +7,12 @@ const clientCasesPath = id => '/clients/' + encodeURIComponent(id) + '/cases'
 const data = async request => (await request).data
 
 export function fetchTemplates({ page = 1, page_size = 10, search, legal_category, case_type,
-  template_kind, template_scope, language_code, include_managed = false, signal } = {}) {
+  template_kind, template_scope, language_code, preferred_case_type, include_managed = false, signal } = {}) {
   return data(api.get('/templates', { signal, params: {
     page, page_size, search: search || undefined, legal_category: legal_category || undefined,
     case_type: case_type || undefined, template_kind: template_kind || undefined,
     template_scope: template_scope || undefined, language_code: language_code || undefined,
-    include_managed,
+    preferred_case_type: preferred_case_type || undefined, include_managed,
   } }))
 }
 
