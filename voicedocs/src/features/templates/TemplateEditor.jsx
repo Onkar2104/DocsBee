@@ -96,7 +96,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
   const [formatted,setFormatted]=useState(version.formatted_content_html ?? '')
   const [formattedFrom,setFormattedFrom]=useState(version.original_content_html ?? version.content_html)
   const formattedStale=Boolean(formatted&&content!==formattedFrom)
-  const [tab,setTab]=useState(version.active_content_variant==='formatted'&&version.formatted_content_html?'formatted':'original')
+  const [tab,setTab]=useState(new URLSearchParams(window.location.search).get('tab')==='formatted'||(version.active_content_variant==='formatted'&&version.formatted_content_html)?'formatted':'original')
   const [activeVariant,setActiveVariant]=useState(version.active_content_variant==='formatted'&&version.formatted_content_html?'formatted':'original')
   const [busy,setBusy]=useState(false)
   const [dictating,setDictating]=useState(false)
