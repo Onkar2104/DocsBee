@@ -8,7 +8,7 @@ export default function CaseClientSearch({client, change, disabled, create}) {
   const [result,setResult]=useState({query:null,items:[],error:''})
   const term=query.trim()
   useEffect(()=>{
-    if(client || term.length<2) return
+    if(client) return
     let active=true
     const timer=setTimeout(async()=>{
       try {
@@ -26,6 +26,6 @@ export default function CaseClientSearch({client, change, disabled, create}) {
       <input id="case-client-search" style={{flex:'1 1 200px',minWidth:0}} disabled={disabled} value={query} placeholder="Search by name, phone or email..." onChange={e=>{setResult({query:null,items:[],error:''});setQuery(e.target.value);if(client)change(null)}}/>
       {create&&<button type="button" className="case-secondary" disabled={disabled} onClick={create}>+ New Client</button>}
     </div>
-    {client?<div className="cm-panel"><strong>{client.first_name} {client.last_name}</strong><p>{client.phone_number} {client.email}</p><button type="button" disabled={disabled} onClick={()=>{setQuery('');change(null)}}>Change client</button></div>:term.length>=2?<div className="cm-panel" aria-live="polite">{result.query!==term?<Loading/>:result.error?<p role="alert">{result.error}</p>:result.items.length?result.items.map(row=><button type="button" key={row.id} disabled={disabled} className="case-lawyer-row" style={{width:'100%',textAlign:'left'}} onClick={()=>{setQuery('');change(row)}}><span className="case-lawyer-name"><strong>{row.first_name} {row.last_name}</strong><small>{row.phone_number} · {row.email||'No email'}</small></span></button>):<p>No clients found.</p>}</div>:null}
+    {client?<div className="cm-panel"><strong>{client.first_name} {client.last_name}</strong><p>{client.phone_number} {client.email}</p><button type="button" disabled={disabled} onClick={()=>{setQuery('');change(null)}}>Change client</button></div>:<div className="cm-panel" aria-live="polite">{result.query!==term?<Loading/>:result.error?<p role="alert">{result.error}</p>:result.items.length?result.items.map(row=><button type="button" key={row.id} disabled={disabled} className="case-lawyer-row" style={{width:'100%',textAlign:'left'}} onClick={()=>{setQuery('');change(row)}}><span className="case-lawyer-name"><strong>{row.first_name} {row.last_name}</strong><small>{row.phone_number} · {row.email||'No email'}</small></span></button>):<p>No clients found.</p>}</div>}
   </div>
 }
