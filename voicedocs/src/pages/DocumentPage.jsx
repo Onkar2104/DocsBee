@@ -1,3 +1,4 @@
+import AIContentWarning from '../components/formatting/AIContentWarning'
 import ThemeToggle from '../components/ThemeToggle'
 import '../components/legal-workspace.css'
 import '../features/dashboard/home.css'
@@ -403,7 +404,7 @@ export default function DocumentPage() {
   async function handleFormatDocument() {
     if (!canEdit || editorBusy || voiceActive || !title.trim() || !document?.id || document.id === 'new') return
     if (isFormattedContentDirty && !window.confirm('Generate a new formatted version and discard unsaved changes in the selected draft?')) return
-    setIsFormatting(true); setError(''); setNotice(''); setLegalPreflight(null)
+    setIsFormatting(true); setActiveTab('formatted'); setError(''); setNotice(''); setLegalPreflight(null)
     draftFinishedEventRef.current = false
     publishDraftProgress(8, 'Checking document settings…')
     window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-started', {
@@ -629,6 +630,7 @@ export default function DocumentPage() {
   }
 
   async function handleDownload(format) {
+    if(activeTab==='formatted'&&!window.confirm('This formatted content has not been verified. Review its accuracy before use. Continue downloading?'))return
     setDownloadFormat(format)
     setError('')
     setNotice('')
@@ -838,6 +840,7 @@ export default function DocumentPage() {
             <div className="de-edit-main document-editor-form">
               {canEdit && (activeTab==='original'||isNewDocument) && <VoiceDictation key={documentId} defaultLanguage={document?.document_language || defaultLanguage} disabled={editorBusy} onActivityChange={setVoiceActive} onTranscript={handleTranscriptInsert} onLiveTranscript={handleLiveTranscriptInsert} />}
               {!canEdit&&<div className="readonly-notice">You have view access. Request edit access from the owner to make changes.</div>}
+              {activeTab==='formatted'&&selectedVersionId&&<AIContentWarning/>}
               {activeTab==='formatted'&&selectedVersionId&&<div className="de-current-version"><History size={14}/><span>{versions.find(v=>v.id===selectedVersionId)?versionLabel(versions.find(v=>v.id===selectedVersionId)):'Selected version'}</span><StorageStatus item={versions.find(v=>v.id===selectedVersionId)}/></div>}
               {activeTab==='formatted'&&selectedIsPreserved&&<p className="de-hint">Preserved content. Saving creates a new version; the preserved copy stays unchanged.</p>}
               {activeTab==='formatted'&&!selectedVersionId&&<div className="de-empty"><FileText size={28}/><strong>No formatted version selected</strong><p>{canEdit?'Format your original document or choose an available version.':'No formatted document is available.'}</p></div>}
