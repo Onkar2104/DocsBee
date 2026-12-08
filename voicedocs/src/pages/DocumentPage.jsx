@@ -841,7 +841,7 @@ export default function DocumentPage() {
             <div className="de-edit-main document-editor-form">
               {canEdit && (activeTab==='original'||isNewDocument) && <VoiceDictation key={documentId} defaultLanguage={document?.document_language || defaultLanguage} disabled={editorBusy} onActivityChange={setVoiceActive} onTranscript={handleTranscriptInsert} onLiveTranscript={handleLiveTranscriptInsert} />}
               {!canEdit&&<div className="readonly-notice">You have view access. Request edit access from the owner to make changes.</div>}
-              {activeTab==='formatted'&&selectedVersionId&&<AIContentWarning/>}
+              {activeTab==='formatted'&&selectedVersionId&&<AIContentWarning key={selectedVersionId} content={formattedContent} disabled={editorBusy||!canEdit}/>}
               {activeTab==='formatted'&&selectedVersionId&&<div className="de-current-version"><History size={14}/><span>{versions.find(v=>v.id===selectedVersionId)?versionLabel(versions.find(v=>v.id===selectedVersionId)):'Selected version'}</span><StorageStatus item={versions.find(v=>v.id===selectedVersionId)}/></div>}
               {activeTab==='formatted'&&selectedIsPreserved&&<p className="de-hint">Preserved content. Saving creates a new version; the preserved copy stays unchanged.</p>}
               {activeTab==='formatted'&&!selectedVersionId&&<div className="de-empty"><FileText size={28}/><strong>No formatted version selected</strong><p>{canEdit?'Format your original document or choose an available version.':'No formatted document is available.'}</p></div>}
