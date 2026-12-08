@@ -224,6 +224,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
       </div>
     </div>
     {busy&&!formatting&&<WorkspaceActivity title="Saving template" detail="Saving template…"/>}
+    {formatting&&<p role="status">Formatting is in progress. You can continue working in DocsBee, but please do not refresh the page or close this browser tab until formatting is complete.</p>}
     {busy&&<p role="status">{formatting?'AI is formatting your template…':'Saving template…'}</p>}
     {dictating&&<p role="status">Finish dictation or audio transcription before saving, formatting or switching tabs.</p>}
     {error&&<p role="alert">{error}</p>}
