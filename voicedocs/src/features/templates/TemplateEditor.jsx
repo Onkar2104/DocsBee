@@ -1,3 +1,4 @@
+import AIContentWarning from '../../components/formatting/AIContentWarning'
 import { useEffect, useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { FileText, Pencil, Lock, CheckCircle } from 'lucide-react'
@@ -140,7 +141,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
       setError('Enter template content before formatting.');return
     }
     if(formatted&&!window.confirm('Replace the existing formatted version? The original template will be preserved.'))return
-    pending.current=true;setBusy(true);setFormatting(true);setError('')
+    pending.current=true;setBusy(true);setFormatting(true);setTab('formatted');setError('')
     try{
       const result=await formatTemplateWorkspace(template.id,content)
       if(!result.formatted_content_html)throw new Error('No formatted content returned.')
@@ -189,11 +190,12 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
         {editable&&<WorkspaceActionButton action="save" label="Save Template" title={busy?'Saving template…':'Save Template'} disabled={busy||dictating} onClick={save}/>}
       </div>
     </div>
-    {busy&&<WorkspaceActivity title={formatting?'Formatting template':'Saving template'} message={formatting?'AI is formatting your template…':'Saving template…'}/>}
+    {busy&&<WorkspaceActivity title={formatting?'Formatting template':'Saving template'} detail={formatting?'AI is formatting your template…':'Saving template…'}/>}
     {busy&&<p role="status">{formatting?'AI is formatting your template…':'Saving template…'}</p>}
     {dictating&&<p role="status">Finish dictation or audio transcription before saving, formatting or switching tabs.</p>}
     {error&&<p role="alert">{error}</p>}
     <DocumentContentTabs activeTab={tab} onChange={next=>{if(!pending.current&&!dictationRef.current)setTab(next)}} originalLabel="Template Document"/>
+    {tab==='formatted'&&formatted&&<AIContentWarning/>}
     {editable&&formattedStale&&<p role="status">The original template has changed since formatting. Review or regenerate the formatted version before using it for cases.</p>}
     {editable&&<label className="vt-active-variant">Use for case creation <select value={activeVariant} disabled={busy||dictating} onChange={e=>setActiveVariant(e.target.value)}>
       <option value="original">Template Document</option>
