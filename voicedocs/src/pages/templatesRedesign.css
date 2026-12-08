@@ -167,3 +167,18 @@
 @container (max-width:650px){.vc-workspace .vt-workspace .vt-library .vt-records.vt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (max-width:390px){.vc-workspace .vt-workspace .vt-library .vt-records.vt-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.vc-workspace .vt-workspace .vt-library .legal-library-tabs{gap:14px;padding:0 12px}.vc-workspace .vt-workspace .vt-library .legal-library-tabs>button:not(.primary-button){font-size:12px;min-height:44px}}
+
+/* Compact creation only; retain natural page scrolling on small screens. */
+.vc-workspace .vt-create{min-width:0;min-height:0;max-height:none;overflow:visible}
+.vc-workspace .vt-create .vt-heading{margin-bottom:10px}
+.vc-workspace .vt-create .vt-steps{padding:8px 12px;margin-bottom:10px}
+.vc-workspace .vt-create .vt-form-card{padding:12px}
+.vc-workspace .vt-workspace .vt-create-form fieldset{gap:10px 12px;padding-top:8px}
+.vc-workspace .vt-create .vt-kind-options>label{padding:8px;gap:4px}
+.vc-workspace .vt-create .vt-note{padding:8px;line-height:1.4}
+.vc-workspace .vt-create .vt-info-list>div{padding:6px 0}
+.vc-workspace .vt-create .vt-info-list dt{margin-bottom:2px}
+.vc-workspace .vt-create .vt-info-list{margin-bottom:0}
+.vc-workspace .vt-create .vt-create-footer{padding:10px 0;margin-top:10px}
+.vc-workspace .vt-workspace .vt-create-form :is(input:not([type=radio]),select){box-sizing:border-box;min-height:36px;padding:7px 10px}
+.vc-workspace .vt-create .vt-create-grid,.vc-workspace .vt-create .vt-create-grid aside{min-height:0;max-height:none;overflow:visible}
