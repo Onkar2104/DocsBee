@@ -147,3 +147,10 @@
 .v8-record-dialog .v8-payment-extra[open]>summary{margin-bottom:8px}
 .v8-record-dialog .payment-dialog-footer{position:sticky;bottom:-16px;background:var(--db-surface,#fff);padding:10px 0;z-index:2}
 @media(max-width:600px){.v8-record-dialog .pv-payment-fields{grid-template-columns:minmax(0,1fr)}.v8-record-dialog .payment-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cm-modal.v8-record-dialog>section{padding:12px;max-height:calc(100dvh - 16px)}}
+
+/* V9: keep payment forms within a single vertical scroll surface. */
+.cm-modal.v8-record-dialog>section{min-width:0;overscroll-behavior:contain}
+.v8-record-dialog form,.v8-record-dialog fieldset,.v8-record-dialog .pv-payment-fields{min-width:0;max-width:100%;box-sizing:border-box}
+.v8-record-dialog .payment-allocation{max-height:none;overflow:visible}
+.v8-record-dialog .payment-allocation .cm-table-wrap{overflow-x:auto;max-width:100%}
+@media(max-width:600px){.cm-modal.v8-record-dialog{padding:8px}.v8-record-dialog .payment-dialog-footer>button{min-width:0;flex:1}}
