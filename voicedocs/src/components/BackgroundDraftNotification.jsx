@@ -8,7 +8,7 @@ import { usePaymentNotifications } from '../features/payments/usePaymentNotifica
 import { useRetentionNotices } from '../features/recordings/useRetentionNotices'
 import './BackgroundDraftNotification.css'
 import { useStorageClock } from './useStorageClock'
-import { AlertCircle, Bell, CheckCircle2, FileText, Info, LoaderCircle, X } from 'lucide-react'
+import { AlertCircle, Bell, CheckCircle2, FileText, Info, LoaderCircle, X, RefreshCw, CheckCheck } from 'lucide-react'
 
 const DISMISS_AFTER_MS = 5000
 
@@ -40,6 +40,9 @@ function NotificationDock({paymentEnabled}) {
   const localHistory=filter==='all'?history:history.filter(item=>item.category===filter)
   const combined=[...localHistory.map(item=>({key:item.id,created:item.createdAt.getTime(),item})),...(showPayment?(paymentData?.items||[]).map(item=>({key:'payment-'+item.id,created:Date.parse(item.created_at)||0,payment:item})):[]),...(showStorage?(storageData?.items||[]).map(item=>({key:'storage-'+item.id,created:Date.parse(item.created_at)||0,storage:item})):[]),...(showSecurity?(securityData?.items||[]).map(item=>({key:'security-'+item.id,created:Date.parse(item.created_at)||0,security:item})):[])].sort((a,b)=>b.created-a.created)
   const count=history.length+paymentUnread+storageUnread
+  const notificationBusy=paymentBusy||storageBusy||securityBusy
+  function refreshAll(){if(paymentEnabled)void loadPayments(1,true);void loadStorage(1,true);void loadSecurity(1)}
+  function markAllRead(){if(paymentEnabled&&paymentUnread)void loadPayments(1,false,'all');if(storageUnread)void loadStorage(1,false,'all')}
 
   const visibleNotifications = useMemo(
     () => visibleIds.map((id) => history.find((item) => item.id === id)).filter(Boolean),
@@ -265,9 +268,7 @@ function NotificationDock({paymentEnabled}) {
             {paymentEnabled&&<button type="button" aria-pressed={filter==='payment'} onClick={()=>setFilter('payment')}>Payment</button>}
             <button type="button" aria-pressed={filter==='storage'} onClick={()=>setFilter('storage')}>Storage</button><button type="button" aria-pressed={filter==='security'} onClick={()=>{setFilter('security');void loadSecurity(1)}}>Security</button>
           </nav>
-          {showPayment&&<div className="voicedocs-notification-controls"><button type="button" disabled={paymentBusy} onClick={()=>loadPayments(1,true)}>Refresh payments</button><button type="button" disabled={paymentBusy||!paymentUnread} onClick={()=>loadPayments(1,false,'all')}>Mark payments as read</button></div>}
-          {showStorage&&<div className="voicedocs-notification-controls"><button type="button" disabled={storageBusy} onClick={()=>loadStorage(1,true)}>Refresh storage</button><button type="button" disabled={storageBusy||!storageUnread} onClick={()=>loadStorage(1,false,'all')}>Mark storage as read</button></div>}
-          {showSecurity&&<div className="voicedocs-notification-controls"><button type="button" disabled={securityBusy} onClick={()=>loadSecurity(1)}>Refresh security</button><button type="button" onClick={()=>{navigate('/profile/security');setIsHistoryOpen(false)}}>Security settings</button></div>}
+          <div className="voicedocs-notification-controls notification-global-actions"><button type="button" disabled={notificationBusy} onClick={refreshAll} aria-label="Refresh all notifications" title="Refresh all notifications"><RefreshCw size={17} aria-hidden="true"/></button><button type="button" disabled={notificationBusy||!(paymentUnread+storageUnread)} onClick={markAllRead} aria-label="Mark all notifications as read" title="Mark all notifications as read"><CheckCheck size={17} aria-hidden="true"/></button>{showSecurity&&<button type="button" onClick={()=>{navigate('/profile/security');setIsHistoryOpen(false)}}>Security settings</button>}</div>
           <div className="voicedocs-notification-history-list">{showSecurity&&securityBusy&&<p role="status" className="voicedocs-notification-empty">Loading security activity…</p>}{showSecurity&&securityError&&<p role="alert" className="voicedocs-notification-empty">{securityError}</p>}
             {showStorage&&storageBusy&&<p role="status" className="voicedocs-notification-empty">Loading storage warnings…</p>}
             {showStorage&&storageError&&<p role="alert" className="voicedocs-notification-empty">{storageError}</p>}
