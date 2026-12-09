@@ -1,7 +1,7 @@
 import { api, readJson } from '../../lib/api'
 
-export async function fetchUserPreferences() {
-  return readJson('/preferences/')
+export async function fetchUserPreferences({fresh=false}={}) {
+  return readJson('/preferences/',undefined,{ttl:fresh?0:60000})
 }
 
 export async function updateUserPreferences(payload) {
