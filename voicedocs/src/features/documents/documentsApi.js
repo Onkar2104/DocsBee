@@ -1,6 +1,4 @@
-import { api, getReadSessionKey } from '../../lib/api'
-import { createReadCoalescer } from '../../lib/inFlightReads'
-const readDocuments=createReadCoalescer()
+import { api, readJson } from '../../lib/api'
 
 export async function fetchDocuments(scope = 'my', page = 1, pageSize = 10, filters = {}) {
   const params = {
@@ -12,9 +10,7 @@ export async function fetchDocuments(scope = 'my', page = 1, pageSize = 10, filt
       document_type: filters.documentType || undefined,
       case_id: filters.caseId || undefined,
   }
-  const session=getReadSessionKey()
-  const load=()=>api.get('/documents/',{params}).then(response=>response.data)
-  return session?readDocuments(JSON.stringify([session,params]),load):load()
+  return readJson('/documents/',params)
 }
 
 export async function fetchDocument(documentId) {
@@ -48,8 +44,7 @@ export async function deleteDocument(documentId) {
 }
 
 export async function fetchSharingSummary() {
-  const response = await api.get('/documents/sharing-summary')
-  return response.data
+  return readJson('/documents/sharing-summary')
 }
 
 export async function checkLegalDraftCompleteness(documentId) {
