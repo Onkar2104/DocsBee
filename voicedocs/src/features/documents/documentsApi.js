@@ -1,8 +1,7 @@
-import { api } from '../../lib/api'
+import { api, readJson } from '../../lib/api'
 
 export async function fetchDocuments(scope = 'my', page = 1, pageSize = 10, filters = {}) {
-  const response = await api.get('/documents/', {
-    params: {
+  const params = {
       scope,
       page,
       page_size: pageSize,
@@ -10,9 +9,8 @@ export async function fetchDocuments(scope = 'my', page = 1, pageSize = 10, filt
       legal_category: filters.legalCategory || undefined,
       document_type: filters.documentType || undefined,
       case_id: filters.caseId || undefined,
-    },
-  })
-  return response.data
+  }
+  return readJson('/documents/',params)
 }
 
 export async function fetchDocument(documentId) {
@@ -46,8 +44,7 @@ export async function deleteDocument(documentId) {
 }
 
 export async function fetchSharingSummary() {
-  const response = await api.get('/documents/sharing-summary')
-  return response.data
+  return readJson('/documents/sharing-summary')
 }
 
 export async function checkLegalDraftCompleteness(documentId) {
@@ -103,9 +100,8 @@ export async function exportDocumentDocx(documentId, contentHtml) {
   return response.data
 }
 
-export async function fetchLegalDocumentCatalog() {
-  const response = await api.get('/documents/legal-catalog')
-  return response.data
+export async function fetchLegalDocumentCatalog({ fresh = false } = {}) {
+  return readJson('/documents/legal-catalog', undefined, { ttl: fresh ? 0 : 300000 })
 }
 
 export async function fetchDocumentTrash(page = 1, pageSize = 10) {

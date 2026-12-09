@@ -1,4 +1,6 @@
-import { managedSessionsEnabled,attachManagedInterceptors,setManagedAccess,clearManagedAccess } from './sessionTransport'
+import { createReadCache } from './readCache'
+import { createReadCoalescer } from './inFlightReads'
+import { managedSessionsEnabled,attachManagedInterceptors,setManagedAccess,clearManagedAccess,getManagedAccess } from './sessionTransport'
 import axios from 'axios'
 import { env } from '../config/env'
 
@@ -16,6 +18,7 @@ const ACCESS_TOKEN_STORAGE_KEY = 'voicedocs_access_token'
 let accessToken = !managedSessionsEnabled && typeof window !== 'undefined' ? window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY) : null
 
 export function setAccessToken(token) {
+  invalidateReadCache()
   if(managedSessionsEnabled){setManagedAccess(token);return}
   accessToken = token || null
   if (typeof window !== 'undefined') {
@@ -25,6 +28,7 @@ export function setAccessToken(token) {
 }
 
 export function clearAccessToken() {
+  invalidateReadCache()
   if(managedSessionsEnabled)clearManagedAccess()
   accessToken = null
   if (typeof window !== 'undefined') window.localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY)
@@ -53,4 +57,37 @@ export function getApiErrorMessage(error) {
   }
 
   return error.message || 'An unexpected API error occurred.'
+}
+
+// Memory-only identity key; never log or persist it.
+export function getReadSessionKey(){return managedSessionsEnabled?getManagedAccess():accessToken}
+
+// Invalidate pending-read sharing across writes, including failed writes.
+let readGeneration=0
+const sharedRead=createReadCoalescer()
+const readCache=createReadCache()
+let cacheSession=null
+function invalidateReadCache(){readGeneration++;readCache.clear()}
+
+const isWrite=config=>!['get','head','options'].includes((config?.method||'get').toLowerCase())
+api.interceptors.request.use(config=>{if(isWrite(config))invalidateReadCache();return config})
+api.interceptors.response.use(response=>{if(isWrite(response.config))invalidateReadCache();return response},error=>{if(error.config&&isWrite(error.config))invalidateReadCache();return Promise.reject(error)})
+// Opt in only for ordinary JSON reads, not downloads or side-effecting GETs.
+export function readJson(path,params,{ttl=0,signal}={}){
+ const session=getReadSessionKey()
+ if(cacheSession!==session){invalidateReadCache();cacheSession=session}
+ const generation=readGeneration
+ const load=()=>api.get(path,{params,signal}).then(response=>response.data)
+ if(!session||signal)return load()
+ const key=JSON.stringify([generation,path,params,ttl])
+ if(ttl>0){
+  const cached=readCache.get(key)
+  if(cached!==undefined)return Promise.resolve(cached)
+ }
+ return sharedRead(JSON.stringify([session,key]),async()=>{
+  if(getReadSessionKey()!==session)throw new Error('Session changed before request')
+  const value=await load()
+  if(ttl>0&&getReadSessionKey()===session&&readGeneration===generation)readCache.set(key,value,ttl)
+  return value
+ })
 }

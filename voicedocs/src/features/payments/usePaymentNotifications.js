@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, getApiErrorMessage } from '../../lib/api'
+import { api, readJson, getApiErrorMessage } from '../../lib/api'
 
 export function usePaymentNotifications(enabled){
  const [data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
@@ -10,7 +10,7 @@ export function usePaymentNotifications(enabled){
   try{
    if(mark)await api.patch('/payments/notifications/'+(mark==='all'?'read-all':mark+'/read'))
    if(refresh)await api.post('/payments/notifications/refresh')
-   const {data:result}=await api.get('/payments/notifications',{params:{page}})
+   const result=await readJson('/payments/notifications',{page})
    if(live.current){setData(result);pageRef.current=page}
   }catch(e){if(live.current)setError(getApiErrorMessage(e))}
   finally{running.current=false;if(live.current)setBusy(false)}

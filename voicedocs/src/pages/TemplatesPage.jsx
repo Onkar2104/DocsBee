@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Link, useParams, useLocation } from 'react-router-dom'
 import { ArrowLeft, Plus } from 'lucide-react'
 import ClientsWorkspace from '../features/clients/ClientsWorkspace'
@@ -5,12 +6,13 @@ import { useAuth } from '../context/useAuth'
 import { can } from '../features/clients/clientsApi'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import TemplateCreateForm from '../features/templates/TemplateCreateForm'
-import TemplateEditor from '../features/templates/TemplateEditor'
 import TemplateList from '../features/templates/TemplateList'
 import './clients.css'
 import './templates.css'
 import '../components/legal-workspace.css'
 import './templatesRedesign.css'
+
+const TemplateEditor = lazy(() => import('../features/templates/TemplateEditor'))
 
 export default function TemplatesPage({ mode = 'list' }) {
   const { user } = useAuth()
@@ -29,6 +31,6 @@ export default function TemplatesPage({ mode = 'list' }) {
     {!allowed ? <p role="alert">You do not have permission to access this template workspace.</p> :
       mode === 'list' ? <TemplateList admin={admin}/> :
       mode === 'create' ? <TemplateCreateForm backTo={backTo}/> :
-      <TemplateEditor key={templateId+':'+mode} templateId={templateId} admin={admin} editMode={mode === 'edit'} librarySearch={location.state?.librarySearch}/>}
+      <Suspense fallback={<p role="status" aria-live="polite">Loading template editor…</p>}><TemplateEditor key={templateId+':'+mode} templateId={templateId} admin={admin} editMode={mode === 'edit'} librarySearch={location.state?.librarySearch}/></Suspense>}
   </ClientsWorkspace>
 }

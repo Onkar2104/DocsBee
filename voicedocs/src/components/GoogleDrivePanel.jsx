@@ -16,14 +16,14 @@ export default function GoogleDrivePanel({modern=false}) {
   const [backupBusy, setBackupBusy] = useState(false)
   const [confirm,setConfirm]=useState(false),[resultPage,setResultPage]=useState(1)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = false) => {
     setLoading(true)
     setError('')
     try {
-      const connection = await fetchGoogleDriveStatus()
+      const connection = await fetchGoogleDriveStatus({ fresh })
       setStatus(connection)
       if (connection.connected && navigator.onLine) {
-        const preferences = await fetchUserPreferences()
+        const preferences = await fetchUserPreferences({ fresh: true })
         if (preferences.automatic_backup_enabled) {
           setBackupBusy(true)
           try {
@@ -45,7 +45,7 @@ export default function GoogleDrivePanel({modern=false}) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.has('google_drive')) window.history.replaceState({}, '', window.location.pathname)
-    Promise.resolve().then(load)
+    Promise.resolve().then(() => load(params.has('google_drive')))
   }, [load])
 
   async function handleConnect() {
@@ -94,7 +94,7 @@ export default function GoogleDrivePanel({modern=false}) {
       <section className="fs-panel fs-connection">
         <span className="fs-drive-logo" aria-hidden="true"><svg viewBox="0 0 48 48" width="34" height="34"><path d="M17 5h12l18 31H35z" fill="#4285f4"/><path d="M17 5 1 33l6 10 23-38z" fill="#34a853"/><path d="M7 43h34l6-10H13z" fill="#fbbc04"/></svg></span>
         <div className="fs-connection-copy"><small>GOOGLE DRIVE CONNECTION</small><h2>{loading?'Checking Google Drive…':status.connected?'Google Drive connected':'Connect your Google Drive'}</h2><p>{status.connected?status.google_email:'Connect your account to back up documents and audio recordings.'}</p>{!loading&&<span className={'fs-status '+(status.connected?'fs-success':'fs-muted-status')}>{status.connected&&<CheckCircle size={14}/>} {status.connected?'Connected':'Not connected'}</span>}</div>
-        <div className="fs-tools"><button className="fs-icon" type="button" onClick={()=>void load()} disabled={controlsDisabled} aria-label="Refresh Google Drive status">{loading?<LoaderCircle size={17} className="spin-icon"/>:<RefreshCw size={17}/>}</button>{status.connected?<button className="fs-secondary" type="button" disabled={controlsDisabled} onClick={()=>setConfirm(true)}><Unplug size={16}/> {busy==='disconnect'?'Disconnecting…':'Disconnect'}</button>:<button className="fs-primary" type="button" disabled={controlsDisabled} onClick={handleConnect}><Cloud size={16}/> {busy==='connect'?'Connecting…':'Connect Google Drive'}</button>}</div>
+        <div className="fs-tools"><button className="fs-icon" type="button" onClick={()=>void load(true)} disabled={controlsDisabled} aria-label="Refresh Google Drive status">{loading?<LoaderCircle size={17} className="spin-icon"/>:<RefreshCw size={17}/>}</button>{status.connected?<button className="fs-secondary" type="button" disabled={controlsDisabled} onClick={()=>setConfirm(true)}><Unplug size={16}/> {busy==='disconnect'?'Disconnecting…':'Disconnect'}</button>:<button className="fs-primary" type="button" disabled={controlsDisabled} onClick={handleConnect}><Cloud size={16}/> {busy==='connect'?'Connecting…':'Connect Google Drive'}</button>}</div>
       </section>
       {error&&<p className="alert alert-error" role="alert">{error}</p>}
       <section className="fs-panel fs-backup">
@@ -113,7 +113,7 @@ export default function GoogleDrivePanel({modern=false}) {
     <section className="drive-panel">
       <div className="drive-panel-heading">
         <div className="drive-panel-title"><span className="drive-panel-icon"><HardDrive size={19} /></span><div><p className="card-label">GOOGLE DRIVE</p><h2>Google Drive connection</h2></div></div>
-        <button className="icon-button" type="button" onClick={() => void load()} disabled={loading || backupBusy || Boolean(busy)} aria-label="Refresh Google Drive status" title="Refresh">{loading ? <LoaderCircle className="spin-icon" size={17} /> : <RefreshCw size={17} />}</button>
+        <button className="icon-button" type="button" onClick={() => void load(true)} disabled={loading || backupBusy || Boolean(busy)} aria-label="Refresh Google Drive status" title="Refresh">{loading ? <LoaderCircle className="spin-icon" size={17} /> : <RefreshCw size={17} />}</button>
       </div>
       <div className="drive-connection-row">
         <div><strong>{status.connected ? 'Google Drive connected' : 'Connect your Google Drive'}</strong><p>{status.connected ? status.google_email : 'Connect your account to back up documents and audio recordings.'}</p></div>
