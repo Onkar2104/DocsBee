@@ -1,4 +1,4 @@
-import { managedSessionsEnabled,attachManagedInterceptors,setManagedAccess,clearManagedAccess } from './sessionTransport'
+import { managedSessionsEnabled,attachManagedInterceptors,setManagedAccess,clearManagedAccess,getManagedAccess } from './sessionTransport'
 import axios from 'axios'
 import { env } from '../config/env'
 
@@ -54,3 +54,6 @@ export function getApiErrorMessage(error) {
 
   return error.message || 'An unexpected API error occurred.'
 }
+
+// Memory-only identity key; never log or persist it.
+export function getReadSessionKey(){return managedSessionsEnabled?getManagedAccess():accessToken}
