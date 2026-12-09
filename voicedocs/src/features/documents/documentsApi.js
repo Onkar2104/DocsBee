@@ -1,8 +1,9 @@
-import { api } from '../../lib/api'
+import { api, getReadSessionKey } from '../../lib/api'
+import { createReadCoalescer } from '../../lib/inFlightReads'
+const readDocuments=createReadCoalescer()
 
 export async function fetchDocuments(scope = 'my', page = 1, pageSize = 10, filters = {}) {
-  const response = await api.get('/documents/', {
-    params: {
+  const params = {
       scope,
       page,
       page_size: pageSize,
@@ -10,9 +11,10 @@ export async function fetchDocuments(scope = 'my', page = 1, pageSize = 10, filt
       legal_category: filters.legalCategory || undefined,
       document_type: filters.documentType || undefined,
       case_id: filters.caseId || undefined,
-    },
-  })
-  return response.data
+  }
+  const session=getReadSessionKey()
+  const load=()=>api.get('/documents/',{params}).then(response=>response.data)
+  return session?readDocuments(JSON.stringify([session,params]),load):load()
 }
 
 export async function fetchDocument(documentId) {
