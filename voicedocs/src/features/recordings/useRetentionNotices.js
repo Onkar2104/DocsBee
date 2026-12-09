@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, getApiErrorMessage } from '../../lib/api'
+import { api, readJson, getApiErrorMessage } from '../../lib/api'
 
 const endpoint='/google-drive/retention-notices'
 export function useRetentionNotices(){
@@ -11,7 +11,7 @@ export function useRetentionNotices(){
     try{
       if(mark)await api.patch(endpoint+'/'+(mark==='all'?'read-all':mark+'/read'))
       if(refresh)await api.post(endpoint+'/refresh')
-      const {data:result}=await api.get(endpoint,{params:{page}})
+      const result=await readJson(endpoint,{page})
       if(live.current){setData(result);pageRef.current=page}
     }catch(e){if(live.current)setError(getApiErrorMessage(e))}
     finally{running.current=false;if(live.current)setBusy(false)}
@@ -19,12 +19,14 @@ export function useRetentionNotices(){
   useEffect(()=>{
     live.current=true
     const initial=window.setTimeout(()=>void load(1,true),0)
-    const tick=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void load(pageRef.current,true)}
+    let lastTick=Date.now()
+    const tick=()=>{if(document.visibilityState==='visible'&&navigator.onLine&&Date.now()-lastTick>=300000){lastTick=Date.now();void load(pageRef.current,true)}}
+    const backupTick=()=>{if(navigator.onLine)void load(pageRef.current,true)}
     const timer=window.setInterval(tick,300000)
     window.addEventListener('online',tick)
-    window.addEventListener('voicedocs:backup-completed',tick)
+    window.addEventListener('voicedocs:backup-completed',backupTick)
     document.addEventListener('visibilitychange',tick)
-    return()=>{live.current=false;window.clearTimeout(initial);window.clearInterval(timer);window.removeEventListener('online',tick);window.removeEventListener('voicedocs:backup-completed',tick);document.removeEventListener('visibilitychange',tick)}
+    return()=>{live.current=false;window.clearTimeout(initial);window.clearInterval(timer);window.removeEventListener('online',tick);window.removeEventListener('voicedocs:backup-completed',backupTick);document.removeEventListener('visibilitychange',tick)}
   },[load])
   return {data,error,busy,load}
 }
