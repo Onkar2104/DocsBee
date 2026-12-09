@@ -10,11 +10,14 @@ export function useList(path, page, search = '', archived = 'active', revision =
   useEffect(() => {
     let active = true
     if (!path) return
-    get(path, { page, page_size: 10, search: search || undefined, archived, status: status || undefined })
+    const controller = new AbortController()
+    const run = () => get(path, { page, page_size: 10, search: search || undefined, archived, status: status || undefined }, search ? { signal: controller.signal } : undefined)
       .then(data => { if (active) { setResult(data); setError('') } })
       .catch(e => { if (active) { setResult({ items: [], pagination: {} }); setError(getApiErrorMessage(e)) } })
       .finally(() => { if (active) setLoadedKey(requestKey) })
-    return () => { active = false }
+    const timer = search ? window.setTimeout(run, 250) : null
+    if (!search) run()
+    return () => { active = false; controller.abort(); if (timer !== null) window.clearTimeout(timer) }
   }, [path, page, search, archived, revision, status, requestKey])
   return { ...result, loading: Boolean(path) && loadedKey !== requestKey, error }
 }
