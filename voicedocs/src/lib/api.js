@@ -73,12 +73,12 @@ const isWrite=config=>!['get','head','options'].includes((config?.method||'get')
 api.interceptors.request.use(config=>{if(isWrite(config))invalidateReadCache();return config})
 api.interceptors.response.use(response=>{if(isWrite(response.config))invalidateReadCache();return response},error=>{if(error.config&&isWrite(error.config))invalidateReadCache();return Promise.reject(error)})
 // Opt in only for ordinary JSON reads, not downloads or side-effecting GETs.
-export function readJson(path,params,{ttl=0}={}){
+export function readJson(path,params,{ttl=0,signal}={}){
  const session=getReadSessionKey()
  if(cacheSession!==session){invalidateReadCache();cacheSession=session}
  const generation=readGeneration
- const load=()=>api.get(path,{params}).then(response=>response.data)
- if(!session)return load()
+ const load=()=>api.get(path,{params,signal}).then(response=>response.data)
+ if(!session||signal)return load()
  const key=JSON.stringify([generation,path,params,ttl])
  if(ttl>0){
   const cached=readCache.get(key)
