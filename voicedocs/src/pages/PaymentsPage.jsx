@@ -22,7 +22,7 @@ const money=v=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).
 function Transactions({revision,openRecord}){
  const [page,setPage]=useState(1),[result,setResult]=useState(null),[retry,setRetry]=useState(0),[search,setSearch]=useState('')
  const key=JSON.stringify([page,revision,retry])
- useEffect(()=>{let live=true;paymentHistory(undefined,page).then(async data=>{const names=Object.fromEntries(await Promise.all([...new Set(data.items.map(x=>x.client_id))].map(async id=>{try{const c=await get('/clients/'+id);return [id,[c.first_name,c.last_name].filter(Boolean).join(' ')||'Open client']}catch{return [id,'Open client']}})));if(live)setResult({key,data,names})}).catch(e=>{if(live)setResult({key,error:getApiErrorMessage(e)})});return()=>{live=false}},[page,key])
+ useEffect(()=>{let live=true;paymentHistory(undefined,page).then(async data=>{const names=Object.fromEntries(data.items.filter(x=>Object.hasOwn(x,'client_name')).map(x=>[x.client_id,x.client_name||'Open client'])); if(live){await Promise.all([...new Set(data.items.map(x=>x.client_id))].filter(id=>!Object.hasOwn(names,id)).map(async id=>{try{const c=await get('/clients/'+id);names[id]=[c.first_name,c.last_name].filter(Boolean).join(' ')||'Open client'}catch{names[id]='Open client'}}))}if(live)setResult({key,data,names})}).catch(e=>{if(live)setResult({key,error:getApiErrorMessage(e)})});return()=>{live=false}},[page,key])
  if(result?.key!==key)return <Loading/>
  if(result.error)return <p role="alert">{result.error} <button onClick={()=>setRetry(v=>v+1)}>Retry</button></p>
  const {items,pagination}=result.data
