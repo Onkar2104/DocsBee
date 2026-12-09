@@ -100,9 +100,8 @@ export async function exportDocumentDocx(documentId, contentHtml) {
   return response.data
 }
 
-export async function fetchLegalDocumentCatalog() {
-  const response = await api.get('/documents/legal-catalog')
-  return response.data
+export async function fetchLegalDocumentCatalog({ fresh = false } = {}) {
+  return readJson('/documents/legal-catalog', undefined, { ttl: fresh ? 0 : 300000 })
 }
 
 export async function fetchDocumentTrash(page = 1, pageSize = 10) {
