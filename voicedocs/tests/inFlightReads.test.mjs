@@ -18,3 +18,13 @@ test('failed reads can be retried',async()=>{
  await assert.rejects(read('a',()=>{throw Error('failed')}))
  assert.equal(await read('a',()=>42),42)
 })
+
+test('reads after a write boundary do not join earlier reads',async()=>{
+ const read=createReadCoalescer()
+ let finish
+ const before=read(JSON.stringify(['session',0,'/clients/',{page:1}]),()=>new Promise(resolve=>{finish=resolve}))
+ const after=read(JSON.stringify(['session',1,'/clients/',{page:1}]),()=> 'new')
+ assert.equal(await after,'new')
+ finish('old')
+ assert.equal(await before,'old')
+})
