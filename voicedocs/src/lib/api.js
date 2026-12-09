@@ -1,3 +1,4 @@
+import { createReadCoalescer } from './inFlightReads'
 import { managedSessionsEnabled,attachManagedInterceptors,setManagedAccess,clearManagedAccess,getManagedAccess } from './sessionTransport'
 import axios from 'axios'
 import { env } from '../config/env'
@@ -57,3 +58,19 @@ export function getApiErrorMessage(error) {
 
 // Memory-only identity key; never log or persist it.
 export function getReadSessionKey(){return managedSessionsEnabled?getManagedAccess():accessToken}
+
+// Invalidate pending-read sharing across writes, including failed writes.
+let readGeneration=0
+const sharedRead=createReadCoalescer()
+const isWrite=config=>!['get','head','options'].includes((config?.method||'get').toLowerCase())
+api.interceptors.request.use(config=>{if(isWrite(config))readGeneration++;return config})
+api.interceptors.response.use(response=>{if(isWrite(response.config))readGeneration++;return response},error=>{if(error.config&&isWrite(error.config))readGeneration++;return Promise.reject(error)})
+// Opt in only for ordinary JSON reads, not downloads or side-effecting GETs.
+export function readJson(path,params){
+ const session=getReadSessionKey()
+ const load=()=>api.get(path,{params}).then(response=>response.data)
+ return session?sharedRead(JSON.stringify([session,readGeneration,path,params]),()=>{
+  if(getReadSessionKey()!==session)throw new Error('Session changed before request')
+  return load()
+ }):load()
+}
