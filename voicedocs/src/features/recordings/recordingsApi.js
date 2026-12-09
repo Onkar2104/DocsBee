@@ -5,8 +5,8 @@ export async function connectGoogleDrive() {
   return response.data
 }
 
-export async function fetchGoogleDriveStatus() {
-  return readJson('/google-drive/status')
+export async function fetchGoogleDriveStatus({ fresh = false } = {}) {
+  return readJson('/google-drive/status', undefined, { ttl: fresh ? 0 : 30000 })
 }
 
 export async function disconnectGoogleDrive() {
