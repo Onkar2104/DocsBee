@@ -1,4 +1,4 @@
-import { api } from '../../lib/api'
+import { api, readJson } from '../../lib/api'
 
 export async function connectGoogleDrive() {
   const response = await api.get('/google-drive/connect')
@@ -6,8 +6,7 @@ export async function connectGoogleDrive() {
 }
 
 export async function fetchGoogleDriveStatus() {
-  const response = await api.get('/google-drive/status')
-  return response.data
+  return readJson('/google-drive/status')
 }
 
 export async function disconnectGoogleDrive() {
@@ -16,10 +15,7 @@ export async function disconnectGoogleDrive() {
 }
 
 export async function fetchRecordings(page = 1, pageSize = 10) {
-  const response = await api.get('/recordings', {
-    params: { page, page_size: pageSize },
-  })
-  return response.data
+  return readJson('/recordings', { page, page_size: pageSize })
 }
 
 export async function backupRecording(recordingId) {
@@ -111,8 +107,7 @@ export async function backupPendingFiles(manual = false) {
 }
 
 export async function fetchAudioTrash(page = 1, pageSize = 10) {
-  const response = await api.get('/recordings/trash', { params: { page, page_size: pageSize } })
-  return response.data
+  return readJson('/recordings/trash', { page, page_size: pageSize })
 }
 
 export async function restoreRecording(recordingId) {
