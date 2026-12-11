@@ -88,7 +88,6 @@ function NotificationDock({paymentEnabled,scope}) {
       setDraft({
         documentId: detail.documentId || null,
         title: detail.title || 'Preparing document',
-        progress: Number.isFinite(detail.progress) ? detail.progress : 0,
         message: detail.message || 'Preparing your document…',
       })
     }
@@ -98,7 +97,6 @@ function NotificationDock({paymentEnabled,scope}) {
       setDraft((current) => current ? {
         ...current,
         ...detail,
-        progress: Number.isFinite(detail.progress) ? detail.progress : current.progress,
       } : current)
     }
 
@@ -191,13 +189,7 @@ function NotificationDock({paymentEnabled,scope}) {
                 <span>Legal document preparation</span>
               </div>
             </div>
-            <div className="voicedocs-draft-details-progress">
-              <strong>{Math.round(draft.progress)}%</strong>
-              <span>{draft.message}</span>
-            </div>
-            <div className="voicedocs-draft-progress-track">
-              <span style={{ width: `${Math.min(100, Math.max(0, draft.progress))}%` }} />
-            </div>
+            <div className="voicedocs-draft-details-progress"><LoaderCircle size={15} className="app-loading-spinner"/><span>{draft.message}</span></div>
             <p className="voicedocs-draft-details-hint">Formatting is in progress. You can continue working in DocsBee, but please do not refresh the page or close this browser tab until formatting is complete.</p>
           </div>
           <button
@@ -211,11 +203,8 @@ function NotificationDock({paymentEnabled,scope}) {
               <strong>{draft.title}</strong>
               <span>{draft.message}</span>
               <small>Please do not refresh or close this browser tab.</small>
-              <span className="voicedocs-draft-card-track">
-                <span style={{ width: `${Math.min(100, Math.max(0, draft.progress))}%` }} />
-              </span>
             </span>
-            <strong className="voicedocs-draft-percent">{Math.round(draft.progress)}%</strong>
+            <LoaderCircle size={16} className="app-loading-spinner" aria-label="Formatting in progress"/>
           </button>
         </section>
       )}

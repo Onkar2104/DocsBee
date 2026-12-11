@@ -22,10 +22,11 @@ import { downloadDocumentPdf, downloadBlobFile } from '../features/documents/doc
 import { backupDocument, createDocument, deleteDocument, fetchDocument, requestDocumentEditAccess, updateDocument, formatDocument, checkLegalDraftCompleteness, fetchDocumentVersions, fetchDocumentVersion, createDocumentVersion, replaceDocumentVersion, backupDocumentVersion, exportDocumentDocx, fetchLegalDocumentCatalog, fetchDeletedDocumentVersions, deleteDocumentVersion, restoreDocumentVersion, permanentlyDeleteDocumentVersion } from '../features/documents/documentsApi'
 import { fetchUserPreferences } from '../features/current-user/preferencesApi'
 import { uploadBrowserRecording } from '../features/recordings/recordingsApi'
+import FormattingMethodSelector from '../components/FormattingMethodSelector'
 
 
 function versionLabel(version) {
-  const labels = { pre_template_refresh: 'Preserved manual edits', template_improvement: 'AI improvement', template_local_format: 'Local formatting', ai_format: 'AI formatting', manual_save: 'Manual save' }
+  const labels = { pre_template_refresh: 'Preserved manual edits', template_improvement: 'AI improvement', template_quick_format: 'Quick Format', quick_format: 'Quick Format', template_local_format: 'Local formatting fallback', local_format_fallback: 'Local formatting fallback', ai_format: 'AI formatting', manual_save: 'Manual save' }
   return 'Version ' + version.version_number + ' · ' + (labels[version.version_source] || 'Saved version')
 }
 
@@ -59,7 +60,6 @@ export default function DocumentPage() {
 
   const [activeTab, setActiveTab] = useState(()=>new URLSearchParams(window.location.search).get('tab')==='formatted'?'formatted':'original')
   const [isFormatting, setIsFormatting] = useState(false)
-  const [draftProgress, setDraftProgress] = useState(0)
   const [draftProgressMessage, setDraftProgressMessage] = useState('Preparing your document…')
   const [isLoadingVersion, setIsLoadingVersion] = useState(false)
   const [isSavingVersion, setIsSavingVersion] = useState(false)
@@ -100,6 +100,7 @@ export default function DocumentPage() {
   const [isLegalCatalogLoading, setIsLegalCatalogLoading] = useState(true)
   const [formattingMode, setFormattingMode] = useState('general')
   const [documentMode, setDocumentMode] = useState('draft')
+  const [formattingMethod, setFormattingMethod] = useState('quick')
   const [legalPreflight, setLegalPreflight] = useState(null)
   const [legalPreflightAnswers, setLegalPreflightAnswers] = useState({})
   const [isLegalDetailsModalOpen, setIsLegalDetailsModalOpen] = useState(false)
@@ -127,6 +128,7 @@ export default function DocumentPage() {
   const canManage = Boolean(isNewDocument || (document && (isAccountAdmin || document.owner_user_id === user?.id)))
   const canEdit = Boolean(isNewDocument || (document?.can_edit ?? canManage))
   const isTemplateDocument = document?.source_type === 'template'
+  const tracksLegalDraft = formattingMethod === 'ai' && !isTemplateDocument && formattingMode === 'legal' && documentMode === 'draft'
   const originalTabLabel = isTemplateDocument ? 'Template Document' : document?.source_type === 'blank_case' ? 'Document' : 'Original Transcript'
   const canDelete = !isNewDocument && !document?.is_primary_case_document && (document?.can_delete ?? canManage)
   const selectedIsPreserved = versions.some(v => v.id === selectedVersionId && v.version_source === 'pre_template_refresh')
@@ -193,6 +195,7 @@ export default function DocumentPage() {
       setTitle(result.title || '')
       setContent(result.content || '')
       setFormattingMode(result.formatting_mode || 'general')
+      setFormattingMethod('quick')
       setIsFormattedContentDirty(false)
       setDocumentMode('draft')
       setJurisdiction(result.jurisdiction || 'IN')
@@ -368,30 +371,30 @@ export default function DocumentPage() {
     }
   }
 
-  function publishDraftProgress(progress, message) {
-    setDraftProgress(progress)
+  function publishDraftProgress(_progress, message) {
     setDraftProgressMessage(message)
-    window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-progress', {
-      detail: { documentId: document?.id, title: title.trim() || document?.title || 'Preparing legal document', progress, message },
+    if (tracksLegalDraft) window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-progress', {
+      detail: { documentId: document?.id, title: title.trim() || document?.title || 'Preparing legal document', message },
     }))
   }
 
   async function generateLegalDraft(legalDraftDetails = {}) {
     draftFinishedEventRef.current = false
-    window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-started', {
-      detail: { documentId: document.id, title: title.trim() || document.title || 'Preparing legal document', progress: 60, message: 'Starting legal draft preparation…' },
+    if (tracksLegalDraft) window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-started', {
+      detail: { documentId: document.id, title: title.trim() || document.title || 'Preparing legal document', message: 'Starting legal draft preparation…' },
     }))
     // Keep the original narration unchanged. Intake answers are sent separately.
     publishDraftProgress(62, 'Saving your original transcript…')
     const updatedOriginal = await updateDocument(document.id, { title: title.trim(), content, ...legalMetadata })
     setDocument(updatedOriginal)
     setContent(updatedOriginal.content || content)
-    publishDraftProgress(72, 'AI is preparing your document…')
+    publishDraftProgress(72, tracksLegalDraft ? 'AI is preparing your document…' : formattingMethod === 'ai' ? 'AI is formatting your document…' : 'Applying Quick Format locally…')
     try {
       const result = await formatDocument(document.id, {
         ...legalMetadata,
-        drafting_mode: !isTemplateDocument && formattingMode === 'legal' && documentMode === 'draft',
-        document_mode: isTemplateDocument ? 'format' : documentMode,
+        formatting_method: formattingMethod,
+        drafting_mode: formattingMethod === 'ai' && !isTemplateDocument && formattingMode === 'legal' && documentMode === 'draft',
+        document_mode: isTemplateDocument || formattingMethod === 'quick' ? 'format' : documentMode,
         legal_draft_details: isTemplateDocument ? {} : legalDraftDetails,
       })
       publishDraftProgress(90, 'Applying document formatting…')
@@ -404,18 +407,24 @@ export default function DocumentPage() {
       setActiveTab('formatted')
       setIsDocumentTypePanelOpen(false)
       const usedLocalFormatting = result.formatting_method === 'local'
+      const quickFormatting = result.formatting_method === 'quick'
       if (usedLocalFormatting) setNotice('AI layout was unavailable or unsuitable. Saved a local formatting version with the original wording and existing rich layout preserved.')
-      publishDraftProgress(100, usedLocalFormatting ? 'Local formatting is ready.' : 'Your document is ready.')
+      else if (quickFormatting) setNotice('Quick Format completed locally without external AI.')
+      publishDraftProgress(100, usedLocalFormatting || quickFormatting ? 'Local formatting is ready.' : 'Your document is ready.')
       const backupPending = result.backup_status !== 'backed_up'
-      draftFinishedEventRef.current = true
-      window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
-        detail: { documentId: document.id, title: title.trim() || document.title, status: 'ready', backupPending },
-      }))
+      if (tracksLegalDraft) {
+        draftFinishedEventRef.current = true
+        window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
+          detail: { documentId: document.id, title: title.trim() || document.title, status: 'ready', backupPending },
+        }))
+      }
     } catch (draftError) {
-      draftFinishedEventRef.current = true
-      window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
-        detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' },
-      }))
+      if (tracksLegalDraft) {
+        draftFinishedEventRef.current = true
+        window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
+          detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' },
+        }))
+      }
       throw draftError
     }
   }
@@ -426,9 +435,10 @@ export default function DocumentPage() {
     setIsFormatting(true); setActiveTab('formatted'); setError(''); setNotice(''); setLegalPreflight(null)
     draftFinishedEventRef.current = false
     publishDraftProgress(8, 'Checking document settings…')
-    window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-started', {
-      detail: { documentId: document.id, title: title.trim() || document.title || 'Preparing legal document', progress: 8, message: 'Checking document settings…' },
+    if (tracksLegalDraft) window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-started', {
+      detail: { documentId: document.id, title: title.trim() || document.title || 'Preparing legal document', message: 'Checking document settings…' },
     }))
+    let retainMethodForPreflight = false
     try {
       if (!legalSelectionIsValid) throw new Error('Select a legal category and document type before formatting.')
       publishDraftProgress(18, 'Saving your original transcript…')
@@ -437,19 +447,19 @@ export default function DocumentPage() {
       publishDraftProgress(32, 'Preparing attached audio…')
       await savePendingRecordings(savedOriginal.id)
       publishDraftProgress(48, 'Checking required legal information…')
-      if (!isTemplateDocument && formattingMode === 'legal' && documentMode === 'draft') {
+      if (formattingMethod === 'ai' && !isTemplateDocument && formattingMode === 'legal' && documentMode === 'draft') {
         const assessment = await checkLegalDraftCompleteness(document.id)
         publishDraftProgress(58, 'Completeness check finished…')
-        if (assessment.status === 'needs_information') { window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-dismissed', { detail: { documentId: document.id } })); setLegalPreflight(assessment); setLegalPreflightAnswers({}); setIsLegalDetailsModalOpen(false); setNotice(''); return }
+        if (assessment.status === 'needs_information') { retainMethodForPreflight = true; window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-dismissed', { detail: { documentId: document.id } })); setLegalPreflight(assessment); setLegalPreflightAnswers({}); setIsLegalDetailsModalOpen(false); setNotice(''); return }
       }
       await generateLegalDraft()
-    } catch (formatError) { if (!draftFinishedEventRef.current) window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', { detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' } })); setError(formatError.response?.data?.detail || formatError.message || 'Could not format this document. Please try again.') }
-    finally { setIsFormatting(false); setDraftProgress(0) }
+    } catch (formatError) { if (tracksLegalDraft && !draftFinishedEventRef.current) window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', { detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' } })); setError(formatError.response?.data?.detail || formatError.message || 'Could not format this document. Please try again.') }
+    finally { setIsFormatting(false); if(!retainMethodForPreflight)setFormattingMethod('quick') }
   }
 
   async function handleContinueLegalDraft(allowPlaceholders = false) {
     if (!legalPreflight || !document?.id) return
-    setIsContinuingLegalDraft(true); setDraftProgress(12); setDraftProgressMessage('Preparing the details you supplied…'); setError('')
+    setIsContinuingLegalDraft(true); setDraftProgressMessage('Preparing the details you supplied…'); setError('')
     try {
       const placeholderValues = {
         notice_date: '[नोटीसची तारीख]',
@@ -471,11 +481,12 @@ export default function DocumentPage() {
       }
       await generateLegalDraft(legalDraftDetails)
       setLegalPreflight(null); setLegalPreflightAnswers({}); setIsLegalDetailsModalOpen(false)
+      setFormattingMethod('quick')
       if (allowPlaceholders && Object.values(legalDraftDetails).some((value) => value.startsWith('['))) {
         setNotice('Draft generated with clearly marked missing-information placeholders. Complete and legally review them before use.')
       }
     } catch (draftError) { setError(draftError.response?.data?.detail || draftError.message || 'Could not continue legal drafting.') }
-    finally { setIsContinuingLegalDraft(false); setDraftProgress(0) }
+    finally { setIsContinuingLegalDraft(false) }
   }
 
   async function handleBackupFormattedVersion() {
@@ -716,7 +727,7 @@ export default function DocumentPage() {
       <WorkspaceSidebar dashboard/>
 
       <section className="document-page-content">
-        {(isFormatting || isContinuingLegalDraft) && <WorkspaceActivity title="Preparing your draft" detail={draftProgressMessage} progress={draftProgress} />}
+        {(isFormatting || isContinuingLegalDraft) && <WorkspaceActivity title={tracksLegalDraft?'Preparing your draft':formattingMethod==='ai'?'Applying AI Format':'Applying Quick Format'} detail={draftProgressMessage} />}
         {!isFormatting && !isContinuingLegalDraft && (isSaving || isBackingUp || Boolean(downloadFormat) || isSavingVersion || isRequestingAccess || isLoadingVersion) && (
           <WorkspaceActivity
             title={isSaving ? 'Saving document…' : isBackingUp ? 'Backing up to Google Drive…' : downloadFormat ? `Preparing ${downloadFormat.toUpperCase()} download…` : isSavingVersion ? 'Saving formatted version…' : isRequestingAccess ? 'Sending access request…' : 'Loading formatted version…'}
@@ -734,11 +745,12 @@ export default function DocumentPage() {
               </div>
             </div>
             <div className="document-toolbar-actions"><ThemeToggle/>
+              {!isNewDocument&&canEdit&&<FormattingMethodSelector value={formattingMethod} onChange={setFormattingMethod} disabled={editorBusy||voiceActive}/>}
               {!isNewDocument && document.drive_web_view_link && (
                 <a className="icon-button" href={document.drive_web_view_link} target="_blank" rel="noreferrer" title="Open in Google Drive" aria-label="Open in Google Drive"><ExternalLink size={17} /></a>
               )}
               {!isNewDocument && canEdit && (
-                <button className="de-action de-format" type="button" onClick={handleFormatDocument} disabled={editorBusy||voiceActive||!title.trim()||!content.trim()||!legalSelectionIsValid}><Sparkles size={17}/>{isTemplateDocument?'Improve document':formattingMode==='legal'?'Draft legal document':'Format document'}</button>
+                <button className="de-action de-format" type="button" onClick={handleFormatDocument} disabled={editorBusy||voiceActive||!title.trim()||!content.trim()||!legalSelectionIsValid}><Sparkles size={17}/>{formattingMethod==='quick'?'Quick Format':isTemplateDocument?'Improve document':formattingMode==='legal'?'Draft legal document':'AI Format document'}</button>
               )}
               {canEdit && (
                 <button className="de-action de-save" type="submit" form="document-editor-form" disabled={editorBusy||voiceActive||!title.trim()||!legalSelectionIsValid||(activeTab==='formatted'&&(!selectedVersionId||!isFormattedContentDirty))}><Save size={17}/>{isSaving?'Saving…':isNewDocument?'Create document':activeTab==='formatted'?'Save formatted document':'Save document'}</button>
@@ -785,7 +797,7 @@ export default function DocumentPage() {
             <div className="de-panel-buttons"><button type="button" className={'de-panel-button '+(editorPanel==='details'?'active':'')} onClick={()=>setEditorPanel(v=>v==='details'?'':'details')} aria-expanded={editorPanel==='details'}><Settings2 size={16}/> Details</button>{!isNewDocument&&<button type="button" className={'de-panel-button '+(editorPanel==='versions'?'active':'')} onClick={()=>setEditorPanel(v=>v==='versions'?'':'versions')} aria-expanded={editorPanel==='versions'}><History size={16}/> Versions</button>}<button type="button" className="icon-button" aria-label="Toggle details panel" aria-expanded={Boolean(editorPanel)} onClick={()=>setEditorPanel(v=>v?'':'details')}><PanelRight size={17}/></button></div>
           </div>
           {(isFormatting||isContinuingLegalDraft)&&<p role="status" className="de-hint">Formatting is in progress. You can continue working in DocsBee, but please do not refresh the page or close this browser tab until formatting is complete.</p>}
-          {editorBusy&&<div className="de-progress" role="status"><LoaderCircle size={16} className="app-loading-spinner"/>{isFormatting||isContinuingLegalDraft?draftProgressMessage:isSaving?'Saving document…':isBackingUp?'Backing up…':isLoadingVersion?'Loading formatted version…':isRequestingAccess?'Sending access request…':downloadFormat?'Preparing download…':'Updating formatted version…'}{(isFormatting||isContinuingLegalDraft)&&<progress max="100" value={draftProgress}/>}</div>}
+          {editorBusy&&<div className="de-progress" role="status"><LoaderCircle size={16} className="app-loading-spinner"/>{isFormatting||isContinuingLegalDraft?draftProgressMessage:isSaving?'Saving document…':isBackingUp?'Backing up…':isLoadingVersion?'Loading formatted version…':isRequestingAccess?'Sending access request…':downloadFormat?'Preparing download…':'Updating formatted version…'}</div>}
           {isVersionTrashOpen && canManage && (
             <div className="legal-details-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsVersionTrashOpen(false) }}>
               <section className="legal-details-modal version-trash-modal" role="dialog" aria-modal="true" aria-labelledby="version-trash-title">

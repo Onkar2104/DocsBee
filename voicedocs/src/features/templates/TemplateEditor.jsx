@@ -19,6 +19,7 @@ import { saveTemplateWorkspace, formatTemplateWorkspace, createTemplateRevision 
 import WorkspaceActivity from '../../components/WorkspaceActivity'
 import StorageStatus from '../../components/StorageStatus'
 import { getStorageStatus } from '../../components/storageStatusUtils'
+import FormattingMethodSelector from '../../components/FormattingMethodSelector'
 
 const tools = [
   ['Paragraph', c=>c.setParagraph()], ['Heading 1', c=>c.toggleHeading({level:1})],
@@ -99,6 +100,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
   const [tab,setTab]=useState(new URLSearchParams(window.location.search).get('tab')==='formatted'||(version.active_content_variant==='formatted'&&version.formatted_content_html)?'formatted':'original')
   const [activeVariant,setActiveVariant]=useState(version.active_content_variant==='formatted'&&version.formatted_content_html?'formatted':'original')
   const [busy,setBusy]=useState(false)
+  const [formattingMethod,setFormattingMethod]=useState('quick')
   const [formattingNotice,setFormattingNotice]=useState('')
   const [dictating,setDictating]=useState(false)
   const dictationRef=useRef(false)
@@ -152,16 +154,16 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     pending.current=true;setBusy(true);setFormatting(true);setTab('formatted');setError('')
     const id='template-format:'+jobKey
     const emit=(name,detail)=>window.dispatchEvent(new CustomEvent('voicedocs:'+name,{detail}))
-    emit('activity-updated',{id,title:'Formatting template',message:'AI is formatting your template…'})
+    emit('activity-updated',{id,title:'Formatting template',message:formattingMethod==='ai'?'AI is formatting your template…':'Applying Quick Format locally…'})
     const job={content,status:'processing'}
     templateFormattingJobs.set(jobKey,job)
     try{
-      const result=await formatTemplateWorkspace(template.id,content)
+      const result=await formatTemplateWorkspace(template.id,content,formattingMethod)
       if(!result.formatted_content_html)throw new Error('No formatted content returned.')
       job.status='completed';job.formatted=result.formatted_content_html
       const fallbackMessage=result.formatting_method==='local'
         ?'AI formatting did not complete. A safe local layout was used and the original wording was preserved.'
-        :''
+        :result.formatting_method==='quick'?'Quick Format completed locally without external AI.':''
       job.notice=fallbackMessage
       if(mounted.current)setFormattingNotice(fallbackMessage)
       if(mounted.current){setFormatted(job.formatted);setFormattedFrom(content);setActiveVariant('formatted')}
@@ -172,7 +174,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
       emit('notification',{type:'error',title:'Template formatting failed',message:'Return to the template to retry.',templateId:template.id})
     }finally{
       emit('activity-finished',{id})
-      if(mounted.current){templateFormattingJobs.delete(jobKey);pending.current=false;setBusy(false);setFormatting(false)}
+      if(mounted.current){templateFormattingJobs.delete(jobKey);pending.current=false;setBusy(false);setFormatting(false);setFormattingMethod('quick')}
     }
   }
   useEffect(()=>{
@@ -225,13 +227,14 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     <div ref={toolbarRef} className="editor-toolbar">
       <div><h3>{editable?'Template editor':'Document preview'}</h3><span className="vt-editor-caption">{!editable&&<Lock size={13}/>} {template.status==='archived'?'Archived':version.activated_at?'Active':version.published_at?'Published':'Draft'}{dirty?' · Unsaved changes':''}{!editable?' · Read-only version':''}</span></div>
       <div className="document-toolbar-actions">
+        {editable&&<FormattingMethodSelector value={formattingMethod} onChange={setFormattingMethod} disabled={busy||dictating}/>}
         {editable&&<WorkspaceActionButton action="format" label="Format Template" title="Format Template" disabled={busy||dictating} onClick={format}/>}
         {editable&&<WorkspaceActionButton action="save" label="Save Template" title={busy?'Saving template…':'Save Template'} disabled={busy||dictating} onClick={save}/>}
       </div>
     </div>
     {busy&&!formatting&&<WorkspaceActivity title="Saving template" detail="Saving template…"/>}
-    {formatting&&<p role="status">Formatting is in progress. You can continue working in DocsBee, but please do not refresh the page or close this browser tab until formatting is complete.</p>}
-    {busy&&<p role="status">{formatting?'AI is formatting your template…':'Saving template…'}</p>}
+    {formatting&&<p role="status">{formattingMethod==='ai'?'AI is formatting your template…':'Applying Quick Format locally…'}</p>}
+    {busy&&!formatting&&<p role="status">Saving template…</p>}
     {dictating&&<p role="status">Finish dictation or audio transcription before saving, formatting or switching tabs.</p>}
     {error&&<p role="alert">{error}</p>}
     {formattingNotice&&<p role="status">{formattingNotice}</p>}
