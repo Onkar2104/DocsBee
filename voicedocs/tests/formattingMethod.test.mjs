@@ -13,10 +13,10 @@ test('document and template formatting start each action with Quick Format', asy
   assert.match(templates, /setFormattingMethod\('quick'\)/)
 })
 
-test('AI Format is directly selectable only after organization opt-in', async () => {
+test('AI Format availability follows organization authorization without a selector consent checkbox', async () => {
   const selector = await read('../src/components/FormattingMethodSelector.jsx')
   assert.match(selector, /value="quick" checked=\{value==='quick'\}/)
   assert.match(selector, /value="ai" checked=\{value==='ai'\} disabled=\{!aiEnabled\}/)
-  assert.match(selector, /Allow Google Gemini to process document and template content for this organization/)
+  assert.doesNotMatch(selector, /Allow Google Gemini to process document and template content for this organization/)
   assert.match(selector, /AI Format is disabled because this organization has not enabled external AI processing/)
 })
