@@ -27,9 +27,9 @@ export default function FormattingMethodSelector({value,onChange,disabled=false,
   return <fieldset className="format-method-picker" disabled={disabled||busy}>
     <legend>Formatting method</legend>
     {allowQuick&&<label><input type="radio" name="formatting-method" value="quick" checked={value==='quick'} onChange={()=>onChange('quick')}/> Quick Format <small>Local</small></label>}
-    <label title={aiEnabled?'':'External AI processing is disabled for this organization.'}><input type="radio" name="formatting-method" value="ai" checked={value==='ai'} disabled={!aiEnabled} onChange={()=>onChange('ai')}/> AI Format <small>Gemini</small></label>
+    <label title={aiEnabled?'':'External AI processing is disabled for this organization.'}><input type="radio" name="formatting-method" value="ai" checked={value==='ai'} disabled={!aiEnabled} onChange={()=>onChange('ai')}/> AI Format <small>AI-assisted</small></label>
     {!aiEnabled&&<p className="format-method-note">AI Format is disabled because this organization has not enabled external AI processing.</p>}
-    {admin&&<label className="format-method-consent"><input type="checkbox" checked={aiEnabled} onChange={event=>void setConsent(event.target.checked)}/> Allow Google Gemini to process document and template content for this organization.</label>}
+    {admin&&<label className="format-method-consent"><input type="checkbox" checked={aiEnabled} onChange={event=>void setConsent(event.target.checked)}/> Allow an external AI provider to process document and template content for this organization.</label>}
     {error&&<p role="alert" className="format-method-note">{error}</p>}
   </fieldset>
 }
