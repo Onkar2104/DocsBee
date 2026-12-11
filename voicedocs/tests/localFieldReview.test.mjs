@@ -23,3 +23,16 @@ test('case creation and supporting document actions wait for reviewed local fiel
   assert.match(supporting, /prepared\.data\?\.requires_review/)
   assert.match(supporting, /LocalFieldReview/)
 })
+
+test('custom template editor uses local review and keeps detection separate from formatting', async () => {
+  const editor = await read('../src/features/templates/TemplateEditor.jsx')
+  const api = await read('../src/features/templates/templatesApi.js')
+  assert.match(editor, /detectWorkspaceFields\(template\.id/)
+  assert.match(editor, /confirmWorkspaceFields\(template\.id/)
+  assert.match(editor, /field_schema:fieldSchema/)
+  assert.match(editor, /showMethodSelector=\{false\}/)
+  assert.match(editor, /activeVariant!=='original'/)
+  assert.match(editor, /useState\('quick'\)/)
+  assert.match(api, /workspace\/field-detection/)
+  assert.match(api, /workspace\/field-confirmation/)
+})

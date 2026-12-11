@@ -75,6 +75,10 @@ export const createBlankCaseDocument = (caseId,payload) =>
 
 export const saveTemplateWorkspace = (id, payload) =>
   data(api.put(templatePath(id) + '/workspace', payload, { timeout: 150000 }))
+export const detectWorkspaceFields = (id, payload) =>
+  data(api.post(templatePath(id) + '/workspace/field-detection', payload, { timeout: 30000 }))
+export const confirmWorkspaceFields = (id, payload) =>
+  data(api.post(templatePath(id) + '/workspace/field-confirmation', payload, { timeout: 30000 }))
 
 export const formatTemplateWorkspace = (id, original_content_html, formatting_method = 'quick') =>
   data(api.post(templatePath(id) + '/format', { original_content_html, formatting_method }, { timeout: 180000 }))

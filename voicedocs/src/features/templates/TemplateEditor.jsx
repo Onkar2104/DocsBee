@@ -15,11 +15,12 @@ import RichTextEditor from '../../components/RichTextEditor'
 import VoiceDictation from '../../components/VoiceDictation'
 import WorkspaceActionButton from '../../components/WorkspaceActionButton'
 import DocumentContentTabs from '../../components/DocumentContentTabs'
-import { saveTemplateWorkspace, formatTemplateWorkspace, createTemplateRevision } from './templatesApi'
+import { saveTemplateWorkspace, formatTemplateWorkspace, createTemplateRevision, detectWorkspaceFields, confirmWorkspaceFields } from './templatesApi'
 import WorkspaceActivity from '../../components/WorkspaceActivity'
 import StorageStatus from '../../components/StorageStatus'
 import { getStorageStatus } from '../../components/storageStatusUtils'
 import FormattingMethodSelector from '../../components/FormattingMethodSelector'
+import LocalFieldReview from '../cases/LocalFieldReview'
 
 const tools = [
   ['Paragraph', c=>c.setParagraph()], ['Heading 1', c=>c.toggleHeading({level:1})],
@@ -94,9 +95,14 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
   const mounted=useRef(false)
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[])
   const [content,setContent]=useState(version.original_content_html ?? version.content_html)
+  const [fieldSchema,setFieldSchema]=useState(version.field_schema ?? {schema_version:1,fields:[]})
+  const [fieldSchemaConfirmed,setFieldSchemaConfirmed]=useState(version.analysis_status==='completed')
+  const [fieldDetection,setFieldDetection]=useState(null)
+  const [detectingFields,setDetectingFields]=useState(false)
   const [formatted,setFormatted]=useState(version.formatted_content_html ?? '')
   const [formattedFrom,setFormattedFrom]=useState(version.original_content_html ?? version.content_html)
   const formattedStale=Boolean(formatted&&content!==formattedFrom)
+  const formattedHasFields=fieldSchema.fields.every(field=>formatted.includes(`{{${field.key}}}`))
   const [tab,setTab]=useState(new URLSearchParams(window.location.search).get('tab')==='formatted'||(version.active_content_variant==='formatted'&&version.formatted_content_html)?'formatted':'original')
   const [activeVariant,setActiveVariant]=useState(version.active_content_variant==='formatted'&&version.formatted_content_html?'formatted':'original')
   const [busy,setBusy]=useState(false)
@@ -198,7 +204,6 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     const hasText=html=>Boolean(new DOMParser().parseFromString(html,'text/html').body.textContent.trim())
     if(!hasText(content)||(formatted&&!hasText(formatted))||(activeVariant==='formatted'&&!hasText(formatted))){setError('Enter non-empty content in each saved template version.');return}
     if([content,formatted].some(html=>html.length>200000)){setError('Each template version must be at most 200,000 characters.');return}
-    if([content,formatted].some(html=>/[{}]/.test(new DOMParser().parseFromString(html,'text/html').body.textContent))){setError('Remove curly braces and internal placeholders. Fields are identified automatically.');return}
     if(activeVariant==='formatted'&&formattedStale&&!window.confirm('The original template has changed since formatting. Save using the existing formatted version anyway?'))return
     pending.current=true;setBusy(true);setError('')
     try {
@@ -207,11 +212,31 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
         original_content_html:content,
         formatted_content_html:formatted||null,
         active_content_variant:activeVariant,
+        ...(fieldSchemaConfirmed?{field_schema:fieldSchema,confirm_no_fields:fieldSchema.fields.length===0}:{}),
       })
       if(result.activated)refresh('Template saved successfully.')
       else setError('Template was not activated. Reload the version history before retrying.')
     } catch(err){setError(getApiErrorMessage(err)+' If saving may have completed, reload the version history before retrying.')}
     finally{pending.current=false;setBusy(false)}
+  }
+  async function detectFields(){
+    if(!editable||pending.current||busy||activeVariant!=='original')return
+    setDetectingFields(true);setError('')
+    try{
+      const detection=await detectWorkspaceFields(template.id,{version_id:version.id,language_code:version.language_code,source_html:content})
+      setFieldDetection(detection)
+    }catch(err){setError(getApiErrorMessage(err))}
+    finally{setDetectingFields(false)}
+  }
+  async function applyFieldConfirmation(confirmation){
+    const result=await confirmWorkspaceFields(template.id,{version_id:version.id,source_html:content,
+      source_hash:fieldDetection.source_hash,field_schema:confirmation.field_schema,
+      insertions:confirmation.insertions,confirm_no_fields:confirmation.confirm_no_fields})
+    if(confirmation.field_schema.fields.length)setContent(result.content_html)
+    setFieldSchema(result.field_schema)
+    setFieldSchemaConfirmed(true)
+    setFieldDetection(null)
+    setError('Reviewed field configuration is ready. Save Template to create the next active version.')
   }
   const workspaceRef=useRef(null), toolbarRef=useRef(null)
   useEffect(()=>{
@@ -228,10 +253,14 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
       <div><h3>{editable?'Template editor':'Document preview'}</h3><span className="vt-editor-caption">{!editable&&<Lock size={13}/>} {template.status==='archived'?'Archived':version.activated_at?'Active':version.published_at?'Published':'Draft'}{dirty?' · Unsaved changes':''}{!editable?' · Read-only version':''}</span></div>
       <div className="document-toolbar-actions">
         {editable&&<FormattingMethodSelector value={formattingMethod} onChange={setFormattingMethod} disabled={busy||dictating}/>}
+        {editable&&<WorkspaceActionButton action="fields" label={detectingFields?'Identifying fields…':'Identify Fields'} title="Review reusable template fields locally" disabled={busy||dictating||detectingFields||activeVariant!=='original'} onClick={detectFields}/>}
         {editable&&<WorkspaceActionButton action="format" label="Format Template" title="Format Template" disabled={busy||dictating} onClick={format}/>}
         {editable&&<WorkspaceActionButton action="save" label="Save Template" title={busy?'Saving template…':'Save Template'} disabled={busy||dictating} onClick={save}/>}
       </div>
     </div>
+    {editable&&activeVariant==='formatted'&&<p role="status">Choose Template Document as the version for cases before identifying fields.</p>}
+    {editable&&fieldSchema.fields.length>0&&!formattedHasFields&&<p role="status">The formatted version does not contain the confirmed field markers. Keep Template Document selected for case creation.</p>}
+    {fieldDetection&&<LocalFieldReview key={fieldDetection.source_hash} detection={fieldDetection} method="local" showMethodSelector={false} onConfirm={applyFieldConfirmation}/>}
     {busy&&!formatting&&<WorkspaceActivity title="Saving template" detail="Saving template…"/>}
     {formatting&&<p role="status">{formattingMethod==='ai'?'AI is formatting your template…':'Applying Quick Format locally…'}</p>}
     {busy&&!formatting&&<p role="status">Saving template…</p>}
@@ -243,7 +272,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     {editable&&formattedStale&&<p role="status">The original template has changed since formatting. Review or regenerate the formatted version before using it for cases.</p>}
     {editable&&<label className="vt-active-variant">Use for case creation <select value={activeVariant} disabled={busy||dictating} onChange={e=>setActiveVariant(e.target.value)}>
       <option value="original">Template Document</option>
-      <option value="formatted" disabled={!formatted}>Formatted Version</option>
+      <option value="formatted" disabled={!formatted||!formattedHasFields}>Formatted Version</option>
     </select></label>}
     {editable&&!busy&&tab==='original'&&<VoiceDictation defaultLanguage={version.language_code} onTranscript={handleTranscript} onLiveTranscript={insertTranscript} onActivityChange={handleDictationActivity}/>}
     {tab==='original'?<RichTextEditor key="original" value={content} onChange={setContent} editorRef={editorRef} editable={editable&&!busy} templateMode documentMode="legal" placeholder="Start writing your template…"/>:
