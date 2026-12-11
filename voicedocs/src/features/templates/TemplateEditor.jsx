@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { FileText, Pencil, Lock, CheckCircle } from 'lucide-react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { fetchTemplate, fetchTemplateVersions, updateTemplateVersion } from './templatesApi'
+import { fetchTemplate, fetchTemplateVersions, fetchTemplateVersion, updateTemplateVersion } from './templatesApi'
 import { getApiErrorMessage } from '../../lib/api'
 import { Loading, Pager } from '../clients/ClientControls'
 
@@ -276,6 +276,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
     return()=>{window.removeEventListener('beforeunload',warn);document.removeEventListener('click',guard,true)}
   },[creatingRevision])
   const [language,setLanguage]=useState('')
+  const [selectedVersionResult,setSelectedVersionResult]=useState(null)
   const key=JSON.stringify([templateId,admin,page,revision,language])
   useEffect(()=>{
     const controller=new AbortController()
@@ -285,12 +286,26 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
       .catch(err=>{if(!controller.signal.aborted)setResult({key,error:getApiErrorMessage(err)})})
     return()=>controller.abort()
   },[templateId,admin,page,key,language])
-  if(result?.key!==key)return <Loading/>
-  if(result.error)return <div role="alert"><p>{result.error}</p><button type="button" onClick={()=>setRevision(v=>v+1)}>Retry</button></div>
-  const {template,versions}=result
-  const version=versions.items.find(v=>v.id===selected)||versions.items[0]
+  const currentResult=result?.key===key?result:null
+  const template=currentResult?.template
+  const versions=currentResult?.versions
+  const metadataVersion=versions?.items.find(v=>v.id===selected)||versions?.items[0]
+  const selectedVersionKey=metadataVersion?JSON.stringify([templateId,admin,metadataVersion.id]):''
+  useEffect(()=>{
+    if(!metadataVersion)return
+    const controller=new AbortController()
+    fetchTemplateVersion(templateId,metadataVersion.id,{include_managed:admin,signal:controller.signal})
+      .then(data=>{if(!controller.signal.aborted)setSelectedVersionResult({key:selectedVersionKey,data})})
+      .catch(err=>{if(!controller.signal.aborted)setSelectedVersionResult({key:selectedVersionKey,error:getApiErrorMessage(err)})})
+    return()=>controller.abort()
+  },[templateId,admin,metadataVersion,selectedVersionKey,revision])
+  const version=selectedVersionResult?.key===selectedVersionKey?selectedVersionResult.data:null
+  if(!currentResult)return <Loading/>
+  if(currentResult.error)return <div role="alert"><p>{currentResult.error}</p><button type="button" onClick={()=>setRevision(v=>v+1)}>Retry</button></div>
+  if(selectedVersionResult?.key===selectedVersionKey&&selectedVersionResult.error)return <div role="alert"><p>{selectedVersionResult.error}</p><button type="button" onClick={()=>setRevision(v=>v+1)}>Retry</button></div>
+  if(!version)return <Loading/>
   const editable=Boolean(version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft'&&!version?.activated_at&&!version?.published_at)
-  const canRevise=Boolean(version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.original_content_html&&(version.activated_at||version.published_at))
+  const canRevise=Boolean(version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&(version.activated_at||version.published_at))
   async function editTemplate(){
     if(!canRevise||revisionPending.current)return
     if(!window.confirm('Create a new editable revision? Existing cases will retain their original version.'))return
