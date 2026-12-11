@@ -99,6 +99,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
   const [tab,setTab]=useState(new URLSearchParams(window.location.search).get('tab')==='formatted'||(version.active_content_variant==='formatted'&&version.formatted_content_html)?'formatted':'original')
   const [activeVariant,setActiveVariant]=useState(version.active_content_variant==='formatted'&&version.formatted_content_html?'formatted':'original')
   const [busy,setBusy]=useState(false)
+  const [formattingNotice,setFormattingNotice]=useState('')
   const [dictating,setDictating]=useState(false)
   const dictationRef=useRef(false)
   function handleDictationActivity(active){dictationRef.current=active;setDictating(active)}
@@ -158,6 +159,11 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
       const result=await formatTemplateWorkspace(template.id,content)
       if(!result.formatted_content_html)throw new Error('No formatted content returned.')
       job.status='completed';job.formatted=result.formatted_content_html
+      const fallbackMessage=result.formatting_method==='local'
+        ?'AI formatting did not complete. A safe local layout was used and the original wording was preserved.'
+        :''
+      job.notice=fallbackMessage
+      if(mounted.current)setFormattingNotice(fallbackMessage)
       if(mounted.current){setFormatted(job.formatted);setFormattedFrom(content);setActiveVariant('formatted')}
       emit('notification',{type:'success',title:'Template formatting completed',message:'Return to the template to review and save the formatted version.',category:'general',templateId:template.id})
     }catch(err){
@@ -175,7 +181,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     const restore=()=>{
       if(job.status==='processing'){pending.current=true;setBusy(true);setFormatting(true);return}
       pending.current=false;setBusy(false);setFormatting(false)
-      if(job.status==='completed'){setContent(job.content);setFormatted(job.formatted);setFormattedFrom(job.content);setActiveVariant('formatted');setTab('formatted')}
+      if(job.status==='completed'){setContent(job.content);setFormatted(job.formatted);setFormattedFrom(job.content);setActiveVariant('formatted');setFormattingNotice(job.notice||'');setTab('formatted')}
       else setError(job.error)
       templateFormattingJobs.delete(jobKey)
     }
@@ -228,6 +234,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     {busy&&<p role="status">{formatting?'AI is formatting your template…':'Saving template…'}</p>}
     {dictating&&<p role="status">Finish dictation or audio transcription before saving, formatting or switching tabs.</p>}
     {error&&<p role="alert">{error}</p>}
+    {formattingNotice&&<p role="status">{formattingNotice}</p>}
     <DocumentContentTabs activeTab={tab} onChange={next=>{if((!pending.current||formatting)&&!dictationRef.current)setTab(next)}} originalLabel="Template Document"/>
     {tab==='formatted'&&formatted&&<AIContentWarning key={version.id} content={formatted} disabled={busy||!editable}/>}
     {editable&&formattedStale&&<p role="status">The original template has changed since formatting. Review or regenerate the formatted version before using it for cases.</p>}
