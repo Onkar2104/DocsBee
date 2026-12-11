@@ -292,13 +292,14 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
   const metadataVersion=versions?.items.find(v=>v.id===selected)||versions?.items[0]
   const selectedVersionKey=metadataVersion?JSON.stringify([templateId,admin,metadataVersion.id]):''
   useEffect(()=>{
-    if(!metadataVersion)return
+    if(!metadataVersion||currentResult?.key!==key)return
+    if(selectedVersionResult?.key===selectedVersionKey)return
     const controller=new AbortController()
     fetchTemplateVersion(templateId,metadataVersion.id,{include_managed:admin,signal:controller.signal})
       .then(data=>{if(!controller.signal.aborted)setSelectedVersionResult({key:selectedVersionKey,data})})
       .catch(err=>{if(!controller.signal.aborted)setSelectedVersionResult({key:selectedVersionKey,error:getApiErrorMessage(err)})})
     return()=>controller.abort()
-  },[templateId,admin,metadataVersion,selectedVersionKey,revision])
+  },[templateId,admin,metadataVersion,selectedVersionKey,selectedVersionResult,currentResult,key])
   const version=selectedVersionResult?.key===selectedVersionKey?selectedVersionResult.data:null
   if(!currentResult)return <Loading/>
   if(currentResult.error)return <div role="alert"><p>{currentResult.error}</p><button type="button" onClick={()=>setRevision(v=>v+1)}>Retry</button></div>
@@ -315,6 +316,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
       setSelected(draft.id)
       setLanguage(draft.language_code)
       setPage(1)
+      setSelectedVersionResult({key:JSON.stringify([templateId,admin,draft.id]),data:draft})
       setNotice('New draft created. Edit and save to activate it.')
       setRevision(v=>v+1)
     }catch(err){setRevisionError(getApiErrorMessage(err)+' Check version history before retrying.')}
