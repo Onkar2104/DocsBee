@@ -45,7 +45,7 @@ export function useCaseTemplatePreview(clientId,caseValues,selection,enabled,det
    },400)
    return()=>{clearTimeout(timer);controller.abort()}
  },[eligible,clientId,payload,key])
- const fieldDetection=preparation?.data?.template_id===selection?.template?.id&&preparation?.data?.version_id===selection?.version?.id?preparation.data:null
+ const fieldDetection=prepareEligible&&preparation?.data&&preparation.data.template_id===selection?.template?.id&&preparation.data.version_id===selection?.version?.id?preparation.data:null
  if(prepareEligible&&!prepared)return preparation?.key===prepareKey&&preparation.status==='error'?{status:'error',error:preparation.error,fieldDetection,detectionMethod,setDetectionMethod,retry:()=>setPrepareRevision(v=>v+1)}:{status:'loading',preparing:true,fieldDetection,detectionMethod,setDetectionMethod,retryPreparation:()=>setPrepareRevision(v=>v+1)}
  return {...(!eligible?{status:'idle'}:result?.key===key?result:{status:'loading'}),fieldDetection,detectionMethod,setDetectionMethod,retry:()=>setRevision(v=>v+1),retryPreparation:()=>setPrepareRevision(v=>v+1)}
 }
