@@ -109,6 +109,8 @@ export default function DocumentPage() {
   const [legalDocumentType, setLegalDocumentType] = useState('')
   const contentTextareaRef = useRef(null)
   const draftFinishedEventRef = useRef(false)
+  const loadRequestRef = useRef(0)
+  const deletedVersionsLoadedRef = useRef(null)
 
   const selectedLegalCategory = legalCatalog.categories.find((item) => item.id === legalCategory)
   const legalMetadata = {
@@ -131,21 +133,20 @@ export default function DocumentPage() {
   const associationLocked = !isNewDocument && (isTemplateDocument || document?.source_type === 'blank_case')
 
   const loadDocument = useCallback(async () => {
+    const requestId = ++loadRequestRef.current
+    const isCurrent = () => loadRequestRef.current === requestId
     setIsLoading(true)
     setError('')
     try {
-      let savedPreferences = {}
-      try {
-        savedPreferences = await fetchUserPreferences()
-        setDefaultLanguage(savedPreferences.transcription_language || 'en')
-        setJurisdiction(savedPreferences.jurisdiction_country || 'IN')
-      } catch (preferencesError) {
-        // A preferences endpoint/migration issue must not prevent document access.
+      const preferencesPromise = fetchUserPreferences().catch((preferencesError) => {
         console.warn('Could not load speech preferences; using defaults.', preferencesError)
-        setDefaultLanguage('en')
-      }
+        return {}
+      })
 
       if (isNewDocument) {
+        const savedPreferences = await preferencesPromise
+        if (!isCurrent()) return
+        setDefaultLanguage(savedPreferences.transcription_language || 'en')
         setDocument({ id: 'new', title: '', content: '', updated_at: null, owner_user_id: user?.id })
         setTitle('')
         setContent('')
@@ -187,45 +188,49 @@ export default function DocumentPage() {
       }
 
       const result = await fetchDocument(documentId)
+      if (!isCurrent()) return
       setDocument(result)
       setTitle(result.title || '')
       setContent(result.content || '')
       setFormattingMode(result.formatting_mode || 'general')
       setIsFormattedContentDirty(false)
       setDocumentMode('draft')
-      setJurisdiction(result.jurisdiction || savedPreferences.jurisdiction_country || 'IN')
+      setJurisdiction(result.jurisdiction || 'IN')
       setIsDocumentTypePanelOpen(false)
       setEditorPanel(window.matchMedia('(min-width: 1051px)').matches ? 'details' : '')
       setLegalCategory(result.legal_category || '')
       setLegalDocumentType(result.document_type || '')
-      setActiveTab(new URLSearchParams(window.location.search).get('tab')==='formatted'?'formatted':'original')
+      const initialTab = new URLSearchParams(window.location.search).get('tab')==='formatted'?'formatted':'original'
+      setActiveTab(initialTab)
       setVoiceActive(false)
-      try {
-        const versionData = await fetchDocumentVersions(result.id)
+      void preferencesPromise.then((savedPreferences) => {
+        if (!isCurrent()) return
+        setDefaultLanguage(savedPreferences.transcription_language || 'en')
+        if (!result.jurisdiction) setJurisdiction(savedPreferences.jurisdiction_country || 'IN')
+      })
+      setIsLoading(false)
+      void fetchDocumentVersions(result.id).then(async (versionData) => {
+        if (!isCurrent()) return
         setVersions(versionData.items || [])
         setSelectedVersionId(versionData.active_version_id || null)
-        try {
-          const deletedData = await fetchDeletedDocumentVersions(result.id)
-          setDeletedVersions(deletedData.items || [])
-        } catch {
-          setDeletedVersions([])
-        }
-        if (versionData.active_version_id) {
+        if (initialTab === 'formatted' && versionData.active_version_id) {
           const savedVersion = await fetchDocumentVersion(result.id, versionData.active_version_id)
+          if (!isCurrent()) return
           setFormattedContent(savedVersion.content_html || '')
-        } else {
+        } else if (initialTab === 'formatted') {
           setFormattedContent('')
         }
-      } catch (versionError) {
+      }).catch((versionError) => {
+        if (!isCurrent()) return
         console.warn('Could not load formatted document versions.', versionError)
         setVersions([])
         setSelectedVersionId(null)
         setFormattedContent('')
-      }
+      })
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not load this document.')
+      if (isCurrent()) setError(requestError.response?.data?.detail || 'Could not load this document.')
     } finally {
-      setIsLoading(false)
+      if (isCurrent()) setIsLoading(false)
     }
   }, [documentId, isNewDocument, user])
 
@@ -249,6 +254,20 @@ export default function DocumentPage() {
     void startLoading()
     return () => { cancelled = true }
   }, [loadDocument])
+
+  useEffect(() => {
+    if (editorPanel !== 'versions' || !document?.id || document.id === 'new'
+      || deletedVersionsLoadedRef.current === document.id) return
+    const documentIdAtRequest = document.id
+    deletedVersionsLoadedRef.current = documentIdAtRequest
+    fetchDeletedDocumentVersions(documentIdAtRequest)
+      .then((data) => {
+        if (document?.id === documentIdAtRequest) setDeletedVersions(data.items || [])
+      })
+      .catch(() => {
+        if (document?.id === documentIdAtRequest) setDeletedVersions([])
+      })
+  }, [editorPanel, document?.id])
 
   function handleTranscriptInsert(transcript, recording = null, options = {}) {
     const editor = contentTextareaRef.current
