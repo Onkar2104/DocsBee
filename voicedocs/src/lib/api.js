@@ -50,7 +50,7 @@ export function getApiErrorMessage(error) {
       const messages = detail.map(issue => {
         if (issue?.loc?.includes('phone_number') && issue.type === 'value_error' &&
             typeof issue.msg === 'string' && /valid phone number/i.test(issue.msg)) {
-          return 'Please enter a valid phone number with country code. Example: +91 9876543210.'
+          return 'Please enter a valid phone number.'
         }
         if (typeof issue?.msg !== 'string') return ''
         const message = issue.msg.replace(/^Value error,\s*/i, '').trim()
