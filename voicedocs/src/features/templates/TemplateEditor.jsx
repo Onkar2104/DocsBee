@@ -177,7 +177,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
 
   async function save(){
     if(!editable||pending.current||dictationRef.current)return
-    if(formatted&&requiresVerification&&verifiedContent!==formatted){setTab('formatted');setError('Please click Verify and review the formatted template before saving.');return}
+    if(formatted&&requiresVerification){setTab('formatted');setError('Please click Verify and review the formatted template before saving.');return}
     const hasText=html=>Boolean(new DOMParser().parseFromString(html,'text/html').body.textContent.trim())
     if(!hasText(content)||(formatted&&!hasText(formatted))||(activeVariant==='formatted'&&!hasText(formatted))){setError('Enter non-empty content in each saved template version.');return}
     if([content,formatted].some(html=>html.length>200000)){setError('Each template version must be at most 200,000 characters.');return}
@@ -221,7 +221,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     {dictating&&<p role="status">Finish dictation or audio transcription before saving, formatting or switching tabs.</p>}
     {error&&<p role="alert">{error}</p>}
     <DocumentContentTabs activeTab={tab} onChange={next=>{if((!pending.current||formatting)&&!dictationRef.current&&next!==tab)setTab(next)}} originalLabel="Template Document"/>
-    {tab==='formatted'&&formatted&&<AIContentWarning key={version.id} content={formatted} verifiedContent={verifiedContent} onVerify={setVerifiedContent} disabled={busy||!editable}/>}
+    {tab==='formatted'&&formatted&&requiresVerification&&<AIContentWarning key={version.id} content={formatted} verifiedContent={verifiedContent} onVerify={value=>{setVerifiedContent(value);setRequiresVerification(false)}} disabled={busy||!editable}/>}
     {editable&&formattedStale&&<p role="status">The original template has changed since formatting. Review or regenerate the formatted version before using it for cases.</p>}
     {editable&&<label className="vt-active-variant">Use for case creation <select value={activeVariant} disabled={busy||dictating} onChange={e=>setActiveVariant(e.target.value)}>
       <option value="original">Template Document</option>
@@ -229,7 +229,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     </select></label>}
     {editable&&!busy&&tab==='original'&&<VoiceDictation defaultLanguage={version.language_code} onTranscript={handleTranscript} onLiveTranscript={insertTranscript} onActivityChange={handleDictationActivity}/>}
     {tab==='original'?<RichTextEditor key="original" value={content} onChange={setContent} editorRef={editorRef} editable={editable&&!busy} templateMode documentMode="legal" placeholder="Start writing your template…"/>:
-      formatted?<RichTextEditor key="formatted" value={formatted} onChange={value=>{setVerifiedContent(null);setRequiresVerification(true);setFormatted(value)}} editable={editable&&!busy} templateMode documentMode="legal"/>:
+      formatted?<RichTextEditor key="formatted" value={formatted} onChange={setFormatted} editable={editable&&!busy} templateMode documentMode="legal"/>:
       <p>No formatted version yet. Select Format Template to generate one.</p>}
   </div>
 }
