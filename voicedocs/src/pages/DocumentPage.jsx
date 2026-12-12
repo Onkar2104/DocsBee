@@ -291,7 +291,7 @@ export default function DocumentPage() {
 
   async function handleSave(event) {
     event.preventDefault()
-    if (!canEdit || editorBusy || voiceActive || (activeTab==='formatted'&&(!selectedVersionId||!isFormattedContentDirty))) return
+    if (!canEdit || editorBusy || voiceActive || (activeTab==='formatted'&&(!isFormattedContentDirty))) return
     if (activeTab === 'formatted' && verifiedContent !== formattedContent) {
       setError('Please click Verify and review the formatted content before saving.')
       return
@@ -309,11 +309,11 @@ export default function DocumentPage() {
     setError('')
     setNotice('')
     try {
-      if (!isNewDocument && activeTab === 'formatted' && selectedVersionId) {
+      if (!isNewDocument && activeTab === 'formatted' && (selectedVersionId || isFormattedContentDirty)) {
         const updatedOriginal = await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
         setDocument(updatedOriginal)
         const audioBackupPending = await savePendingRecordings(updatedOriginal.id)
-        const savedVersion = isTemplateDocument || selectedIsPreserved
+        const savedVersion = !selectedVersionId || isTemplateDocument || selectedIsPreserved
           ? await createDocumentVersion(documentId, formattedContent)
           : await replaceDocumentVersion(documentId, selectedVersionId, formattedContent)
         setFormattedContent(savedVersion.content_html || formattedContent)
@@ -382,17 +382,16 @@ export default function DocumentPage() {
       publishDraftProgress(90, 'Applying document formatting…')
       setVerifiedContent(null)
       setFormattedContent(result.content_html || '')
-      setIsFormattedContentDirty(false)
-      setSelectedVersionId(result.id)
-      publishDraftProgress(96, 'Saving the completed draft…')
+      setIsFormattedContentDirty(true)
+      setSelectedVersionId(null)
+      publishDraftProgress(96, 'Preparing the review…')
       const versionData = await fetchDocumentVersions(document.id)
       setVersions(versionData.items || [])
       setActiveTab('formatted')
       setIsDocumentTypePanelOpen(false)
-      const usedLocalFormatting = result.formatting_method === 'local'
-      if (usedLocalFormatting) setNotice('AI layout was unavailable or unsuitable. Saved a local formatting version with the original wording and existing rich layout preserved.')
-      publishDraftProgress(100, usedLocalFormatting ? 'Local formatting is ready.' : 'Your document is ready.')
-      const backupPending = result.backup_status !== 'backed_up'
+      setNotice('Review, verify and save the formatted document.')
+      publishDraftProgress(100, 'Your document is ready for review.')
+      const backupPending = false
       draftFinishedEventRef.current = true
       window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
         detail: { documentId: document.id, title: title.trim() || document.title, status: 'ready', backupPending },
@@ -728,7 +727,7 @@ export default function DocumentPage() {
                 <button className="de-action de-format" type="button" onClick={handleFormatDocument} disabled={editorBusy||voiceActive||!title.trim()||!content.trim()||!legalSelectionIsValid}><Sparkles size={17}/>{isTemplateDocument?'Improve document':formattingMode==='legal'?'Draft legal document':'Format document'}</button>
               )}
               {canEdit && (
-                <button className="de-action de-save" type="submit" form="document-editor-form" disabled={editorBusy||voiceActive||!title.trim()||!legalSelectionIsValid||(activeTab==='formatted'&&(!selectedVersionId||!isFormattedContentDirty))}><Save size={17}/>{isSaving?'Saving…':isNewDocument?'Create document':activeTab==='formatted'?'Save formatted document':'Save document'}</button>
+                <button className="de-action de-save" type="submit" form="document-editor-form" disabled={editorBusy||voiceActive||!title.trim()||!legalSelectionIsValid||(activeTab==='formatted'&&(!isFormattedContentDirty))}><Save size={17}/>{isSaving?'Saving…':isNewDocument?'Create document':activeTab==='formatted'?'Save formatted document':'Save document'}</button>
               )}
               {!isNewDocument && canManage && getStorageStatus(document)!=='expired' && (needsBackup(document) || document.audio_backup_status === 'not_backed_up') && (
                 <button className="icon-button" type="button" onClick={handleBackup} disabled={editorBusy||voiceActive||dirty} title={dirty?'Save changes before backing up':isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'} aria-label={isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'}>
@@ -847,11 +846,11 @@ export default function DocumentPage() {
             <div className="de-edit-main document-editor-form">
               {canEdit && (activeTab==='original'||isNewDocument) && <VoiceDictation key={documentId} defaultLanguage={document?.document_language || defaultLanguage} disabled={editorBusy} onActivityChange={setVoiceActive} onTranscript={handleTranscriptInsert} onLiveTranscript={handleLiveTranscriptInsert} />}
               {!canEdit&&<div className="readonly-notice">You have view access. Request edit access from the owner to make changes.</div>}
-              {activeTab==='formatted'&&selectedVersionId&&<AIContentWarning key={selectedVersionId} content={formattedContent} verifiedContent={verifiedContent} onVerify={setVerifiedContent} disabled={editorBusy||!canEdit}/>}
+              {activeTab==='formatted'&&(selectedVersionId||isFormattedContentDirty)&&<AIContentWarning key={selectedVersionId} content={formattedContent} verifiedContent={verifiedContent} onVerify={setVerifiedContent} disabled={editorBusy||!canEdit}/>}
               {activeTab==='formatted'&&selectedVersionId&&<div className="de-current-version"><History size={14}/><span>{versions.find(v=>v.id===selectedVersionId)?versionLabel(versions.find(v=>v.id===selectedVersionId)):'Selected version'}</span><StorageStatus item={versions.find(v=>v.id===selectedVersionId)}/></div>}
               {activeTab==='formatted'&&selectedIsPreserved&&<p className="de-hint">Preserved content. Saving creates a new version; the preserved copy stays unchanged.</p>}
               {activeTab==='formatted'&&!selectedVersionId&&<div className="de-empty"><FileText size={28}/><strong>No formatted version selected</strong><p>{canEdit?'Format your original document or choose an available version.':'No formatted document is available.'}</p></div>}
-              {(activeTab==='original'||selectedVersionId)&&<RichTextEditor key={documentId+'-'+activeTab} workspace locked={editorBusy} editorRef={activeTab==='original'&&canEdit?contentTextareaRef:undefined} value={activeTab==='formatted'?formattedContent:canEdit?content:document.content||''} onChange={canEdit?(activeTab==='formatted'?(value)=>{setVerifiedContent(null);setFormattedContent(value);setIsFormattedContentDirty(true)}:setContent):undefined} editable={canEdit} documentMode={canEdit?formattingMode:document.formatting_mode||'general'}/>}
+              {(activeTab==='original'||selectedVersionId||isFormattedContentDirty)&&<RichTextEditor key={documentId+'-'+activeTab} workspace locked={editorBusy} editorRef={activeTab==='original'&&canEdit?contentTextareaRef:undefined} value={activeTab==='formatted'?formattedContent:canEdit?content:document.content||''} onChange={canEdit?(activeTab==='formatted'?(value)=>{setVerifiedContent(null);setFormattedContent(value);setIsFormattedContentDirty(true)}:setContent):undefined} editable={canEdit} documentMode={canEdit?formattingMode:document.formatting_mode||'general'}/>}
             </div>
             <aside className="de-panel document-editor-form" hidden={!editorPanel} aria-label={editorPanel==='versions'?'Version history':'Document details'}>
               <div className="de-panel-head"><strong>{editorPanel==='versions'?'Version history':'Document details'}</strong><button type="button" className="icon-button" onClick={()=>setEditorPanel('')} aria-label="Close panel"><X size={18}/></button></div>
