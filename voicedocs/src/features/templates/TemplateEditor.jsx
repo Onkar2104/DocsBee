@@ -299,7 +299,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
   const {template,versions}=result
   const version=selectedMetadata ? {...(detail?.key===detailKey?detail.version:null),...selectedMetadata} : null
   const contentReady=detail?.key===detailKey&&Boolean(detail.version)
-  const editable=Boolean(version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft'&&!version?.activated_at&&!version?.published_at)
+  const editable=Boolean(version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft'&&!version?.published_at)
   const canRevise=Boolean(contentReady&&version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.original_content_html&&(version.activated_at||version.published_at))
   async function createVersion(){
     if(!canRevise||revisionPending.current)return
