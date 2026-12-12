@@ -45,7 +45,23 @@ else api.interceptors.request.use((config) => {
 export function getApiErrorMessage(error) {
   if (error.response?.data?.detail) {
     const detail = error.response.data.detail
-    return typeof detail === 'string' ? detail : JSON.stringify(detail)
+    if (typeof detail === 'string') return detail
+    if (Array.isArray(detail)) {
+      const messages = detail.map(issue => {
+        if (issue?.loc?.includes('phone_number') && issue.type === 'value_error' &&
+            typeof issue.msg === 'string' && /valid phone number/i.test(issue.msg)) {
+          return 'Please enter a valid phone number with country code. Example: +91 9876543210.'
+        }
+        if (typeof issue?.msg !== 'string') return ''
+        const message = issue.msg.replace(/^Value error,\s*/i, '').trim()
+        const field = Array.isArray(issue.loc) ? issue.loc.filter(part => typeof part === 'string' && !['body', 'query', 'path', 'header'].includes(part)).at(-1) : null
+        const label = field ? field.replace(/_/g, ' ').replace(/^./, char => char.toUpperCase()) : ''
+        return message ? (label ? label + ': ' + message : message) : ''
+      }).filter(Boolean)
+      return [...new Set(messages)].join(' ') || 'Please check the entered details and try again.'
+    }
+    if (typeof detail.message === 'string') return detail.message
+    return 'Unable to complete the request. Please check the entered details and try again.'
   }
 
   if (error.code === 'ECONNABORTED') {
