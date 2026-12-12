@@ -940,9 +940,9 @@ export default function DocumentPage() {
 
               {!associationLocked && <DocumentAssociationPicker key={documentId || 'new'} user={user} documentId={isNewDocument ? null : documentId} value={association} change={setAssociation} disabled={editorBusy||voiceActive} />}
 
-                </>:<p className="de-hint">Formatting mode: {document.formatting_mode==='legal'?'Legal document':'General document'}</p>}
-                {isTemplateDocument&&<p className="de-hint">Formatting mode: {formattingMode==='legal'?'Legal document':'General document'}{document.template_completion_status?' · '+document.template_completion_status.replaceAll('_',' '):''}</p>}
-                {associationLocked&&<p className="de-hint">Case association locked{document.case_title?' · '+document.case_title:''}.</p>}
+                </>:<p className="de-hint">Document type: {document.formatting_mode==='legal'?'Legal document':'General document'}</p>}
+                {isTemplateDocument&&<p className="de-hint">Document type: {formattingMode==='legal'?'Legal document':'General document'}</p>}
+                {associationLocked&&<p className="de-hint">Linked case: {document.case_title||'Existing case'}. This document cannot be moved to another case.</p>}
                 {!isNewDocument && document.is_primary_case_document && document.case_id && <details className="legal-case-sidebar" open><summary>Case details</summary><CaseCompletionPanel key={document.id} document={document} user={user} dirty={content !== (document.content || '') || title !== document.title || isFormattedContentDirty || pendingRecordings.length > 0} disabled={editorBusy||voiceActive} onRefresh={loadDocument} onStatus={status=>setDocument(old=>({...old,template_completion_status:status}))}/></details>}
                 <div className="de-storage"><Cloud size={18}/><strong>Google Drive</strong>{!isNewDocument?<><StorageStatus item={document}/>{canManage&&getStorageStatus(document)!=='expired'&&(needsBackup(document)||document.audio_backup_status==='not_backed_up')&&<button className="secondary-button" type="button" onClick={handleBackup} disabled={editorBusy||voiceActive||dirty}>Back up</button>}</>:<p>Save your document first.</p>}</div>
               </div>
