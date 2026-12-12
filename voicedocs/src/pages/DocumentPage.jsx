@@ -368,11 +368,6 @@ export default function DocumentPage() {
     window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-started', {
       detail: { documentId: document.id, title: title.trim() || document.title || 'Preparing legal document', progress: 60, message: 'Starting legal draft preparation…' },
     }))
-    // Keep the original narration unchanged. Intake answers are sent separately.
-    publishDraftProgress(62, 'Saving your original transcript…')
-    const updatedOriginal = await updateDocument(document.id, { title: title.trim(), content, ...legalMetadata })
-    setDocument(updatedOriginal)
-    setContent(updatedOriginal.content || content)
     publishDraftProgress(72, 'AI is preparing your document…')
     try {
       const result = await formatDocument(document.id, {
@@ -409,6 +404,7 @@ export default function DocumentPage() {
 
   async function handleFormatDocument() {
     if (!canEdit || editorBusy || voiceActive || !title.trim() || !document?.id || document.id === 'new') return
+    if (originalDirty) { setError('Please save the original document and its settings before formatting.'); setActiveTab('original'); return }
     if (isFormattedContentDirty && !window.confirm('Generate a new formatted version and discard unsaved changes in the selected draft?')) return
     setIsFormatting(true); setActiveTab('formatted'); setError(''); setNotice(''); setLegalPreflight(null)
     draftFinishedEventRef.current = false
@@ -418,11 +414,6 @@ export default function DocumentPage() {
     }))
     try {
       if (!legalSelectionIsValid) throw new Error('Select a legal category and document type before formatting.')
-      publishDraftProgress(18, 'Saving your original transcript…')
-      const savedOriginal = await updateDocument(document.id, { title: title.trim(), content, ...legalMetadata })
-      setDocument(savedOriginal); setContent(savedOriginal.content || content)
-      publishDraftProgress(32, 'Preparing attached audio…')
-      await savePendingRecordings(savedOriginal.id)
       publishDraftProgress(48, 'Checking required legal information…')
       if (!isTemplateDocument && formattingMode === 'legal' && documentMode === 'draft') {
         const assessment = await checkLegalDraftCompleteness(document.id)
@@ -436,6 +427,7 @@ export default function DocumentPage() {
 
   async function handleContinueLegalDraft(allowPlaceholders = false) {
     if (!legalPreflight || !document?.id) return
+    if (originalDirty) { setError('Save the original document before continuing legal drafting.'); return }
     setIsContinuingLegalDraft(true); setDraftProgress(12); setDraftProgressMessage('Preparing the details you supplied…'); setError('')
     try {
       const placeholderValues = {
@@ -664,8 +656,10 @@ export default function DocumentPage() {
   }
 
   const editorBusy=isSaving||isFormatting||isContinuingLegalDraft||isSavingVersion||isBackingUp||isLoadingVersion||isRequestingAccess||Boolean(downloadFormat)
-  const dirty=Boolean(isNewDocument||title!==document?.title||content!==(document?.content||'')||isFormattedContentDirty||pendingRecordings.length||formattingMode!==(document?.formatting_mode||'general')||(formattingMode==='legal'&&(legalCategory!==(document?.legal_category||'')||legalDocumentType!==(document?.document_type||'')||jurisdiction!==document?.jurisdiction)))
+  const originalDirty=Boolean(isNewDocument||title!==document?.title||content!==(document?.content||'')||pendingRecordings.length||formattingMode!==(document?.formatting_mode||'general')||(formattingMode==='legal'&&(legalCategory!==(document?.legal_category||'')||legalDocumentType!==(document?.document_type||'')||jurisdiction!==document?.jurisdiction)))
+  const dirty=originalDirty||isFormattedContentDirty
   const allowNavigationRef=useRef(false)
+  useEffect(()=>{allowNavigationRef.current=false},[documentId])
   const blocker=useBlocker(({currentLocation,nextLocation})=>canEdit&&dirty&&!isLoading&&!allowNavigationRef.current&&(currentLocation.pathname!==nextLocation.pathname||currentLocation.search!==nextLocation.search))
   useEffect(()=>{
     if(!canEdit||!dirty||isLoading)return
