@@ -663,7 +663,27 @@ export default function DocumentPage() {
 
   const editorBusy=isSaving||isFormatting||isContinuingLegalDraft||isSavingVersion||isBackingUp||isLoadingVersion||isRequestingAccess||Boolean(downloadFormat)
   const dirty=Boolean(isNewDocument||title!==document?.title||content!==(document?.content||'')||isFormattedContentDirty||pendingRecordings.length||formattingMode!==(document?.formatting_mode||'general')||(formattingMode==='legal'&&(legalCategory!==(document?.legal_category||'')||legalDocumentType!==(document?.document_type||'')||jurisdiction!==document?.jurisdiction)))
-  function changeEditorTab(next){if(!voiceActive&&!editorBusy){setActiveTab(next);if(next==='formatted'&&!selectedVersionId)setEditorPanel('versions')}}
+  useEffect(()=>{
+    if(!canEdit||!dirty||isLoading)return
+    const warn=event=>{event.preventDefault();event.returnValue=''}
+    const guard=event=>{
+      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
+      const link=event.target instanceof Element?event.target.closest('a[href]'):null
+      if(!link||link.target==='_blank'||link.hasAttribute('download')||link.href===window.location.href)return
+      if(!window.confirm('Your document has unsaved changes. Leave without saving?')){
+        event.preventDefault();event.stopPropagation()
+      }
+    }
+    window.addEventListener('beforeunload',warn)
+    window.document.addEventListener('click',guard,true)
+    return ()=>{window.removeEventListener('beforeunload',warn);window.document.removeEventListener('click',guard,true)}
+  },[canEdit,dirty,isLoading])
+  function changeEditorTab(next){
+    if(voiceActive||editorBusy||next===activeTab)return
+    if(dirty&&!window.confirm('Your document has unsaved changes. Switch tabs and keep editing without saving?'))return
+    setActiveTab(next)
+    if(next==='formatted'&&!selectedVersionId&&!isFormattedContentDirty)setEditorPanel('versions')
+  }
 
   if (isLoading) {
     return (
