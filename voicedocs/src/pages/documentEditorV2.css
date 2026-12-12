@@ -35,3 +35,22 @@
 /* The editor shares the Home/Clients sidebar visuals, retaining its mobile overlay. */
 @media(min-width:801px) and (max-width:1000px){.de-shell.de-nav-expanded{grid-template-columns:190px minmax(0,1fr)}}
 .de-shell.vd-sidebar-theme .workspace-sidebar-brand .docsbee-brand{background:transparent!important;box-shadow:none}
+
+
+/* Document details: readable case information and accessible actions. */
+.de-shell .de-panel .case-details-panel{display:grid;gap:12px;font-size:13px;line-height:1.5}
+.de-shell .de-panel .case-details-panel p{margin:0}
+.de-shell .de-panel .case-details-status{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.de-shell .de-panel .case-details-status strong{border:1px solid var(--de-line);border-radius:6px;padding:3px 8px;font-size:12px}
+.de-shell .de-panel .case-details-progress{display:grid;gap:5px;padding:10px;border:1px solid var(--de-line);border-radius:8px}
+.de-shell .de-panel .case-details-progress progress{width:100%;height:8px;accent-color:var(--de-blue)}
+.de-shell .de-panel .case-details-progress p,.de-shell .de-panel .case-details-help{font-size:12px;color:var(--de-muted)}
+.de-shell .de-panel .case-details-missing summary{cursor:pointer;font-weight:600}
+.de-shell .de-panel .case-details-missing h4{font-size:12px;margin:10px 0 4px;font-weight:650}
+.de-shell .de-panel .case-details-missing ul{list-style:disc;padding-inline-start:18px;margin:0;display:grid;gap:4px}
+.de-shell .de-panel .case-details-panel button,.de-shell .de-panel .case-details-action{display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;width:100%;box-sizing:border-box;border:1px solid var(--de-line);border-radius:7px;padding:8px 10px;background:var(--db-surface,white);color:var(--de-ink);font-size:12px;font-weight:600;line-height:1.4;text-decoration:none;white-space:normal;cursor:pointer}
+.de-shell .de-panel .case-details-panel .case-details-primary{background:var(--de-blue,#2858d7);border-color:var(--de-blue,#2858d7);color:white}
+.de-shell .de-panel .case-details-panel button:disabled{opacity:.55;cursor:not-allowed}
+.de-shell .de-panel .case-details-panel button:focus-visible,.de-shell .de-panel .case-details-action:focus-visible{outline:2px solid var(--db-focus,#7792dd);outline-offset:2px}
+.de-shell .de-panel .case-details-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.de-shell .de-panel .case-details-panel fieldset{min-width:0;display:grid;gap:8px}
