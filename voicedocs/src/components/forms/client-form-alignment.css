@@ -1,0 +1,43 @@
+/* Keep client payment controls and footer actions aligned without changing shared forms. */
+.vc-record-modal .payment-initial .local-date-input {
+  align-self: start;
+  min-width: 0;
+}
+.vc-record-modal .payment-initial .local-date-input > input[type="text"] {
+  display: block;
+  margin: 0;
+  min-height: 40px;
+  line-height: 20px;
+}
+.vc-record-modal .payment-initial .local-date-input > .local-date-calendar {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  bottom: auto;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+.vc-record-modal .client-form-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.vc-record-modal .client-form-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  height: 44px;
+  margin: 0;
+  padding-block: 0;
+}
