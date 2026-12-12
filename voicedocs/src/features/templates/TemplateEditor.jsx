@@ -301,7 +301,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
   const contentReady=detail?.key===detailKey&&Boolean(detail.version)
   const editable=Boolean(version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft'&&!version?.activated_at&&!version?.published_at)
   const canRevise=Boolean(contentReady&&version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.original_content_html&&(version.activated_at||version.published_at))
-  async function editTemplate(){
+  async function createVersion(){
     if(!canRevise||revisionPending.current)return
     if(!window.confirm('Create a new editable revision? Existing cases will retain their original version.'))return
     revisionPending.current=true;setCreatingRevision(true);setRevisionError('');setNotice('')
@@ -322,7 +322,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
   return <div className="vt-detail">
     <header className="vt-hero"><span className="vt-hero-icon"><FileText size={25}/></span><div className="vt-hero-copy"><small>{scope} template / {label(template.template_kind)}</small><h1>{template.name}</h1><div className="vt-summary-tags"><span className="vt-status" data-status={template.status}>{label(template.status)}</span><span>{label(template.legal_category)}{version?' · '+version.language_code.toUpperCase():''}</span></div></div>
       {canManage&&!editMode&&<Link className="primary-button" to={'/templates/'+encodeURIComponent(template.id)+'/edit'} state={{librarySearch}}><Pencil size={16}/> Edit template</Link>}
-      {canRevise&&<button type="button" className="primary-button" disabled={creatingRevision||workspaceBusy} onClick={editTemplate}><Pencil size={16}/> {creatingRevision?'Creating draft…':'Edit template'}</button>}
+      {canRevise&&<button type="button" className="primary-button" disabled={creatingRevision||workspaceBusy||workspaceDirty} onClick={createVersion}><Pencil size={16}/> {creatingRevision?'Creating version…':'Create Version'}</button>}
     </header>
     {notice&&<p role="status">{notice}</p>}
     {revisionError&&<p role="alert">{revisionError}</p>}
