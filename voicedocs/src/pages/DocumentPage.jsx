@@ -45,6 +45,7 @@ export default function DocumentPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const autoFormatRef = useRef(null)
+  const saveInFlightRef = useRef(false)
   const { user } = useAuth()
   const [association, setAssociation] = useState(() => {
     const params = new URLSearchParams(window.location.search)
@@ -302,7 +303,7 @@ export default function DocumentPage() {
 
   async function handleSave(event, { forFormatting = false } = {}) {
     event?.preventDefault()
-    if (!canEdit || editorBusy || voiceActive || (!forFormatting && activeTab==='formatted'&&(!isFormattedContentDirty))) return
+    if (!canEdit || saveInFlightRef.current || editorBusy || voiceActive || (!forFormatting && activeTab==='formatted'&&(!isFormattedContentDirty))) return
     if (!forFormatting && activeTab === 'formatted' && requiresVerification) {
       setInlineWarning('Please click Verify and review the formatted content before saving.')
       return
@@ -316,22 +317,25 @@ export default function DocumentPage() {
       return
     }
     const createCase = Boolean(isNewDocument && association.client_id && !association.case_id && formattingMode === 'legal' && can(user, 'clients.view') && can(user, 'cases.create') && can(user, 'cases.view') && window.confirm('Create a new case for this client using the selected legal category and document type? Cancel saves the document against the client only.'))
+    saveInFlightRef.current = true
     setIsSaving(true)
     setError('')
     setNotice('')
     try {
       if (!forFormatting && !isNewDocument && activeTab === 'formatted' && (selectedVersionId || isFormattedContentDirty)) {
-        const updatedOriginal = await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
-        setDocument(updatedOriginal)
-        const audioBackupPending = await savePendingRecordings(updatedOriginal.id)
+        if (originalContentDirty) {
+          const updatedOriginal = await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
+          setDocument(updatedOriginal)
+        }
+        const audioBackupPending = await savePendingRecordings(documentId)
         const savedVersion = !selectedVersionId || isTemplateDocument || selectedIsPreserved
           ? await createDocumentVersion(documentId, formattedContent)
           : await replaceDocumentVersion(documentId, selectedVersionId, formattedContent)
         setFormattedContent(savedVersion.content_html || formattedContent)
         setIsFormattedContentDirty(false)
         setSelectedVersionId(savedVersion.id)
-        const versionData = await fetchDocumentVersions(documentId)
-        setVersions(versionData.items || [])
+        setDocument(current => ({...current, active_format_version_id: savedVersion.id}))
+        setVersions(current => [{...current.find(item => item.id === savedVersion.id), ...savedVersion, version_source: 'manual_save', storage_status: undefined}, ...current.filter(item => item.id !== savedVersion.id)].sort((a,b) => b.version_number-a.version_number))
         setNotice(savedVersion.backup_status === 'backed_up' && !audioBackupPending
           ? 'Formatted version saved and backed up to Google Drive.'
           : 'Formatted version saved in DocsBee. A Google Drive backup is pending.')
@@ -339,7 +343,7 @@ export default function DocumentPage() {
       }
       const updated = isNewDocument
         ? await createDocument({ title: title.trim(), content, ...legalMetadata, create_case: createCase, ...(user?.account_id && ((user.role?.is_system_role && user.role?.name?.toLowerCase() === 'admin') || user.permission_codes?.includes('clients.view')) ? association : {}) })
-        : await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
+        : originalContentDirty ? await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata }) : document
       setDocument(updated)
       setTitle(updated.title)
       setContent(updated.content)
@@ -362,6 +366,7 @@ export default function DocumentPage() {
     } catch (requestError) {
       setError(requestError.response?.data?.detail || 'Could not save your changes.')
     } finally {
+      saveInFlightRef.current = false
       setIsSaving(false)
     }
   }
@@ -413,7 +418,7 @@ export default function DocumentPage() {
   }
 
   async function handleFormatDocument() {
-    if (!canEdit || editorBusy || voiceActive || !title.trim() || !document?.id) return
+    if (!canEdit || saveInFlightRef.current || editorBusy || voiceActive || !title.trim() || (!isNewDocument && !document?.id)) return
     if (isFormattedContentDirty && !window.confirm('Generate a new formatted version and discard unsaved changes in the selected draft?')) return
     let sourceDocument = document
     if (originalDirty) {
@@ -678,7 +683,8 @@ export default function DocumentPage() {
   }
 
   const editorBusy=isSaving||isFormatting||isContinuingLegalDraft||isSavingVersion||isBackingUp||isLoadingVersion||isRequestingAccess||Boolean(downloadFormat)
-  const originalDirty=Boolean(isNewDocument||title!==document?.title||content!==(document?.content||'')||pendingRecordings.length||formattingMode!==(document?.formatting_mode||'general')||(formattingMode==='legal'&&(legalCategory!==(document?.legal_category||'')||legalDocumentType!==(document?.document_type||'')||jurisdiction!==document?.jurisdiction)))
+  const originalContentDirty=Boolean(isNewDocument||title!==document?.title||content!==(document?.content||'')||formattingMode!==(document?.formatting_mode||'general')||(formattingMode==='legal'&&(legalCategory!==(document?.legal_category||'')||legalDocumentType!==(document?.document_type||'')||jurisdiction!==document?.jurisdiction)))
+  const originalDirty=originalContentDirty||pendingRecordings.length>0
   const dirty=originalDirty||isFormattedContentDirty
   const allowNavigationRef=useRef(false)
   useEffect(()=>{allowNavigationRef.current=false},[documentId])
