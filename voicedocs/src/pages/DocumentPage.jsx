@@ -57,6 +57,7 @@ export default function DocumentPage() {
   const [verifiedContent, setVerifiedContent] = useState(null)
   const [requiresVerification, setRequiresVerification] = useState(false)
   const [inlineWarning, setInlineWarning] = useState('')
+  const [formatErrorMessage, setFormatErrorMessage] = useState('')
   const [versions, setVersions] = useState([])
   const [deletedVersions, setDeletedVersions] = useState([])
   const [isVersionTrashOpen, setIsVersionTrashOpen] = useState(false)
@@ -420,6 +421,7 @@ export default function DocumentPage() {
         return
       }
     }
+    setFormatErrorMessage('')
     setIsFormatting(true); setActiveTab('formatted'); setError(''); setNotice(''); setLegalPreflight(null)
     draftFinishedEventRef.current = false
     publishDraftProgress(8, 'Checking document settings…')
@@ -435,7 +437,7 @@ export default function DocumentPage() {
         if (assessment.status === 'needs_information') { window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-dismissed', { detail: { documentId: document.id } })); setLegalPreflight(assessment); setLegalPreflightAnswers({}); setIsLegalDetailsModalOpen(false); setNotice(''); return }
       }
       await generateLegalDraft({}, sourceDocument)
-    } catch (formatError) { if (!draftFinishedEventRef.current) window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', { detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' } })); setError(formatError.response?.data?.detail || formatError.message || 'Could not format this document. Please try again.') }
+    } catch (formatError) { if (!draftFinishedEventRef.current) window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', { detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' } })); setFormatErrorMessage(typeof formatError.response?.data?.detail === 'string' ? formatError.response.data.detail : 'Could not format this document. Please try again.') }
     finally { setIsFormatting(false); setDraftProgress(0) }
   }
 
@@ -879,6 +881,7 @@ export default function DocumentPage() {
             <div className="de-edit-main document-editor-form">
               {canEdit && (activeTab==='original'||isNewDocument) && <VoiceDictation key={documentId} defaultLanguage={document?.document_language || defaultLanguage} disabled={editorBusy} onActivityChange={setVoiceActive} onTranscript={handleTranscriptInsert} onLiveTranscript={handleLiveTranscriptInsert} />}
               {!canEdit&&<div className="readonly-notice">You have view access. Request edit access from the owner to make changes.</div>}
+              {formatErrorMessage&&<div className="alert alert-error" role="alert"><p>{formatErrorMessage}</p><button className="de-action de-format" type="button" disabled={editorBusy||voiceActive} onClick={handleFormatDocument}><RotateCcw size={16}/> Retry AI formatting</button></div>}
               {inlineWarning&&<p className="alert alert-error" role="alert">{inlineWarning}</p>}
               {activeTab==='formatted'&&formattedContent&&requiresVerification&&<AIContentWarning key={selectedVersionId} content={formattedContent} verifiedContent={verifiedContent} onVerify={value=>{setVerifiedContent(value);setRequiresVerification(false);setInlineWarning('')}} disabled={editorBusy||!canEdit}/>}
               {activeTab==='formatted'&&selectedVersionId&&<div className="de-current-version"><History size={14}/><span>{versions.find(v=>v.id===selectedVersionId)?versionLabel(versions.find(v=>v.id===selectedVersionId)):'Selected version'}</span><StorageStatus item={versions.find(v=>v.id===selectedVersionId)}/></div>}
