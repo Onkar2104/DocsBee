@@ -1,3 +1,4 @@
+import UnsavedChangesDialog from '../components/UnsavedChangesDialog'
 import AIContentWarning from '../components/formatting/AIContentWarning'
 import ThemeToggle from '../components/ThemeToggle'
 import '../components/legal-workspace.css'
@@ -745,7 +746,7 @@ export default function DocumentPage() {
   }
 
   return (
-    <main className={'document-page-shell workspace-with-sidebar de-shell vd-sidebar-theme '+(navExpanded?'de-nav-expanded':'vd-collapsed')}>{blocker.state==='blocked'&&<div role="dialog" aria-modal="true" aria-label="Unsaved changes" style={{position:'fixed',inset:0,zIndex:10000,background:'#0008',display:'grid',placeItems:'center'}}><div style={{background:'var(--surface, white)',color:'var(--text, #222)',padding:24,borderRadius:12,maxWidth:420}}><h2>Unsaved changes</h2><p>Save your document before leaving?</p><button type="button" disabled={editorBusy||isNewDocument} onClick={saveAndLeave}>Save and leave</button><button type="button" disabled={editorBusy} onClick={()=>blocker.proceed()}>Leave without saving</button><button type="button" disabled={editorBusy} onClick={()=>blocker.reset()}>Stay on this page</button></div></div>}
+    <main className={'document-page-shell workspace-with-sidebar de-shell vd-sidebar-theme '+(navExpanded?'de-nav-expanded':'vd-collapsed')}>{blocker.state==='blocked'&&<UnsavedChangesDialog busy={editorBusy} saveDisabled={isNewDocument} onSave={saveAndLeave} onStay={()=>blocker.reset()} onDiscard={()=>blocker.proceed()}/>} 
       <WorkspaceSidebar dashboard/>
 
       <section className="document-page-content">
