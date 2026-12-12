@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useId, useRef } from 'react'
 import { AlertTriangle, Save, X } from 'lucide-react'
 import './unsavedChangesDialog.css'
@@ -11,7 +12,7 @@ export default function UnsavedChangesDialog({ kind = 'document', busy = false, 
     node.showModal()
     return () => node.close()
   }, [])
-  return <dialog ref={dialog} className="uc-dialog" aria-labelledby={heading} aria-describedby={description}
+  return createPortal(<dialog ref={dialog} className="uc-dialog" aria-labelledby={heading} aria-describedby={description}
     onCancel={event => { event.preventDefault(); if (!busy) onStay() }}>
     <div className="uc-top">
       <span className="uc-symbol"><AlertTriangle size={23} aria-hidden="true"/></span>
@@ -24,5 +25,5 @@ export default function UnsavedChangesDialog({ kind = 'document', busy = false, 
       <button type="button" className="uc-secondary" disabled={busy} onClick={onStay}>Continue editing</button>
       <button type="button" className="uc-discard" disabled={busy} onClick={onDiscard}>Leave without saving</button>
     </div>
-  </dialog>
+  </dialog>, document.body)
 }
