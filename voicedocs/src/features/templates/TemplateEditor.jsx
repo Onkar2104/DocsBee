@@ -107,7 +107,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
   const [error,setError]=useState('')
   const [formatting,setFormatting]=useState(false)
   const snapshot=JSON.stringify([content,formatted,activeVariant])
-  const [baseline]=useState(snapshot)
+  const [baseline,setBaseline]=useState(snapshot)
   const dirty=editable&&snapshot!==baseline
   useEffect(()=>{
     onDirtyChange(dirty)
@@ -190,7 +190,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
         formatted_content_html:formatted||null,
         active_content_variant:activeVariant,
       })
-      if(result.activated){refresh('Template saved successfully.');return true}
+      if(result.activated){setBaseline(snapshot);setRequiresVerification(false);refresh('Template saved successfully.');return true}
       else setError('Template was not activated. Reload the version history before retrying.')
     } catch(err){setError(getApiErrorMessage(err)+' If saving may have completed, reload the version history before retrying.')}
     finally{pending.current=false;setBusy(false)}
@@ -248,6 +248,7 @@ function versionDate(value){
 export default function TemplateEditor({templateId,admin,editMode,librarySearch}){
   const [result,setResult]=useState(null),[page,setPage]=useState(1),[selected,setSelected]=useState(null)
   const [revision,setRevision]=useState(0)
+  const [metadataRevision,setMetadataRevision]=useState(0)
   const [notice,setNotice]=useState('')
   const [workspaceDirty,setWorkspaceDirty]=useState(false)
   const [workspaceBusy,setWorkspaceBusy]=useState(false)
@@ -275,7 +276,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
       .then(([template,versions])=>{if(!controller.signal.aborted)setResult({key,template,versions})})
       .catch(err=>{if(!controller.signal.aborted)setResult({key,error:getApiErrorMessage(err)})})
     return()=>controller.abort()
-  },[templateId,admin,page,key,language])
+  },[templateId,admin,page,key,language,metadataRevision])
   if(result?.key!==key)return <Loading/>
   if(result.error)return <div role="alert"><p>{result.error}</p><button type="button" onClick={()=>setRevision(v=>v+1)}>Retry</button></div>
   const {template,versions}=result
@@ -313,7 +314,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
       {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {versionStatus(v)}</option>)}
     </select></label>}{version&&<StorageStatus item={version}/>}</div>
     {version?<>
-    {getStorageStatus(version)==='expired'?<p role="alert">This template version has expired. Its version history is retained.</p>:template.template_scope==='custom' ? <div className="vt-editor-layout"><CustomWorkspace key={version.id+':'+editable} template={template} version={version} editable={editable} onDirtyChange={setWorkspaceDirty} onBusyChange={setWorkspaceBusy} refresh={message=>{setNotice(message);setRevision(v=>v+1)}}/><aside className="vt-editor-side">{information}<section className="vt-info-card"><h3>Automatic fields</h3><p>Fields are identified automatically from saved template content. Write natural document text.</p></section><p className="vt-note">Existing cases retain their original template version.</p></aside></div> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} information={information} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
+    {getStorageStatus(version)==='expired'?<p role="alert">This template version has expired. Its version history is retained.</p>:template.template_scope==='custom' ? <div className="vt-editor-layout"><CustomWorkspace key={version.id} template={template} version={version} editable={editable} onDirtyChange={setWorkspaceDirty} onBusyChange={setWorkspaceBusy} refresh={message=>{setNotice(message);setMetadataRevision(v=>v+1)}}/><aside className="vt-editor-side">{information}<section className="vt-info-card"><h3>Automatic fields</h3><p>Fields are identified automatically from saved template content. Write natural document text.</p></section><p className="vt-note">Existing cases retain their original template version.</p></aside></div> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} information={information} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
     <section className="cm-panel vt-history" aria-label="Version history">
       <h3>Version history</h3>
       <p>Activated and published versions are retained for existing cases.</p>
