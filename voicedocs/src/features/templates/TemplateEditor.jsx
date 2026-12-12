@@ -6,7 +6,7 @@ import { Link, useBlocker } from 'react-router-dom'
 import { FileText, Pencil, Lock, CheckCircle } from 'lucide-react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { fetchTemplate, fetchTemplateVersions, updateTemplateVersion } from './templatesApi'
+import { fetchTemplate, fetchTemplateVersions, fetchTemplateVersion, updateTemplateVersion } from './templatesApi'
 import { getApiErrorMessage } from '../../lib/api'
 import { Loading, Pager } from '../clients/ClientControls'
 
@@ -31,7 +31,7 @@ const tools = [
 function DraftEditor({template,version,editable,admin,editMode,refresh,information}) {
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('')
   const [tab,setTab]=useState('document')
-  const [fields,setFields]=useState(version.field_schema.fields)
+  const [fields,setFields]=useState(version.field_schema?.fields ?? [])
   const pending=useRef(false)
   const [workflowBusy,setWorkflowBusy]=useState(false)
   const locked=busy||workflowBusy
@@ -278,12 +278,29 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
       .catch(err=>{if(!controller.signal.aborted)setResult({key,error:getApiErrorMessage(err)})})
     return()=>controller.abort()
   },[templateId,admin,page,key,language,metadataRevision])
+  const selectedMetadata=result?.key===key&&!result.error
+    ? result.versions.items.find(v=>v.id===selected)||result.versions.items[0]
+    : null
+  const versionId=selectedMetadata?.id
+  const expired=getStorageStatus(selectedMetadata)==='expired'
+  const [detail,setDetail]=useState(null)
+  const [detailRetry,setDetailRetry]=useState(0)
+  const detailKey=JSON.stringify([templateId,versionId,admin,revision,detailRetry])
+  useEffect(()=>{
+    if(!versionId||expired)return
+    const controller=new AbortController()
+    fetchTemplateVersion(templateId,versionId,{include_managed:admin,signal:controller.signal})
+      .then(version=>{if(!controller.signal.aborted)setDetail({key:detailKey,version})})
+      .catch(err=>{if(!controller.signal.aborted)setDetail({key:detailKey,error:getApiErrorMessage(err)})})
+    return()=>controller.abort()
+  },[templateId,versionId,admin,expired,detailKey])
   if(result?.key!==key)return <Loading/>
   if(result.error)return <div role="alert"><p>{result.error}</p><button type="button" onClick={()=>setRevision(v=>v+1)}>Retry</button></div>
   const {template,versions}=result
-  const version=versions.items.find(v=>v.id===selected)||versions.items[0]
+  const version=selectedMetadata ? {...(detail?.key===detailKey?detail.version:null),...selectedMetadata} : null
+  const contentReady=detail?.key===detailKey&&Boolean(detail.version)
   const editable=Boolean(version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.review_status==='draft'&&!version?.activated_at&&!version?.published_at)
-  const canRevise=Boolean(version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.original_content_html&&(version.activated_at||version.published_at))
+  const canRevise=Boolean(contentReady&&version&&getStorageStatus(version)!=='expired'&&editMode&&admin&&template.template_scope==='custom'&&template.status!=='archived'&&version?.original_content_html&&(version.activated_at||version.published_at))
   async function editTemplate(){
     if(!canRevise||revisionPending.current)return
     if(!window.confirm('Create a new editable revision? Existing cases will retain their original version.'))return
@@ -315,7 +332,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
       {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {versionStatus(v)}</option>)}
     </select></label>}{version&&<StorageStatus item={version}/>}</div>
     {version?<>
-    {getStorageStatus(version)==='expired'?<p role="alert">This template version has expired. Its version history is retained.</p>:template.template_scope==='custom' ? <div className="vt-editor-layout"><CustomWorkspace key={version.id} template={template} version={version} editable={editable} onDirtyChange={setWorkspaceDirty} onBusyChange={setWorkspaceBusy} refresh={message=>{setNotice(message);setMetadataRevision(v=>v+1)}}/><aside className="vt-editor-side">{information}<section className="vt-info-card"><h3>Automatic fields</h3><p>Fields are identified automatically from saved template content. Write natural document text.</p></section><p className="vt-note">Existing cases retain their original template version.</p></aside></div> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} information={information} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
+    {getStorageStatus(version)==='expired'?<p role="alert">This template version has expired. Its version history is retained.</p>:detail?.key===detailKey&&detail.error?<div role="alert"><p>{detail.error}</p><button type="button" onClick={()=>setDetailRetry(v=>v+1)}>Retry loading content</button></div>:!contentReady?<Loading/>:template.template_scope==='custom' ? <div className="vt-editor-layout"><CustomWorkspace key={version.id} template={template} version={version} editable={editable} onDirtyChange={setWorkspaceDirty} onBusyChange={setWorkspaceBusy} refresh={message=>{setNotice(message);setMetadataRevision(v=>v+1)}}/><aside className="vt-editor-side">{information}<section className="vt-info-card"><h3>Automatic fields</h3><p>Fields are identified automatically from saved template content. Write natural document text.</p></section><p className="vt-note">Existing cases retain their original template version.</p></aside></div> : <DraftEditor key={version.id+':'+editable} template={template} version={version} editable={editable} admin={admin} editMode={editMode} information={information} refresh={()=>setRevision(v=>v+1)}/>}</>:<p>No accessible versions.</p>}
     <section className="cm-panel vt-history" aria-label="Version history">
       <h3>Version history</h3>
       <p>Activated and published versions are retained for existing cases.</p>
