@@ -36,10 +36,6 @@ export default function CaseCompletionPanel({document,user,dirty,disabled,onRefr
  }
  async function refreshSavedDetails(saved){
   if(!saved.refresh_required)return saved
-  if(saved.manual_edits_detected){
-   setError('Case details saved. Automatic update is unavailable because this document contains manual edits. Your document has not been overwritten.')
-   return saved
-  }
   if(Object.keys(saved.errors||{}).length)return saved
   try{
    const result=await refreshCaseTemplateDocument(caseId,saved.refresh_token,false)
@@ -65,13 +61,13 @@ export default function CaseCompletionPanel({document,user,dirty,disabled,onRefr
   <Link className="case-details-action" to={'/cases/'+caseId}>Open case</Link>
   {dirty&&<p role="status">Save your document edits before changing case details.</p>}
   {state.refresh_required&&<p role="status">Saved case details have changed. Refresh the document before finalizing.</p>}
-  {state.manual_edits_detected&&<p role="status">This document contains manual edits. Automatic replacement is blocked to protect your work.</p>}
+  {state.manual_edits_detected&&<p role="status">Manual edits are retained when case fields can be updated safely.</p>}
   {error&&<p role="alert">{error}</p>}
   {missing.length>0&&<details className="case-details-missing"><summary>Information still to be added ({missing.length})</summary>{[true,false].map(required=>{const group=missing.filter(f=>Boolean(f.required)===required);return group.length>0&&<div key={String(required)}><h4>{required?'Required details':'Optional details'}</h4><ul>{group.map(f=><li key={f.key}>{f.label}</li>)}</ul></div>})}</details>}
   {allowed&&draft===null&&fields.some(editable)&&<button type="button" disabled={blocked} onClick={()=>setDraft({})}>Add or update details</button>}
   {draft!==null&&<fieldset disabled={blocked}><legend>Case information</legend>{fields.map(f=><label key={f.key}>{f.label}{f.required?' *':''}{editable(f)?<Field field={f} value={Object.hasOwn(draft,f.key)?draft[f.key]:state.values[f.key]} change={v=>setDraft(old=>({...old,[f.key]:v}))}/>:<small>{f.sensitive?'Protected field unavailable.':'Update through the case or client profile.'}</small>}{profileKeys.has(f.key)&&editable(f)&&<small>Saved to the client profile.</small>}</label>)}
   <button type="button" disabled={!Object.keys(draft).length} onClick={saveDetails}>Save case details</button> <button type="button" onClick={()=>setDraft(null)}>Cancel</button></fieldset>}
-  {allowed&&<div className="cm-row case-details-actions">{state.refresh_required&&!state.manual_edits_detected&&<button type="button" disabled={blocked||draft!==null||Object.keys(state.errors||{}).length>0} onClick={()=>act(()=>refreshSavedDetails(state))}>Retry document update</button>}<button className="case-details-primary" type="button" disabled={blocked||draft!==null||!state.ready_to_finalize||state.refresh_required||state.template_completion_status==='finalized'} onClick={()=>{if(window.confirm('Finalize this case with the saved information?'))act(()=>finalizeTemplateCase(caseId))}}>Finalize case</button></div>}
+  {allowed&&<div className="cm-row case-details-actions">{state.refresh_required&&<button type="button" disabled={blocked||draft!==null||Object.keys(state.errors||{}).length>0} onClick={()=>act(()=>refreshSavedDetails(state))}>Retry document update</button>}<button className="case-details-primary" type="button" disabled={blocked||draft!==null||!state.ready_to_finalize||state.refresh_required||state.template_completion_status==='finalized'} onClick={()=>{if(window.confirm('Finalize this case with the saved information?'))act(()=>finalizeTemplateCase(caseId))}}>Finalize case</button></div>}
   {allowed&&state.template_completion_status!=='finalized'&&<p className="case-details-help">{dirty?'Save your document before finalizing.':draft!==null?'Save or cancel your case detail changes first.':state.refresh_required?'Refresh the document before finalizing.':state.missing_required_count>0?'Complete the required details before finalizing.':!state.ready_to_finalize?'Resolve outstanding case requirements before finalizing.':'Optional details can remain empty if they are not needed.'}</p>}
   {error&&<button type="button" disabled={busy} onClick={()=>retry(v=>v+1)}>Reload case details</button>}
   {busy&&<p role="status">Saving details and updating document…</p>}
