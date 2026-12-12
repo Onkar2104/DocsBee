@@ -14,3 +14,9 @@
 .uc-dialog button:focus-visible{outline:2px solid var(--db-accent,#2563eb);outline-offset:3px}
 .uc-dialog button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:480px){.uc-dialog{padding:20px}.uc-dialog h2{font-size:19px}}
+
+/* Scope above workspace-wide button rules so both editors render the same dialog. */
+.uc-dialog.uc-dialog .uc-actions button{font-family:inherit;font-size:14px;font-weight:600;line-height:1.4;box-sizing:border-box;min-height:44px;box-shadow:none}
+.uc-dialog.uc-dialog .uc-actions .uc-primary{background:var(--db-primary,#2447b7);color:#fff;border:1px solid transparent}
+.uc-dialog.uc-dialog .uc-actions .uc-secondary{background:var(--db-surface,#fff);color:var(--db-ink,#19263d);border:1px solid var(--db-line,#dfe5ef)}
+.uc-dialog.uc-dialog .uc-actions .uc-discard{background:transparent;color:var(--db-red,#b52c37);border:1px solid transparent}
