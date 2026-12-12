@@ -6,7 +6,7 @@ import './documentEditorV2.css'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle, PanelLeft, PanelRight, Settings2, Cloud, CheckCircle } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useBlocker } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
@@ -290,7 +290,7 @@ export default function DocumentPage() {
   }
 
   async function handleSave(event) {
-    event.preventDefault()
+    event?.preventDefault()
     if (!canEdit || editorBusy || voiceActive || (activeTab==='formatted'&&(!isFormattedContentDirty))) return
     if (activeTab === 'formatted' && verifiedContent !== formattedContent) {
       setError('Please click Verify and review the formatted content before saving.')
@@ -324,7 +324,7 @@ export default function DocumentPage() {
         setNotice(savedVersion.backup_status === 'backed_up' && !audioBackupPending
           ? 'Formatted version saved and backed up to Google Drive.'
           : 'Formatted version saved in DocsBee. A Google Drive backup is pending.')
-        return
+        return true
       }
       const updated = isNewDocument
         ? await createDocument({ title: title.trim(), content, ...legalMetadata, create_case: createCase, ...(user?.account_id && ((user.role?.is_system_role && user.role?.name?.toLowerCase() === 'admin') || user.permission_codes?.includes('clients.view')) ? association : {}) })
@@ -344,8 +344,10 @@ export default function DocumentPage() {
       }
       if (isNewDocument) {
         setIsDocumentTypePanelOpen(false)
+        allowNavigationRef.current = true
         navigate(`/documents/${updated.id}`, { replace: true })
       }
+      return true
     } catch (requestError) {
       setError(requestError.response?.data?.detail || 'Could not save your changes.')
     } finally {
@@ -663,21 +665,18 @@ export default function DocumentPage() {
 
   const editorBusy=isSaving||isFormatting||isContinuingLegalDraft||isSavingVersion||isBackingUp||isLoadingVersion||isRequestingAccess||Boolean(downloadFormat)
   const dirty=Boolean(isNewDocument||title!==document?.title||content!==(document?.content||'')||isFormattedContentDirty||pendingRecordings.length||formattingMode!==(document?.formatting_mode||'general')||(formattingMode==='legal'&&(legalCategory!==(document?.legal_category||'')||legalDocumentType!==(document?.document_type||'')||jurisdiction!==document?.jurisdiction)))
+  const allowNavigationRef=useRef(false)
+  const blocker=useBlocker(({currentLocation,nextLocation})=>canEdit&&dirty&&!isLoading&&!allowNavigationRef.current&&(currentLocation.pathname!==nextLocation.pathname||currentLocation.search!==nextLocation.search))
   useEffect(()=>{
     if(!canEdit||!dirty||isLoading)return
     const warn=event=>{event.preventDefault();event.returnValue=''}
-    const guard=event=>{
-      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
-      const link=event.target instanceof Element?event.target.closest('a[href]'):null
-      if(!link||link.target==='_blank'||link.hasAttribute('download')||link.href===window.location.href)return
-      if(!window.confirm('Your document has unsaved changes. Leave without saving?')){
-        event.preventDefault();event.stopPropagation()
-      }
-    }
     window.addEventListener('beforeunload',warn)
-    window.document.addEventListener('click',guard,true)
-    return ()=>{window.removeEventListener('beforeunload',warn);window.document.removeEventListener('click',guard,true)}
+    return ()=>window.removeEventListener('beforeunload',warn)
   },[canEdit,dirty,isLoading])
+  async function saveAndLeave(){
+    const saved=await handleSave()
+    if(saved&&blocker.state==='blocked')blocker.proceed()
+  }
   function changeEditorTab(next){
     if(voiceActive||editorBusy||next===activeTab)return
     if(dirty&&!window.confirm('Your document has unsaved changes. Switch tabs and keep editing without saving?'))return
@@ -718,7 +717,7 @@ export default function DocumentPage() {
   }
 
   return (
-    <main className={'document-page-shell workspace-with-sidebar de-shell vd-sidebar-theme '+(navExpanded?'de-nav-expanded':'vd-collapsed')}>
+    <main className={'document-page-shell workspace-with-sidebar de-shell vd-sidebar-theme '+(navExpanded?'de-nav-expanded':'vd-collapsed')}>{blocker.state==='blocked'&&<div role="dialog" aria-modal="true" aria-label="Unsaved changes" style={{position:'fixed',inset:0,zIndex:10000,background:'#0008',display:'grid',placeItems:'center'}}><div style={{background:'var(--surface, white)',color:'var(--text, #222)',padding:24,borderRadius:12,maxWidth:420}}><h2>Unsaved changes</h2><p>Save your document before leaving?</p><button type="button" disabled={editorBusy||isNewDocument} onClick={saveAndLeave}>Save and leave</button><button type="button" disabled={editorBusy} onClick={()=>blocker.proceed()}>Leave without saving</button><button type="button" disabled={editorBusy} onClick={()=>blocker.reset()}>Stay on this page</button></div></div>}
       <WorkspaceSidebar dashboard/>
 
       <section className="document-page-content">
