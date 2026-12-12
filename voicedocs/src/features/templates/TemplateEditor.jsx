@@ -1,7 +1,7 @@
 import { useAuth } from '../../context/useAuth'
 import AIContentWarning from '../../components/formatting/AIContentWarning'
 import { useEffect, useState, useRef } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useBlocker } from 'react-router-dom'
 import { FileText, Pencil, Lock, CheckCircle } from 'lucide-react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -117,23 +117,10 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
   useEffect(()=>{
     if(!dirty&&!busy&&!dictating)return
     const warn=event=>{event.preventDefault();event.returnValue=''}
-    const guard=event=>{
-      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
-      const link=event.target instanceof Element?event.target.closest('a[href]'):null
-      if(!link||link.target==='_blank'||link.hasAttribute('download')||link.href===window.location.href)return
-      if(formatting&&!dictating)return
-      if(busy||dictating||!window.confirm('Leave this template? Unsaved changes may be lost.')){
-        event.preventDefault()
-        event.stopPropagation()
-      }
-    }
     window.addEventListener('beforeunload',warn)
-    document.addEventListener('click',guard,true)
-    return ()=>{
-      window.removeEventListener('beforeunload',warn)
-      document.removeEventListener('click',guard,true)
-    }
+    return ()=>window.removeEventListener('beforeunload',warn)
   },[dirty,busy,dictating,formatting])
+  const blocker=useBlocker(({currentLocation,nextLocation})=>editable&&(dirty||busy||dictating)&&(currentLocation.pathname!==nextLocation.pathname||currentLocation.search!==nextLocation.search))
   const pending=useRef(false)
   const editorRef=useRef(null)
   function insertTranscript(text){
@@ -203,7 +190,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
         formatted_content_html:formatted||null,
         active_content_variant:activeVariant,
       })
-      if(result.activated)refresh('Template saved successfully.')
+      if(result.activated){refresh('Template saved successfully.');return true}
       else setError('Template was not activated. Reload the version history before retrying.')
     } catch(err){setError(getApiErrorMessage(err)+' If saving may have completed, reload the version history before retrying.')}
     finally{pending.current=false;setBusy(false)}
@@ -219,6 +206,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     return()=>observer?.disconnect()
   },[])
   return <div ref={workspaceRef} className="document-editor-card legal-word-workspace vt-custom-editor vt-editor-main">
+    {blocker.state==='blocked'&&<div role="dialog" aria-modal="true" aria-label="Unsaved template changes" style={{position:'fixed',inset:0,zIndex:10000,background:'#0008',display:'grid',placeItems:'center'}}><div style={{background:'var(--surface, white)',color:'var(--text, #222)',padding:24,borderRadius:12,maxWidth:420}}><h2>Unsaved changes</h2><p>Save your template before leaving?</p><button type="button" disabled={busy||dictating} onClick={async()=>{if(await save())blocker.proceed()}}>Save and leave</button><button type="button" disabled={busy||dictating} onClick={()=>blocker.proceed()}>Leave without saving</button><button type="button" onClick={()=>blocker.reset()}>Stay on this page</button></div></div>}
     <div ref={toolbarRef} className="editor-toolbar">
       <div><h3>{editable?'Template editor':'Document preview'}</h3><span className="vt-editor-caption">{!editable&&<Lock size={13}/>} {template.status==='archived'?'Archived':version.activated_at?'Active':version.published_at?'Published':'Draft'}{dirty?' · Unsaved changes':''}{!editable?' · Read-only version':''}</span></div>
       <div className="document-toolbar-actions">
@@ -231,7 +219,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     {busy&&<p role="status">{formatting?'AI is formatting your template…':'Saving template…'}</p>}
     {dictating&&<p role="status">Finish dictation or audio transcription before saving, formatting or switching tabs.</p>}
     {error&&<p role="alert">{error}</p>}
-    <DocumentContentTabs activeTab={tab} onChange={next=>{if((!pending.current||formatting)&&!dictationRef.current)setTab(next)}} originalLabel="Template Document"/>
+    <DocumentContentTabs activeTab={tab} onChange={next=>{if((!pending.current||formatting)&&!dictationRef.current&&next!==tab&&(!dirty||window.confirm('Your template has unsaved changes. Switch tabs and keep editing without saving?')))setTab(next)}} originalLabel="Template Document"/>
     {tab==='formatted'&&formatted&&<AIContentWarning key={version.id} content={formatted} verifiedContent={verifiedContent} onVerify={setVerifiedContent} disabled={busy||!editable}/>}
     {editable&&formattedStale&&<p role="status">The original template has changed since formatting. Review or regenerate the formatted version before using it for cases.</p>}
     {editable&&<label className="vt-active-variant">Use for case creation <select value={activeVariant} disabled={busy||dictating} onChange={e=>setActiveVariant(e.target.value)}>
