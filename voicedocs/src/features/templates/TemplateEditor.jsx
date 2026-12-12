@@ -94,6 +94,8 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[])
   const [content,setContent]=useState(version.original_content_html ?? version.content_html)
   const [formatted,setFormatted]=useState(version.formatted_content_html ?? '')
+  const [verifiedContent,setVerifiedContent]=useState(null)
+  const [requiresVerification,setRequiresVerification]=useState(false)
   const [formattedFrom,setFormattedFrom]=useState(version.original_content_html ?? version.content_html)
   const formattedStale=Boolean(formatted&&content!==formattedFrom)
   const [tab,setTab]=useState(new URLSearchParams(window.location.search).get('tab')==='formatted'||(version.active_content_variant==='formatted'&&version.formatted_content_html)?'formatted':'original')
@@ -158,7 +160,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
       const result=await formatTemplateWorkspace(template.id,content)
       if(!result.formatted_content_html)throw new Error('No formatted content returned.')
       job.status='completed';job.formatted=result.formatted_content_html
-      if(mounted.current){setFormatted(job.formatted);setFormattedFrom(content);setActiveVariant('formatted')}
+      if(mounted.current){setVerifiedContent(null);setRequiresVerification(true);setFormatted(job.formatted);setFormattedFrom(content);setActiveVariant('formatted')}
       emit('notification',{type:'success',title:'Template formatting completed',message:'Return to the template to review and save the formatted version.',category:'general',templateId:template.id})
     }catch(err){
       job.status='failed';job.error=getApiErrorMessage(err)
@@ -175,7 +177,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     const restore=()=>{
       if(job.status==='processing'){pending.current=true;setBusy(true);setFormatting(true);return}
       pending.current=false;setBusy(false);setFormatting(false)
-      if(job.status==='completed'){setContent(job.content);setFormatted(job.formatted);setFormattedFrom(job.content);setActiveVariant('formatted');setTab('formatted')}
+      if(job.status==='completed'){setVerifiedContent(null);setRequiresVerification(true);setContent(job.content);setFormatted(job.formatted);setFormattedFrom(job.content);setActiveVariant('formatted');setTab('formatted')}
       else setError(job.error)
       templateFormattingJobs.delete(jobKey)
     }
@@ -187,6 +189,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
 
   async function save(){
     if(!editable||pending.current||dictationRef.current)return
+    if(formatted&&requiresVerification&&verifiedContent!==formatted){setTab('formatted');setError('Please click Verify and review the formatted template before saving.');return}
     const hasText=html=>Boolean(new DOMParser().parseFromString(html,'text/html').body.textContent.trim())
     if(!hasText(content)||(formatted&&!hasText(formatted))||(activeVariant==='formatted'&&!hasText(formatted))){setError('Enter non-empty content in each saved template version.');return}
     if([content,formatted].some(html=>html.length>200000)){setError('Each template version must be at most 200,000 characters.');return}
@@ -229,7 +232,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     {dictating&&<p role="status">Finish dictation or audio transcription before saving, formatting or switching tabs.</p>}
     {error&&<p role="alert">{error}</p>}
     <DocumentContentTabs activeTab={tab} onChange={next=>{if((!pending.current||formatting)&&!dictationRef.current)setTab(next)}} originalLabel="Template Document"/>
-    {tab==='formatted'&&formatted&&<AIContentWarning key={version.id} content={formatted} disabled={busy||!editable}/>}
+    {tab==='formatted'&&formatted&&<AIContentWarning key={version.id} content={formatted} verifiedContent={verifiedContent} onVerify={setVerifiedContent} disabled={busy||!editable}/>}
     {editable&&formattedStale&&<p role="status">The original template has changed since formatting. Review or regenerate the formatted version before using it for cases.</p>}
     {editable&&<label className="vt-active-variant">Use for case creation <select value={activeVariant} disabled={busy||dictating} onChange={e=>setActiveVariant(e.target.value)}>
       <option value="original">Template Document</option>
@@ -237,7 +240,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     </select></label>}
     {editable&&!busy&&tab==='original'&&<VoiceDictation defaultLanguage={version.language_code} onTranscript={handleTranscript} onLiveTranscript={insertTranscript} onActivityChange={handleDictationActivity}/>}
     {tab==='original'?<RichTextEditor key="original" value={content} onChange={setContent} editorRef={editorRef} editable={editable&&!busy} templateMode documentMode="legal" placeholder="Start writing your template…"/>:
-      formatted?<RichTextEditor key="formatted" value={formatted} onChange={setFormatted} editable={editable&&!busy} templateMode documentMode="legal"/>:
+      formatted?<RichTextEditor key="formatted" value={formatted} onChange={value=>{setVerifiedContent(null);setRequiresVerification(true);setFormatted(value)}} editable={editable&&!busy} templateMode documentMode="legal"/>:
       <p>No formatted version yet. Select Format Template to generate one.</p>}
   </div>
 }
