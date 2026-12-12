@@ -282,7 +282,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
     ? result.versions.items.find(v=>v.id===selected)||result.versions.items[0]
     : null
   const versionId=selectedMetadata?.id
-  const expired=getStorageStatus(selectedMetadata)==='expired'
+  const expired=Boolean(selectedMetadata&&getStorageStatus(selectedMetadata)==='expired')
   const [detail,setDetail]=useState(null)
   const [detailRetry,setDetailRetry]=useState(0)
   const detailKey=JSON.stringify([templateId,versionId,admin,revision,detailRetry])
