@@ -43,17 +43,14 @@ export async function downloadDocumentPdf(title, content, language = 'en') {
   const { default: html2pdf } = await import('html2pdf.js')
   const root = document.createElement('div')
   root.lang = language
-  root.style.cssText = 'width:178mm;background:#fff;color:#202124;font-family:Arial,"Noto Sans Devanagari","Nirmala UI",sans-serif;font-size:11pt;line-height:1.55;overflow-wrap:break-word;box-sizing:border-box'
-  const heading = document.createElement('h1')
-  heading.textContent = title || 'DocsBee document'
-  heading.style.cssText = 'font-size:22pt;margin:0 0 22pt'
-  root.appendChild(heading)
+  root.style.cssText = 'width:178mm;background:#fff;color:#202124;font-family:Arial,"Noto Sans Devanagari","Nirmala UI",sans-serif;font-size:14px;line-height:1.85;overflow-wrap:break-word;box-sizing:border-box'
   const body = document.createElement('div')
   body.innerHTML = sanitizePrintHtml(content)
   root.appendChild(body)
   const styles = {
     'p':'margin:0 0 9pt',
-    'h2':'font-size:16pt;margin:18pt 0 9pt',
+    'h1':'font-size:22px;margin:14pt 0 9pt',
+    'h2':'font-size:18px;margin:18pt 0 9pt',
     'h3,h4,h5,h6':'margin:14pt 0 7pt',
     'ul,ol':'padding-left:28px;margin:8pt 0 14pt',
     'ol':'list-style-type:decimal',
