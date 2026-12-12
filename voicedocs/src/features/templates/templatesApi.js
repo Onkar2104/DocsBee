@@ -77,7 +77,7 @@ export const saveTemplateWorkspace = (id, payload) =>
   data(api.put(templatePath(id) + '/workspace', payload, { timeout: 150000 }))
 
 export const formatTemplateWorkspace = (id, original_content_html) =>
-  data(api.post(templatePath(id) + '/format', { original_content_html }, { timeout: 180000 }))
+  data(api.post(templatePath(id) + '/format', { original_content_html, formatting_method: 'ai' }, { timeout: 180000 }))
 
 export const createTemplateRevision = (id, versionId) =>
   data(api.post(versionPath(id, versionId) + '/revision'))
