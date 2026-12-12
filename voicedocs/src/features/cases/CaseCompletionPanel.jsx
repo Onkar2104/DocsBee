@@ -34,6 +34,27 @@ export default function CaseCompletionPanel({document,user,dirty,disabled,onRefr
   }catch(e){setError(getApiErrorMessage(e))}
   finally{pending.current=false;setBusy(false)}
  }
+ async function refreshSavedDetails(saved){
+  if(!saved.refresh_required)return saved
+  if(saved.manual_edits_detected){
+   setError('Case details saved. Automatic update is unavailable because this document contains manual edits. Your document has not been overwritten.')
+   return saved
+  }
+  if(Object.keys(saved.errors||{}).length)return saved
+  try{
+   const result=await refreshCaseTemplateDocument(caseId,saved.refresh_token,false)
+   setState(result);onStatus(result.template_completion_status)
+   await onRefresh()
+   return result
+  }catch(e){setError('Case details saved, but the document could not be updated. '+getApiErrorMessage(e));return saved}
+ }
+ async function saveDetails(){
+  await act(async()=>{
+   const saved=await updateCaseTemplateDetails(caseId,draft)
+   setState(saved);setDraft(null);onStatus(saved.template_completion_status)
+   return refreshSavedDetails(saved)
+  })
+ }
  if(!state)return <section className="cm-panel"><strong>Case completion</strong><p role={error?'alert':'status'}>{error||'Loading case details…'}</p>{error&&<button type="button" onClick={()=>retry(v=>v+1)}>Retry</button>}</section>
  const missing=[...state.missing_required_fields,...state.missing_optional_fields]
  const editable=f=>!f.sensitive&&(f.key.startsWith('details.')||(profileKeys.has(f.key)&&can(user,'clients.update')&&missing.some(m=>m.key===f.key)))
@@ -44,16 +65,15 @@ export default function CaseCompletionPanel({document,user,dirty,disabled,onRefr
   <Link className="case-details-action" to={'/cases/'+caseId}>Open case</Link>
   {dirty&&<p role="status">Save your document edits before changing case details.</p>}
   {state.refresh_required&&<p role="status">Saved case details have changed. Refresh the document before finalizing.</p>}
-  {state.manual_edits_detected&&<p role="status">Manual document edits detected. Preserve the saved edits in version history before regenerating.</p>}
+  {state.manual_edits_detected&&<p role="status">This document contains manual edits. Automatic replacement is blocked to protect your work.</p>}
   {error&&<p role="alert">{error}</p>}
   {missing.length>0&&<details className="case-details-missing"><summary>Information still to be added ({missing.length})</summary>{[true,false].map(required=>{const group=missing.filter(f=>Boolean(f.required)===required);return group.length>0&&<div key={String(required)}><h4>{required?'Required details':'Optional details'}</h4><ul>{group.map(f=><li key={f.key}>{f.label}</li>)}</ul></div>})}</details>}
   {allowed&&draft===null&&fields.some(editable)&&<button type="button" disabled={blocked} onClick={()=>setDraft({})}>Add or update details</button>}
   {draft!==null&&<fieldset disabled={blocked}><legend>Case information</legend>{fields.map(f=><label key={f.key}>{f.label}{f.required?' *':''}{editable(f)?<Field field={f} value={Object.hasOwn(draft,f.key)?draft[f.key]:state.values[f.key]} change={v=>setDraft(old=>({...old,[f.key]:v}))}/>:<small>{f.sensitive?'Protected field unavailable.':'Update through the case or client profile.'}</small>}{profileKeys.has(f.key)&&editable(f)&&<small>Saved to the client profile.</small>}</label>)}
-  <button type="button" disabled={!Object.keys(draft).length} onClick={()=>act(()=>updateCaseTemplateDetails(caseId,draft))}>Save case details</button> <button type="button" onClick={()=>setDraft(null)}>Cancel</button></fieldset>}
-  {allowed&&<div className="cm-row case-details-actions"><button type="button" disabled={blocked||draft!==null||!state.refresh_required||Object.keys(state.errors||{}).length>0} onClick={()=>{if(state.manual_edits_detected&&!window.confirm('Save the current document in version history and replace the source with the regenerated template? Manual edits will not be merged.'))return;act(async()=>{const result=await refreshCaseTemplateDocument(caseId,state.refresh_token,state.manual_edits_detected);await onRefresh();return result})}}>{state.manual_edits_detected?'Preserve edits and refresh':'Refresh template document'}</button><button className="case-details-primary" type="button" disabled={blocked||draft!==null||!state.ready_to_finalize||state.refresh_required||state.template_completion_status==='finalized'} onClick={()=>{if(window.confirm('Finalize this case with the saved information?'))act(()=>finalizeTemplateCase(caseId))}}>Finalize case</button></div>}
+  <button type="button" disabled={!Object.keys(draft).length} onClick={saveDetails}>Save case details</button> <button type="button" onClick={()=>setDraft(null)}>Cancel</button></fieldset>}
+  {allowed&&<div className="cm-row case-details-actions">{state.refresh_required&&!state.manual_edits_detected&&<button type="button" disabled={blocked||draft!==null||Object.keys(state.errors||{}).length>0} onClick={()=>act(()=>refreshSavedDetails(state))}>Retry document update</button>}<button className="case-details-primary" type="button" disabled={blocked||draft!==null||!state.ready_to_finalize||state.refresh_required||state.template_completion_status==='finalized'} onClick={()=>{if(window.confirm('Finalize this case with the saved information?'))act(()=>finalizeTemplateCase(caseId))}}>Finalize case</button></div>}
   {allowed&&state.template_completion_status!=='finalized'&&<p className="case-details-help">{dirty?'Save your document before finalizing.':draft!==null?'Save or cancel your case detail changes first.':state.refresh_required?'Refresh the document before finalizing.':state.missing_required_count>0?'Complete the required details before finalizing.':!state.ready_to_finalize?'Resolve outstanding case requirements before finalizing.':'Optional details can remain empty if they are not needed.'}</p>}
-  {state.refresh_required&&<details><summary>Preview regenerated document</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{new DOMParser().parseFromString(state.content_html||"", "text/html").body.textContent}</pre></details>}
   {error&&<button type="button" disabled={busy} onClick={()=>retry(v=>v+1)}>Reload case details</button>}
-  {busy&&<p role="status">Updating case…</p>}
+  {busy&&<p role="status">Saving details and updating document…</p>}
  </section>
 }
