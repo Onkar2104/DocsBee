@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { LoaderCircle } from 'lucide-react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Outlet, Navigate, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext.jsx'
 import ProtectedRoute from './components/ProtectedRoute'
 import BackgroundDraftNotification from './components/BackgroundDraftNotification'
@@ -33,13 +33,19 @@ function RouteLoading() {
   )
 }
 
-function App() {
+function AppLayout() {
   return (
-    <BrowserRouter>
       <AuthProvider>
         <BackgroundDraftNotification />
         <Suspense fallback={<RouteLoading />}>
-        <Routes>
+          <Outlet />
+        </Suspense>
+      </AuthProvider>
+  )
+}
+
+const router = createBrowserRouter(createRoutesFromElements(
+  <Route element={<AppLayout />}>
           <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -73,11 +79,11 @@ function App() {
             }
           />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-        </Suspense>
-      </AuthProvider>
-    </BrowserRouter>
-  )
+  </Route>
+))
+
+function App() {
+  return <RouterProvider router={router} />
 }
 
 export default App
