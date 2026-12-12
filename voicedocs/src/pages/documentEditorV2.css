@@ -61,3 +61,12 @@
 .de-shell .document-download-menu button{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;width:100%;min-height:38px;padding:8px 10px;border:0;border-radius:5px;background:transparent;color:var(--db-ink,#192331);white-space:nowrap;text-align:left;font-size:12px}
 .de-shell .document-download-menu button:hover:not(:disabled){background:var(--db-blue-soft,#edf2ff)}
 .de-shell .document-download-menu svg,.de-shell .document-download-button svg{flex-shrink:0}
+
+/* Keep each header action in normal flex flow, including export and delete. */
+.de-shell .de-header .document-toolbar-actions{position:relative;display:flex;flex:0 1 auto;min-width:0;max-width:100%;gap:8px;flex-wrap:wrap;box-sizing:border-box}
+.de-shell .de-header .document-toolbar-actions > *{flex:0 0 auto;margin:0;position:relative;max-width:100%}
+.de-shell .de-header .document-toolbar-actions > :is(button,a),.de-shell .de-header .document-download-button{box-sizing:border-box;white-space:nowrap;min-height:37px}
+.de-shell .de-header .document-toolbar-actions > .delete-button{inset:auto;transform:none}
+.de-shell .de-header .document-download-wrap{width:auto;min-width:max-content}
+.de-shell .de-rich-editor .rich-text-content :is(h1,h2,h3,h4,h5,h6){color:inherit}
+@media(max-width:760px){.de-shell .de-header .document-toolbar-actions{flex-basis:100%;justify-content:flex-start;margin-left:0}}
