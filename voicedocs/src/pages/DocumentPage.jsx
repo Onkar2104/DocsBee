@@ -6,7 +6,7 @@ import './documentEditorV2.css'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle, PanelLeft, PanelRight, Settings2, Cloud, CheckCircle } from 'lucide-react'
-import { Link, useNavigate, useParams, useBlocker } from 'react-router-dom'
+import { Link, useNavigate, useParams, useBlocker, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
@@ -43,6 +43,8 @@ export default function DocumentPage() {
   const [navExpanded,setNavExpanded]=useState(()=>window.matchMedia('(min-width: 1001px)').matches)
   const [voiceActive,setVoiceActive]=useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
+  const autoFormatRef = useRef(null)
   const { user } = useAuth()
   const [association, setAssociation] = useState(() => {
     const params = new URLSearchParams(window.location.search)
@@ -291,10 +293,10 @@ export default function DocumentPage() {
     return backupPending
   }
 
-  async function handleSave(event) {
+  async function handleSave(event, { forFormatting = false } = {}) {
     event?.preventDefault()
-    if (!canEdit || editorBusy || voiceActive || (activeTab==='formatted'&&(!isFormattedContentDirty))) return
-    if (activeTab === 'formatted' && requiresVerification) {
+    if (!canEdit || editorBusy || voiceActive || (!forFormatting && activeTab==='formatted'&&(!isFormattedContentDirty))) return
+    if (!forFormatting && activeTab === 'formatted' && requiresVerification) {
       setInlineWarning('Please click Verify and review the formatted content before saving.')
       return
     }
@@ -311,7 +313,7 @@ export default function DocumentPage() {
     setError('')
     setNotice('')
     try {
-      if (!isNewDocument && activeTab === 'formatted' && (selectedVersionId || isFormattedContentDirty)) {
+      if (!forFormatting && !isNewDocument && activeTab === 'formatted' && (selectedVersionId || isFormattedContentDirty)) {
         const updatedOriginal = await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
         setDocument(updatedOriginal)
         const audioBackupPending = await savePendingRecordings(updatedOriginal.id)
@@ -344,12 +346,12 @@ export default function DocumentPage() {
       } catch (audioError) {
         setError(audioError.response?.data?.detail || audioError.message || 'The document was saved, but audio upload failed. Your pending audio can be backed up later.')
       }
-      if (isNewDocument) {
+      if (isNewDocument && !forFormatting) {
         setIsDocumentTypePanelOpen(false)
         allowNavigationRef.current = true
         navigate(`/documents/${updated.id}`, { replace: true })
       }
-      return true
+      return forFormatting ? updated : true
     } catch (requestError) {
       setError(requestError.response?.data?.detail || 'Could not save your changes.')
     } finally {
@@ -365,14 +367,14 @@ export default function DocumentPage() {
     }))
   }
 
-  async function generateLegalDraft(legalDraftDetails = {}) {
+  async function generateLegalDraft(legalDraftDetails = {}, sourceDocument = document) {
     draftFinishedEventRef.current = false
     window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-started', {
-      detail: { documentId: document.id, title: title.trim() || document.title || 'Preparing legal document', progress: 60, message: 'Starting legal draft preparation…' },
+      detail: { documentId: sourceDocument.id, title: title.trim() || sourceDocument.title || 'Preparing legal document', progress: 60, message: 'Starting legal draft preparation…' },
     }))
     publishDraftProgress(72, 'AI is preparing your document…')
     try {
-      const result = await formatDocument(document.id, {
+      const result = await formatDocument(sourceDocument.id, {
         ...legalMetadata,
         drafting_mode: !isTemplateDocument && formattingMode === 'legal' && documentMode === 'draft',
         document_mode: isTemplateDocument ? 'format' : documentMode,
@@ -385,8 +387,6 @@ export default function DocumentPage() {
       setIsFormattedContentDirty(true)
       setSelectedVersionId(null)
       publishDraftProgress(96, 'Preparing the review…')
-      const versionData = await fetchDocumentVersions(document.id)
-      setVersions(versionData.items || [])
       setActiveTab('formatted')
       setIsDocumentTypePanelOpen(false)
       setNotice('Review, verify and save the formatted document.')
@@ -394,21 +394,32 @@ export default function DocumentPage() {
       const backupPending = false
       draftFinishedEventRef.current = true
       window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
-        detail: { documentId: document.id, title: title.trim() || document.title, status: 'ready', backupPending },
+        detail: { documentId: sourceDocument.id, title: title.trim() || sourceDocument.title, status: 'ready', backupPending },
       }))
     } catch (draftError) {
       draftFinishedEventRef.current = true
       window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
-        detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' },
+        detail: { documentId: sourceDocument.id, title: title.trim() || sourceDocument.title, status: 'failed' },
       }))
       throw draftError
     }
   }
 
   async function handleFormatDocument() {
-    if (!canEdit || editorBusy || voiceActive || !title.trim() || !document?.id || document.id === 'new') return
-    if (originalDirty) { setError('Please save the original document and its settings before formatting.'); setActiveTab('original'); return }
+    if (!canEdit || editorBusy || voiceActive || !title.trim() || !document?.id) return
     if (isFormattedContentDirty && !window.confirm('Generate a new formatted version and discard unsaved changes in the selected draft?')) return
+    let sourceDocument = document
+    if (originalDirty) {
+      setInlineWarning('Saving original document before AI formatting…')
+      sourceDocument = await handleSave(undefined, { forFormatting: true })
+      if (!sourceDocument) { setInlineWarning('Could not save the original document. Please retry.'); return }
+      setInlineWarning('')
+      if (isNewDocument) {
+        allowNavigationRef.current = true
+        navigate(`/documents/${sourceDocument.id}`, { replace: true, state: { autoFormat: true } })
+        return
+      }
+    }
     setIsFormatting(true); setActiveTab('formatted'); setError(''); setNotice(''); setLegalPreflight(null)
     draftFinishedEventRef.current = false
     publishDraftProgress(8, 'Checking document settings…')
@@ -419,11 +430,11 @@ export default function DocumentPage() {
       if (!legalSelectionIsValid) throw new Error('Select a legal category and document type before formatting.')
       publishDraftProgress(48, 'Checking required legal information…')
       if (!isTemplateDocument && formattingMode === 'legal' && documentMode === 'draft') {
-        const assessment = await checkLegalDraftCompleteness(document.id)
+        const assessment = await checkLegalDraftCompleteness(sourceDocument.id)
         publishDraftProgress(58, 'Completeness check finished…')
         if (assessment.status === 'needs_information') { window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-dismissed', { detail: { documentId: document.id } })); setLegalPreflight(assessment); setLegalPreflightAnswers({}); setIsLegalDetailsModalOpen(false); setNotice(''); return }
       }
-      await generateLegalDraft()
+      await generateLegalDraft({}, sourceDocument)
     } catch (formatError) { if (!draftFinishedEventRef.current) window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', { detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' } })); setError(formatError.response?.data?.detail || formatError.message || 'Could not format this document. Please try again.') }
     finally { setIsFormatting(false); setDraftProgress(0) }
   }
@@ -674,6 +685,13 @@ export default function DocumentPage() {
     const saved=await handleSave()
     if(saved&&blocker.state==='blocked')blocker.proceed()
   }
+  useEffect(()=>{
+    if (!location.state?.autoFormat || isLoading || isNewDocument || !document || document.id !== documentId || editorBusy || !legalSelectionIsValid || autoFormatRef.current === documentId) return
+    autoFormatRef.current = documentId
+    void handleFormatDocument()
+    // The route state requests a single formatting run after the new document loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[location.state, isLoading, isNewDocument, document, documentId, editorBusy, legalSelectionIsValid])
   function changeEditorTab(next){
     if(voiceActive||editorBusy||next===activeTab)return
     setActiveTab(next)
