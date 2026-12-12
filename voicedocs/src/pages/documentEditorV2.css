@@ -54,3 +54,10 @@
 .de-shell .de-panel .case-details-panel button:focus-visible,.de-shell .de-panel .case-details-action:focus-visible{outline:2px solid var(--db-focus,#7792dd);outline-offset:2px}
 .de-shell .de-panel .case-details-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .de-shell .de-panel .case-details-panel fieldset{min-width:0;display:grid;gap:8px}
+
+/* Compact export controls, independent of generic button layout. */
+.de-shell .document-download-button{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;white-space:nowrap;font-weight:650;line-height:1.4}
+.de-shell .document-download-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:205px;padding:5px;background:var(--db-surface,#fff);border:1px solid var(--de-line,#dce2ea);border-radius:8px;box-shadow:0 8px 24px #19233120}
+.de-shell .document-download-menu button{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;width:100%;min-height:38px;padding:8px 10px;border:0;border-radius:5px;background:transparent;color:var(--db-ink,#192331);white-space:nowrap;text-align:left;font-size:12px}
+.de-shell .document-download-menu button:hover:not(:disabled){background:var(--db-blue-soft,#edf2ff)}
+.de-shell .document-download-menu svg,.de-shell .document-download-button svg{flex-shrink:0}
