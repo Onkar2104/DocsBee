@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react'
 import { getApiErrorMessage } from '../../lib/api'
 import { notify } from '../../features/clients/clientsApi'
 import DateInput from '../inputs/DateInput'
+import './client-form-alignment.css'
 
 export function RecordForm({ fields, initial, submit, close, initialPayments=false, caseLevel=false, title, clientLayout=false }) {
   const [values, setValues] = useState(initial)
@@ -28,7 +29,7 @@ export function RecordForm({ fields, initial, submit, close, initialPayments=fal
         </FieldGroup>
         {initialPayments&&!initial.id&&<InitialPaymentFields caseLevel={caseLevel} disabled={busy}/>}
         {error && <p role="alert">{error}</p>}
-        <div className={clientLayout?"cm-row vc-form-footer":"cm-row"}><button className="primary-button" disabled={busy}>{busy ? 'Saving…' : clientLayout?'Save client':'Save'}</button><button type="button" disabled={busy} onClick={close}>Cancel</button></div>
+        <div className={clientLayout?"cm-row vc-form-footer client-form-actions":"cm-row"}><button className="primary-button" disabled={busy}>{busy ? 'Saving…' : clientLayout?'Save client':'Save'}</button><button type="button" disabled={busy} onClick={close}>Cancel</button></div>
       </form>
     </section>
   </div>
