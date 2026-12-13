@@ -6,7 +6,7 @@ export function useCaseTemplatePreview(clientId,caseValues,selection,enabled,det
  const [result,setResult]=useState(null)
  const [revision,setRevision]=useState(0)
  const [preparation,setPreparation]=useState(null)
- const [detectionMethod,setDetectionMethod]=useState('local')
+ const detectionMethod='ai'
  const [prepareRevision,setPrepareRevision]=useState(0)
  const preparationPayload=JSON.stringify({case_title:'Template preparation',case_type:caseValues.case_type?.trim()||'',legal_category:caseValues.legal_category||null,template:{template_id:selection?.template?.id,version_id:selection?.version?.id,document_language:selection?.version?.language_code}})
  const prepareEligible=Boolean(enabled&&clientId&&selection?.template?.id&&selection?.version?.id&&caseValues.case_type?.trim())
@@ -46,8 +46,6 @@ export function useCaseTemplatePreview(clientId,caseValues,selection,enabled,det
    },400)
    return()=>{clearTimeout(timer);controller.abort()}
  },[eligible,clientId,payload,key])
- const fieldDetection=prepareEligible&&preparation?.data&&preparation.data.template_id===selection?.template?.id&&preparation.data.version_id===selection?.version?.id?preparation.data:null
- if(preparationReady&&preparation.data?.status==='review_required')return {status:'review_required',fieldDetection,detectionMethod,setDetectionMethod,retryPreparation:()=>setPrepareRevision(v=>v+1)}
- if(prepareEligible&&!prepared)return preparation?.key===prepareKey&&preparation.status==='error'?{status:'error',error:preparation.error,fieldDetection,detectionMethod,setDetectionMethod,retry:()=>setPrepareRevision(v=>v+1)}:{status:'loading',preparing:true,fieldDetection,detectionMethod,setDetectionMethod,retryPreparation:()=>setPrepareRevision(v=>v+1)}
- return {...(!eligible?{status:'idle'}:result?.key===key?result:{status:'loading'}),fieldDetection,detectionMethod,setDetectionMethod,retry:()=>setRevision(v=>v+1),retryPreparation:()=>setPrepareRevision(v=>v+1)}
+ if(prepareEligible&&!prepared)return preparation?.key===prepareKey&&(preparation.status==='error'||preparationReady)?{status:'error',error:preparation.error||'AI field identification did not complete.',retry:()=>setPrepareRevision(v=>v+1)}:{status:'loading',preparing:true,retryPreparation:()=>setPrepareRevision(v=>v+1)}
+ return {...(!eligible?{status:'idle'}:result?.key===key?result:{status:'loading'}),retry:()=>setRevision(v=>v+1),retryPreparation:()=>setPrepareRevision(v=>v+1)}
 }
