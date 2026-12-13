@@ -89,3 +89,9 @@ export const prepareSupportingTemplate = (caseId, payload, signal, method = 'ai'
 
 
 
+
+export const deleteTemplateVersion = (id, versionId) => data(api.delete(versionPath(id, versionId)))
+export const restoreTemplate = id => data(api.post(templatePath(id) + '/restore'))
+export const restoreTemplateVersion = (id, versionId) => data(api.post(versionPath(id, versionId) + '/restore'))
+export const fetchTemplateTrash = ({page = 1, page_size = 10, signal} = {}) =>
+  data(api.get('/templates/trash', {params: {page, page_size}, signal}))
