@@ -1,27 +1,26 @@
 import { useEffect, useState } from 'react'
-import { previewCaseTemplate, prepareCaseTemplate, confirmCaseTemplateFields } from '../templates/templatesApi'
+import { previewCaseTemplate, prepareCaseTemplate } from '../templates/templatesApi'
 import { getApiErrorMessage } from '../../lib/api'
 
 export function useCaseTemplatePreview(clientId,caseValues,selection,enabled,details={}){
  const [result,setResult]=useState(null)
  const [revision,setRevision]=useState(0)
  const [preparation,setPreparation]=useState(null)
+ const [detectionMethod,setDetectionMethod]=useState('local')
  const [prepareRevision,setPrepareRevision]=useState(0)
- const [detection,setDetection]=useState(null)
  const preparationPayload=JSON.stringify({case_title:'Template preparation',case_type:caseValues.case_type?.trim()||'',legal_category:caseValues.legal_category||null,template:{template_id:selection?.template?.id,version_id:selection?.version?.id,document_language:selection?.version?.language_code}})
  const prepareEligible=Boolean(enabled&&clientId&&selection?.template?.id&&selection?.version?.id&&caseValues.case_type?.trim())
- const selectionKey=JSON.stringify([clientId,preparationPayload])
- const method=detection?.key===selectionKey?detection.method:'local'
- const prepareKey=JSON.stringify([selectionKey,prepareRevision,method])
+ const prepareKey=JSON.stringify([clientId,preparationPayload,prepareRevision,detectionMethod])
  useEffect(()=>{
    if(!prepareEligible)return
    const controller=new AbortController()
-   prepareCaseTemplate(clientId,JSON.parse(preparationPayload),controller.signal,method)
-     .then(data=>{if(!controller.signal.aborted)setPreparation({key:prepareKey,status:['ready','completed'].includes(data.status)?'ready':data.status==='review_required'?'review_required':'error',data,error:'Template preparation did not complete.'})})
+   prepareCaseTemplate(clientId,JSON.parse(preparationPayload),controller.signal,detectionMethod)
+     .then(data=>{if(!controller.signal.aborted)setPreparation({key:prepareKey,status:'ready',data})})
      .catch(err=>{if(!controller.signal.aborted)setPreparation({key:prepareKey,status:'error',error:getApiErrorMessage(err)})})
    return()=>controller.abort()
- },[prepareEligible,clientId,preparationPayload,prepareKey,method])
- const prepared=prepareEligible&&preparation?.key===prepareKey&&preparation.status==='ready'
+ },[prepareEligible,clientId,preparationPayload,prepareKey,detectionMethod])
+ const preparationReady=prepareEligible&&preparation?.key===prepareKey&&preparation.status==='ready'
+ const prepared=preparationReady&&preparation.data?.requires_review===false&&['ready','completed'].includes(preparation.data?.status)
  const payload=JSON.stringify({
    case_title:caseValues.case_title?.trim()||'',
    case_type:caseValues.case_type?.trim()||'',
@@ -47,7 +46,8 @@ export function useCaseTemplatePreview(clientId,caseValues,selection,enabled,det
    },400)
    return()=>{clearTimeout(timer);controller.abort()}
  },[eligible,clientId,payload,key])
- if(prepareEligible&&!prepared&&preparation?.key===prepareKey&&preparation.status==='review_required')return {status:'review_required',data:preparation.data,detect:next=>{setDetection({key:selectionKey,method:next});setPrepareRevision(v=>v+1)},confirm:async confirmation=>{await confirmCaseTemplateFields(clientId,JSON.parse(preparationPayload),confirmation);setDetection(null);setPrepareRevision(v=>v+1)},retry:()=>setPrepareRevision(v=>v+1)}
- if(prepareEligible&&!prepared)return preparation?.key===prepareKey&&preparation.status==='error'?{status:'error',error:preparation.error,retry:()=>setPrepareRevision(v=>v+1)}:{status:'loading',preparing:true}
- return {...(!eligible?{status:'idle'}:result?.key===key?result:{status:'loading'}),retry:()=>setRevision(v=>v+1)}
+ const fieldDetection=prepareEligible&&preparation?.data&&preparation.data.template_id===selection?.template?.id&&preparation.data.version_id===selection?.version?.id?preparation.data:null
+ if(preparationReady&&preparation.data?.status==='review_required')return {status:'review_required',fieldDetection,detectionMethod,setDetectionMethod,retryPreparation:()=>setPrepareRevision(v=>v+1)}
+ if(prepareEligible&&!prepared)return preparation?.key===prepareKey&&preparation.status==='error'?{status:'error',error:preparation.error,fieldDetection,detectionMethod,setDetectionMethod,retry:()=>setPrepareRevision(v=>v+1)}:{status:'loading',preparing:true,fieldDetection,detectionMethod,setDetectionMethod,retryPreparation:()=>setPrepareRevision(v=>v+1)}
+ return {...(!eligible?{status:'idle'}:result?.key===key?result:{status:'loading'}),fieldDetection,detectionMethod,setDetectionMethod,retry:()=>setRevision(v=>v+1),retryPreparation:()=>setPrepareRevision(v=>v+1)}
 }
