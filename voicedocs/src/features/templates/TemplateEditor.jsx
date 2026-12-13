@@ -16,7 +16,7 @@ import RichTextEditor from '../../components/RichTextEditor'
 import VoiceDictation from '../../components/VoiceDictation'
 import WorkspaceActionButton from '../../components/WorkspaceActionButton'
 import DocumentContentTabs from '../../components/DocumentContentTabs'
-import { saveTemplateWorkspace, formatTemplateWorkspace, createTemplateRevision } from './templatesApi'
+import { saveTemplateWorkspace, formatTemplateWorkspace, createTemplateRevision, deleteTemplateVersion } from './templatesApi'
 import WorkspaceActivity from '../../components/WorkspaceActivity'
 import StorageStatus from '../../components/StorageStatus'
 import { getStorageStatus } from '../../components/storageStatusUtils'
@@ -318,6 +318,19 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
   const label=value=>String(value||'').replace(/[-_]/g,' ').replace(/\b\w/g,c=>c.toUpperCase())
   const scope=template.template_scope==='custom'?'Organization':'System'
   const canManage=admin&&template.template_scope==='custom'&&template.status!=='archived'
+  async function removeVersion(target){
+    if(!canManage||revisionPending.current||workspaceBusy||workspaceDirty)return
+    if(!window.confirm('Move version '+target.version_number+' to Trash? Existing case documents will be preserved.'))return
+    revisionPending.current=true;setCreatingRevision(true);setRevisionError('');setNotice('')
+    try{
+      await deleteTemplateVersion(template.id,target.id)
+      if(selected===target.id)setSelected(null)
+      if(versions.items.length===1&&page>1)setPage(page-1)
+      setNotice('Version moved to Trash.')
+      setRevision(v=>v+1)
+    }catch(err){setRevisionError(getApiErrorMessage(err))}
+    finally{revisionPending.current=false;setCreatingRevision(false)}
+  }
   const information=<section className="vt-info-card"><h3>Template information</h3><dl className="vt-info-list">{[['Scope',scope],['Legal category',label(template.legal_category)],['Case type',label(template.case_type)],['Document type',label(template.document_type)],['Template type',label(template.template_kind)],['Language',version?.language_code],['Jurisdiction',template.jurisdiction==='IN'?'India':template.jurisdiction]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'—'}</dd></div>)}</dl>{version&&<StorageStatus item={version}/>}</section>
   return <div className="vt-detail">
     <header className="vt-hero"><span className="vt-hero-icon"><FileText size={25}/></span><div className="vt-hero-copy"><small>{scope} template / {label(template.template_kind)}</small><h1>{template.name}</h1><div className="vt-summary-tags"><span className="vt-status" data-status={template.status}>{label(template.status)}</span><span>{label(template.legal_category)}{version?' · '+version.language_code.toUpperCase():''}</span></div></div>
@@ -326,7 +339,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
     </header>
     {notice&&<p role="status">{notice}</p>}
     {revisionError&&<p role="alert">{revisionError}</p>}
-    {creatingRevision&&<WorkspaceActivity title="Creating template revision" message="Creating an editable draft…"/>}
+    {creatingRevision&&<WorkspaceActivity title="Updating template versions" message="Processing request…"/>}
     <div className="vt-versionbar"><label>Filter versions by language <input maxLength={35} value={language} disabled={creatingRevision||workspaceBusy} onChange={e=>{if(confirmSwitch('Change language filter? Unsaved edits will be discarded.')){setLanguage(e.target.value);setPage(1);setSelected(null)}}} placeholder="All languages"/></label>
     {version&&<label>Document version <select value={version.id} disabled={creatingRevision||workspaceBusy} onChange={e=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(e.target.value)}}>
       {versions.items.map(v=><option key={v.id} value={v.id}>{v.language_code} · v{v.version_number} · {versionStatus(v)}</option>)}
@@ -341,6 +354,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
           <strong>Version {v.version_number} · {v.language_code}</strong>
           <span className="vt-status" data-status={v.activated_at?'activated':v.published_at?'published':v.review_status}>{versionStatus(v)}{template.status==='published'&&versions.latest_usable_versions?.[v.language_code]===v.version_number?' · Latest available':''}</span>
           <button type="button" disabled={creatingRevision||workspaceBusy||v.id===version?.id} onClick={()=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(v.id)}}>{v.id===version?.id?<><CheckCircle size={14}/> Viewing</>:'View version'}</button>
+          {canManage&&<button type="button" disabled={creatingRevision||workspaceBusy||workspaceDirty} onClick={()=>removeVersion(v)}>Delete version</button>}
         </div>
         <StorageStatus item={v}/>
         <p>Created: {versionDate(v.created_at)}{(v.activated_at||v.published_at)&&<> · Available since: {versionDate(v.activated_at||v.published_at)}</>}</p>
