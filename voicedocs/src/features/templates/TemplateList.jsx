@@ -39,7 +39,7 @@ export default function TemplateList({ admin }) {
   }, [scope, page, revision, admin, key, filters, languageValid])
   const current = result?.key === key ? result : null
   async function archive(template) {
-    if (!admin || template.template_scope!=='custom' || template.status==='archived' || busy || !window.confirm('Archive this custom template? Existing case documents will be preserved.')) return
+    if (!admin || template.template_scope!=='custom' || template.status==='archived' || busy || !window.confirm('Move this custom template to Trash? Existing case documents will be preserved.')) return
     setBusy(true)
     setActionError('')
     try {
