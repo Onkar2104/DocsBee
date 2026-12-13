@@ -14,7 +14,7 @@ export function useCaseTemplatePreview(clientId,caseValues,selection,enabled,det
    if(!prepareEligible)return
    const controller=new AbortController()
    prepareCaseTemplate(clientId,JSON.parse(preparationPayload),controller.signal)
-     .then(()=>{if(!controller.signal.aborted)setPreparation({key:prepareKey,status:'ready'})})
+     .then(data=>{if(!controller.signal.aborted)setPreparation({key:prepareKey,status:['ready','completed'].includes(data.status)?'ready':data.status==='review_required'?'review_required':'error',data,error:'Template preparation did not complete.'})})
      .catch(err=>{if(!controller.signal.aborted)setPreparation({key:prepareKey,status:'error',error:getApiErrorMessage(err)})})
    return()=>controller.abort()
  },[prepareEligible,clientId,preparationPayload,prepareKey])
@@ -44,6 +44,7 @@ export function useCaseTemplatePreview(clientId,caseValues,selection,enabled,det
    },400)
    return()=>{clearTimeout(timer);controller.abort()}
  },[eligible,clientId,payload,key])
+ if(prepareEligible&&!prepared&&preparation?.key===prepareKey&&preparation.status==='review_required')return {status:'review_required',data:preparation.data,retry:()=>setPrepareRevision(v=>v+1)}
  if(prepareEligible&&!prepared)return preparation?.key===prepareKey&&preparation.status==='error'?{status:'error',error:preparation.error,retry:()=>setPrepareRevision(v=>v+1)}:{status:'loading',preparing:true}
  return {...(!eligible?{status:'idle'}:result?.key===key?result:{status:'loading'}),retry:()=>setRevision(v=>v+1)}
 }
