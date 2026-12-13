@@ -87,13 +87,5 @@ export const prepareCaseTemplate = (clientId, payload, signal, method = 'ai') =>
 export const prepareSupportingTemplate = (caseId, payload, signal, method = 'ai') =>
   data(api.post(casePath(caseId) + '/supporting-documents/prepare', payload, {signal, params:{method}, timeout:360000}))
 
-export const confirmCaseTemplateFields = (clientId, caseData, confirmation, signal) =>
-  data(api.post(clientCasesPath(clientId) + '/template-confirm', {case_data:caseData, confirmation}, {signal, timeout:120000}))
-export const confirmSupportingTemplateFields = (caseId, confirmation, signal) =>
-  data(api.post(casePath(caseId) + '/supporting-documents/confirm', confirmation, {signal, timeout:120000}))
 
-export const detectWorkspaceFields = (id, payload) =>
-  data(api.post(templatePath(id) + '/workspace/field-detection', payload, { timeout: 30000 }))
-export const confirmWorkspaceFields = (id, payload) =>
-  data(api.post(templatePath(id) + '/workspace/field-confirmation', payload, { timeout: 30000 }))
 
