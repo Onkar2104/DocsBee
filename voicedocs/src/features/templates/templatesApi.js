@@ -91,3 +91,9 @@ export const confirmCaseTemplateFields = (clientId, caseData, confirmation, sign
   data(api.post(clientCasesPath(clientId) + '/template-confirm', {case_data:caseData, confirmation}, {signal, timeout:120000}))
 export const confirmSupportingTemplateFields = (caseId, confirmation, signal) =>
   data(api.post(casePath(caseId) + '/supporting-documents/confirm', confirmation, {signal, timeout:120000}))
+
+export const detectWorkspaceFields = (id, payload) =>
+  data(api.post(templatePath(id) + '/workspace/field-detection', payload, { timeout: 30000 }))
+export const confirmWorkspaceFields = (id, payload) =>
+  data(api.post(templatePath(id) + '/workspace/field-confirmation', payload, { timeout: 30000 }))
+
