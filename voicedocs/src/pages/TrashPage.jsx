@@ -9,16 +9,21 @@ import {
   fetchAllDeletedDocumentVersions, restoreDocumentVersion, permanentlyDeleteDocumentVersion,
 } from '../features/documents/documentsApi'
 import { fetchAudioTrash, restoreRecording, permanentlyDeleteRecording } from '../features/recordings/recordingsApi'
+import { useAuth } from '../context/useAuth'
+import { can } from '../features/clients/clientsApi'
+import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
+import { fetchTemplateTrash, restoreTemplate, restoreTemplateVersion } from '../features/templates/templatesApi'
 import './storageRedesign.css'
 
 const SECTIONS=[
   {id:'documents',label:'Documents',icon:FileText},
   {id:'audio',label:'Audio',icon:AudioLines},
   {id:'versions',label:'Version Trash',icon:Layers3},
+  {id:'templates',label:'Templates',icon:FileText},
 ]
 const PAGE_SIZE=10
 const typeFor=section=>section==='audio'?'audio recording':section==='versions'?'formatted version':'document'
-const nameFor=(item,section)=>section==='documents'?item.title:section==='audio'?item.file_name:'Formatted version '+item.version_number
+const nameFor=(item,section)=>section==='templates'?item.name+(item.kind==='version'?' · v'+item.version_number+' · '+item.language_code:''):section==='documents'?item.title:section==='audio'?item.file_name:'Formatted version '+item.version_number
 function formatDate(value){
   if(!value)return 'Recently deleted'
   const date=new Date(value)
@@ -35,6 +40,8 @@ function versionPage(result,page){
 }
 
 export default function TrashPage(){
+  const {user}=useAuth()
+  const templateAdmin=isOrganizationAdmin(user)&&can(user,'cases.view')
   const [section,setSection]=useState('documents'),[page,setPage]=useState(1),[query,setQuery]=useState('')
   const [data,setData]=useState(null),[counts,setCounts]=useState({}),[loading,setLoading]=useState(true)
   const [busyId,setBusyId]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[confirm,setConfirm]=useState(null)
@@ -53,6 +60,7 @@ export default function TrashPage(){
         fetchDocumentTrash(section==='documents'?page:1,PAGE_SIZE),
         fetchAudioTrash(section==='audio'?page:1,PAGE_SIZE),
         fetchAllDeletedDocumentVersions(),
+        ...(templateAdmin?[fetchTemplateTrash({page:section==='templates'?page:1,page_size:PAGE_SIZE})]:[]),
       ])
       if(!live.current||request.current!==id)return
       const nextCounts={}
@@ -62,6 +70,7 @@ export default function TrashPage(){
       }
       setCounts(nextCounts)
       const active=results[SECTIONS.findIndex(s=>s.id===section)]
+      if(!active)throw new Error('Trash category is unavailable.')
       if(active.status==='rejected')throw active.reason
       const next=section==='versions'?versionPage(active.value,page):active.value
       const max=Math.max(1,next.pagination.total_pages||1)
@@ -70,7 +79,7 @@ export default function TrashPage(){
       if(results.some(r=>r.status==='rejected'))setError('Some other Trash categories could not be loaded. Refresh to retry.')
     }catch(err){if(live.current&&request.current===id){setData(null);setError(getApiErrorMessage(err)||'Could not load Trash.')}}
     finally{if(live.current&&request.current===id)setLoading(false)}
-  },[section,page])
+  },[section,page,templateAdmin])
   useEffect(()=>{
     let cancelled=false
     Promise.resolve().then(()=>{if(!cancelled)return loadTrash()})
@@ -85,6 +94,10 @@ export default function TrashPage(){
     try{
       if(category==='documents')await (permanent?permanentlyDeleteDocument(item.id):restoreDocument(item.id))
       else if(category==='audio')await (permanent?permanentlyDeleteRecording(item.id):restoreRecording(item.id))
+      else if(category==='templates'){
+        if(permanent)throw new Error('Permanent template deletion is not available.')
+        await (item.kind==='version'?restoreTemplateVersion(item.template_id,item.id):restoreTemplate(item.template_id))
+      }
       else await (permanent?permanentlyDeleteDocumentVersion(item.document_id,item.id):restoreDocumentVersion(item.document_id,item.id))
       if(live.current){setNotice('“'+label+'” was '+(permanent?'permanently deleted.':'restored.'));await loadTrash()}
     }catch(err){if(live.current)setError(getApiErrorMessage(err)||'The requested Trash action failed.')}
@@ -100,16 +113,16 @@ export default function TrashPage(){
   const Icon=SECTIONS.find(s=>s.id===section).icon
   return <ClientsWorkspace title="Trash" contentClassName="fs-workspace">
     <header className="fs-heading"><div><h1>Trash</h1><p>Restore deleted items or permanently remove them.</p></div><button className="fs-icon" type="button" onClick={()=>void loadTrash()} disabled={loading||Boolean(busyId)} aria-label="Refresh Trash"><RefreshCw size={17}/></button></header>
-    <div className="fs-note fs-warning-note"><AlertTriangle size={19}/><div><strong>Items are automatically deleted after 30 days</strong><p>Scheduled cleanup applies when enabled. Permanent deletion also removes associated Google Drive backups. This action cannot be undone.</p></div></div>
+    <div className="fs-note fs-warning-note"><AlertTriangle size={19}/><div><strong>Items are automatically deleted after 30 days</strong><p>Scheduled cleanup applies when enabled. Template cleanup is not yet enabled. Permanent deletion also removes associated Google Drive backups. This action cannot be undone.</p></div></div>
     {error&&<p className="alert alert-error" role="alert">{error}</p>}
     {notice&&<p className="alert alert-success" role="status">{notice}</p>}
     <section className="fs-panel">
-      <nav className="fs-tabs" role="tablist" aria-label="Trash categories">{SECTIONS.map(({id,label,icon:TabIcon})=><button key={id} type="button" role="tab" aria-selected={section===id} disabled={Boolean(busyId)} onClick={()=>changeSection(id)}><TabIcon size={16}/>{label}<span className="fs-count">{counts[id]??'—'}</span></button>)}</nav>
+      <nav className="fs-tabs" role="tablist" aria-label="Trash categories">{SECTIONS.filter(s=>s.id!=='templates'||templateAdmin).map(({id,label,icon:TabIcon})=><button key={id} type="button" role="tab" aria-selected={section===id} disabled={Boolean(busyId)} onClick={()=>changeSection(id)}><TabIcon size={16}/>{label}<span className="fs-count">{counts[id]??'—'}</span></button>)}</nav>
       <div className="fs-filters"><label className="fs-search"><Search size={17}/><input type="search" aria-label="Search deleted items on this page" placeholder="Search deleted items…" value={query} onChange={e=>setQuery(e.target.value)}/></label></div><p className="fs-filter-note">Search applies to the current page.{section==='versions'&&' Version Trash shows up to the latest 500 records returned by the existing API.'}</p>
       {pending?<Loading/>:!current?<div className="fs-empty"><button className="fs-secondary" type="button" onClick={()=>void loadTrash()}>Retry</button></div>:<><div className="fs-trash-list">{visible.map(item=>{
         const label=nameFor(item,section),days=remaining(item)
-        return <article className="fs-trash-row" key={item.id}><span className="fs-symbol"><Icon size={19}/></span><div className="fs-trash-copy"><h3>{label}</h3>{section==='versions'&&<p>{item.document_title||'Document'} · {item.document_id}</p>}<p>Deleted {formatDate(item.deleted_at)}</p><span className={'fs-status '+(days!==null&&days<=3?'fs-danger-status':'fs-warning')}><Clock3 size={13}/>{days===null?'Auto-delete after 30 days':days+' day'+(days===1?'':'s')+' remaining'}</span>{item.drive_cleanup_pending&&<p className="fs-cleanup">Google Drive cleanup pending — retry permanent deletion after reconnecting Drive.</p>}</div><div className="fs-tools"><button className="fs-secondary" type="button" disabled={disabled} onClick={()=>setConfirm({item,category:section,permanent:false})}><RotateCcw size={15}/> Restore</button><button className="fs-danger" type="button" disabled={disabled} onClick={()=>setConfirm({item,category:section,permanent:true})}><Trash2 size={15}/> Delete permanently</button>{busyId===item.id&&<span role="status">Working…</span>}</div></article>
-      })}{!visible.length&&<div className="fs-empty"><span className="fs-symbol"><Trash2 size={24}/></span><h3>{items.length?'No matching items on this page':'No deleted items'}</h3><p>{items.length?'Change your search or navigate to another page.':'Deleted '+(section==='versions'?'formatted versions':section==='audio'?'audio recordings':'documents')+' will appear here.'}</p></div>}</div>
+        return <article className="fs-trash-row" key={item.id}><span className="fs-symbol"><Icon size={19}/></span><div className="fs-trash-copy"><h3>{label}</h3>{section==='versions'&&<p>{item.document_title||'Document'} · {item.document_id}</p>}<p>Deleted {formatDate(item.deleted_at)}</p><span className={'fs-status '+(days!==null&&days<=3?'fs-danger-status':'fs-warning')}><Clock3 size={13}/>{section==='templates'?'Retained for safe restoration':days===null?'Auto-delete after 30 days':days+' day'+(days===1?'':'s')+' remaining'}</span>{item.drive_cleanup_pending&&<p className="fs-cleanup">Google Drive cleanup pending — retry permanent deletion after reconnecting Drive.</p>}</div><div className="fs-tools"><button className="fs-secondary" type="button" disabled={disabled} onClick={()=>setConfirm({item,category:section,permanent:false})}><RotateCcw size={15}/> Restore</button>{section!=='templates'&&<button className="fs-danger" type="button" disabled={disabled} onClick={()=>setConfirm({item,category:section,permanent:true})}><Trash2 size={15}/> Delete permanently</button>}{busyId===item.id&&<span role="status">Working…</span>}</div></article>
+      })}{!visible.length&&<div className="fs-empty"><span className="fs-symbol"><Trash2 size={24}/></span><h3>{items.length?'No matching items on this page':'No deleted items'}</h3><p>{items.length?'Change your search or navigate to another page.':'Deleted '+(section==='templates'?'templates and template versions':section==='versions'?'formatted versions':section==='audio'?'audio recordings':'documents')+' will appear here.'}</p></div>}</div>
       <Pager profileLayout page={page} pagination={current.pagination} recordCount={items.length} disabled={disabled} change={changePage}/></>}
     </section>
     {confirm&&<StorageConfirm title={confirm.permanent?'Permanently delete item?':'Restore item?'} message={confirm.permanent?'Permanently delete '+typeFor(confirm.category)+' “'+nameFor(confirm.item,confirm.category)+'”? All DocsBee data and associated Google Drive files will be erased. This cannot be undone.':'Restore “'+nameFor(confirm.item,confirm.category)+'” to its original library?'} confirmLabel={confirm.permanent?'Delete permanently':'Restore'} danger={confirm.permanent} onCancel={()=>setConfirm(null)} onConfirm={()=>{const {item,category,permanent}=confirm;setConfirm(null);void runAction(item,category,permanent)}}/>}
