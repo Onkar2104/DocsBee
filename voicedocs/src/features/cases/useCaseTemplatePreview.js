@@ -7,10 +7,12 @@ export function useCaseTemplatePreview(clientId,caseValues,selection,enabled,det
  const [revision,setRevision]=useState(0)
  const [preparation,setPreparation]=useState(null)
  const [prepareRevision,setPrepareRevision]=useState(0)
- const [method,setMethod]=useState('local')
+ const [detection,setDetection]=useState(null)
  const preparationPayload=JSON.stringify({case_title:'Template preparation',case_type:caseValues.case_type?.trim()||'',legal_category:caseValues.legal_category||null,template:{template_id:selection?.template?.id,version_id:selection?.version?.id,document_language:selection?.version?.language_code}})
  const prepareEligible=Boolean(enabled&&clientId&&selection?.template?.id&&selection?.version?.id&&caseValues.case_type?.trim())
- const prepareKey=JSON.stringify([clientId,preparationPayload,prepareRevision,method])
+ const selectionKey=JSON.stringify([clientId,preparationPayload])
+ const method=detection?.key===selectionKey?detection.method:'local'
+ const prepareKey=JSON.stringify([selectionKey,prepareRevision,method])
  useEffect(()=>{
    if(!prepareEligible)return
    const controller=new AbortController()
@@ -45,7 +47,7 @@ export function useCaseTemplatePreview(clientId,caseValues,selection,enabled,det
    },400)
    return()=>{clearTimeout(timer);controller.abort()}
  },[eligible,clientId,payload,key])
- if(prepareEligible&&!prepared&&preparation?.key===prepareKey&&preparation.status==='review_required')return {status:'review_required',data:preparation.data,detect:next=>{setMethod(next);setPrepareRevision(v=>v+1)},confirm:async confirmation=>{await confirmCaseTemplateFields(clientId,JSON.parse(preparationPayload),confirmation);setPrepareRevision(v=>v+1)},retry:()=>setPrepareRevision(v=>v+1)}
+ if(prepareEligible&&!prepared&&preparation?.key===prepareKey&&preparation.status==='review_required')return {status:'review_required',data:preparation.data,detect:next=>{setDetection({key:selectionKey,method:next});setPrepareRevision(v=>v+1)},confirm:async confirmation=>{await confirmCaseTemplateFields(clientId,JSON.parse(preparationPayload),confirmation);setDetection(null);setPrepareRevision(v=>v+1)},retry:()=>setPrepareRevision(v=>v+1)}
  if(prepareEligible&&!prepared)return preparation?.key===prepareKey&&preparation.status==='error'?{status:'error',error:preparation.error,retry:()=>setPrepareRevision(v=>v+1)}:{status:'loading',preparing:true}
  return {...(!eligible?{status:'idle'}:result?.key===key?result:{status:'loading'}),retry:()=>setRevision(v=>v+1)}
 }
