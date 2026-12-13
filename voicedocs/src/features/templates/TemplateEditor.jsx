@@ -1,3 +1,5 @@
+import StorageConfirm from '../../components/StorageConfirm'
+import '../../pages/storageRedesign.css'
 import UnsavedChangesDialog from '../../components/UnsavedChangesDialog'
 import { useAuth } from '../../context/useAuth'
 import AIContentWarning from '../../components/formatting/AIContentWarning'
@@ -254,6 +256,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
   const [workspaceDirty,setWorkspaceDirty]=useState(false)
   const [workspaceBusy,setWorkspaceBusy]=useState(false)
   const [creatingRevision,setCreatingRevision]=useState(false)
+  const [deleteTarget,setDeleteTarget]=useState(null)
   const [revisionError,setRevisionError]=useState('')
   const revisionPending=useRef(false)
   const confirmSwitch=message=>!revisionPending.current&&!workspaceBusy&&(!workspaceDirty||window.confirm(message))
@@ -320,7 +323,6 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
   const canManage=admin&&template.template_scope==='custom'&&template.status!=='archived'
   async function removeVersion(target){
     if(!canManage||revisionPending.current||workspaceBusy||workspaceDirty)return
-    if(!window.confirm('Move version '+target.version_number+' to Trash? Existing case documents will be preserved.'))return
     revisionPending.current=true;setCreatingRevision(true);setRevisionError('');setNotice('')
     try{
       await deleteTemplateVersion(template.id,target.id)
@@ -354,7 +356,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
           <strong>Version {v.version_number} · {v.language_code}</strong>
           <span className="vt-status" data-status={v.activated_at?'activated':v.published_at?'published':v.review_status}>{versionStatus(v)}{template.status==='published'&&versions.latest_usable_versions?.[v.language_code]===v.version_number?' · Latest available':''}</span>
           <button type="button" disabled={creatingRevision||workspaceBusy||v.id===version?.id} onClick={()=>{if(confirmSwitch('Switch version? Unsaved edits will be discarded.'))setSelected(v.id)}}>{v.id===version?.id?<><CheckCircle size={14}/> Viewing</>:'View version'}</button>
-          {canManage&&<button type="button" disabled={creatingRevision||workspaceBusy||workspaceDirty} onClick={()=>removeVersion(v)}>Delete version</button>}
+          {canManage&&<button type="button" disabled={creatingRevision||workspaceBusy||workspaceDirty} onClick={()=>setDeleteTarget(v)}>Delete version</button>}
         </div>
         <StorageStatus item={v}/>
         <p>Created: {versionDate(v.created_at)}{(v.activated_at||v.published_at)&&<> · Available since: {versionDate(v.activated_at||v.published_at)}</>}</p>
@@ -362,5 +364,5 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
     
     {(workspaceBusy||creatingRevision)&&<p role="status">Finish the active operation before switching versions or leaving the workspace.</p>}
     <Pager profileLayout recordCount={versions.items.length} disabled={workspaceBusy||creatingRevision} page={page} pagination={versions.pagination} change={next=>{if(confirmSwitch('Change version page? Unsaved edits will be discarded.')){setSelected(null);setPage(next)}}}/>
-  </section></div>
+  </section>{deleteTarget&&<StorageConfirm title="Move version to Trash?" message={'Move version '+deleteTarget.version_number+' to Trash? Existing case documents will be preserved.'} confirmLabel="Move to Trash" danger onCancel={()=>setDeleteTarget(null)} onConfirm={()=>{const target=deleteTarget;setDeleteTarget(null);void removeVersion(target)}}/>}</div>
 }
