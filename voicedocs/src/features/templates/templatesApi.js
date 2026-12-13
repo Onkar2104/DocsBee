@@ -82,7 +82,12 @@ export const formatTemplateWorkspace = (id, original_content_html) =>
 export const createTemplateRevision = (id, versionId) =>
   data(api.post(versionPath(id, versionId) + '/revision'))
 
-export const prepareCaseTemplate = (clientId, payload, signal) =>
-  data(api.post(clientCasesPath(clientId) + '/template-prepare', payload, {signal, timeout:360000}))
-export const prepareSupportingTemplate = (caseId, payload, signal) =>
-  data(api.post(casePath(caseId) + '/supporting-documents/prepare', payload, {signal, timeout:360000}))
+export const prepareCaseTemplate = (clientId, payload, signal, method = 'local') =>
+  data(api.post(clientCasesPath(clientId) + '/template-prepare', payload, {signal, params:{method}, timeout:360000}))
+export const prepareSupportingTemplate = (caseId, payload, signal, method = 'local') =>
+  data(api.post(casePath(caseId) + '/supporting-documents/prepare', payload, {signal, params:{method}, timeout:360000}))
+
+export const confirmCaseTemplateFields = (clientId, caseData, confirmation, signal) =>
+  data(api.post(clientCasesPath(clientId) + '/template-confirm', {case_data:caseData, confirmation}, {signal, timeout:120000}))
+export const confirmSupportingTemplateFields = (caseId, confirmation, signal) =>
+  data(api.post(casePath(caseId) + '/supporting-documents/confirm', confirmation, {signal, timeout:120000}))
