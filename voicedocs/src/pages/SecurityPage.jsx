@@ -40,7 +40,7 @@ function SensitiveForm({kind,user,onComplete}){
       {!two&&<><PasswordField id="as-new" label="New password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy}/><PasswordField id="as-confirm" label="Confirm new password" value={confirm} onChange={e=>setConfirm(e.target.value)} autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy}/><PasswordGuide password={password} confirm={confirm}/></>}
       {needsCode&&<><p className="as-note">An email code is required. Your registered email address is {user.email}.</p><button className="secondary-button" type="button" disabled={busy||!current||remaining>0||!user.is_email_verified} onClick={sendCode}>{remaining?'Resend in '+remaining+'s':until?'Resend code':'Send verification code'}</button><OtpField id={'as-otp-'+kind} value={otp} onChange={setOtp} disabled={busy}/></>}
       <p className="as-note">For your security, completing this change signs out all sessions. Save any open work first.</p>
-      <button type="submit" className="primary-button as-submit" aria-busy={busy} disabled={busy||!current||(needsCode&&(!until||otp.length!==6))||(!two&&(password.length<8||password!==confirm))> {busy?'Please wait…':two?(user.is_two_factor_authenticated?'Verify and disable':'Verify and enable'):'Change password'}</button>
+      <button type="submit" className="primary-button as-submit" aria-busy={busy} disabled={busy||!current||(needsCode&&(!until||otp.length!==6))||(!two&&(password.length<8||password!==confirm))}> {busy?'Please wait…':two?(user.is_two_factor_authenticated?'Verify and disable':'Verify and enable'):'Change password'}</button>
     </form>
   </article>
 }
