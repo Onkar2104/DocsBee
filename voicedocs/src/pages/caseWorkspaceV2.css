@@ -225,3 +225,8 @@
 .vc-workspace .case-create-full .v7-template-step .v7-resizable-preview .case-template-preview:not(.legal-preview-expanded) .legal-paper-viewport{height:var(--preview-height,360px);max-height:none;overflow:auto}
 @media(min-width:1001px){.vc-workspace .case-create-full .v7-template-step:not(:has(.v2-template-toolbar)):has(.v2-template-preview){grid-template-columns:minmax(0,1fr) minmax(0,var(--preview-width,55%))}}
 @media(max-width:1000px){.vc-workspace .case-create-full .v7-edge-width,.vc-workspace .case-create-full .v7-edge-both{display:none}.vc-workspace .case-create-full .v7-edge-height{left:0}.vc-workspace .case-create-full .v7-template-step .v7-resizable-preview .case-template-preview:not(.legal-preview-expanded) .legal-paper-viewport{max-height:85dvh}}
+
+/* Keep all case wizard actions aligned, regardless of global button styles. */
+.vc-workspace .case-create-full .v2-wizard-footer{align-items:center}
+.vc-workspace .case-create-full .v2-wizard-footer>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;margin-block:0;padding:10px 16px;font-size:13px;line-height:20px;flex:0 1 auto}
+@media(max-width:560px){.vc-workspace .case-create-full .v2-wizard-footer>button{flex:1 1 auto}}
