@@ -68,6 +68,10 @@ export function getApiErrorMessage(error) {
     return 'The API request timed out. Please try again.'
   }
 
+  if (!axios.isAxiosError(error)) {
+    return error instanceof Error && error.message ? error.message : 'An unexpected error occurred.'
+  }
+
   if (!error.response) {
     return 'Unable to reach the DocsBee API. Check the backend URL and server status.'
   }
