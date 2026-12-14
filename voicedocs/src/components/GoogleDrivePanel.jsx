@@ -19,12 +19,15 @@ export default function GoogleDrivePanel({modern=false}) {
   const load = useCallback(async (fresh = false) => {
     setLoading(true)
     setError('')
+    let stage = 'Google Drive status'
     try {
       const connection = await fetchGoogleDriveStatus({ fresh })
       setStatus(connection)
       if (connection.connected && navigator.onLine) {
+        stage = 'Backup preferences'
         const preferences = await fetchUserPreferences({ fresh: true })
         if (preferences.automatic_backup_enabled) {
+          stage = 'Automatic backup'
           setBackupBusy(true)
           try {
             const result = await backupPendingFiles()
@@ -36,7 +39,7 @@ export default function GoogleDrivePanel({modern=false}) {
         }
       }
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError))
+      setError(`${stage}: ${getApiErrorMessage(requestError)}`)
     } finally {
       setLoading(false)
     }
@@ -44,7 +47,7 @@ export default function GoogleDrivePanel({modern=false}) {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    if (params.has('google_drive')) window.history.replaceState({}, '', window.location.pathname)
+    if (params.has('google_drive')) window.history.replaceState(window.history.state, '', window.location.pathname)
     Promise.resolve().then(() => load(params.has('google_drive')))
   }, [load])
 
@@ -67,7 +70,7 @@ export default function GoogleDrivePanel({modern=false}) {
       setBackupResult(await backupPendingFiles(true))
       setResultPage(1)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError))
+      setError(`Manual backup: ${getApiErrorMessage(requestError)}`)
     } finally {
       setBackupBusy(false)
     }
