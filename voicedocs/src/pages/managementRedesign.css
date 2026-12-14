@@ -136,3 +136,14 @@
 .mg-modal .fs-confirm button.fs-danger-solid{background:var(--db-red-solid,#b63838)!important;color:white!important;border-color:var(--db-focus,#b63838)!important}
 .mg-modal .fs-confirm button.fs-primary{background:var(--db-primary,#2447b7)!important;color:white!important;border-color:var(--db-focus,#2447b7)!important}
 @media(max-width:480px){.mg-modal .mg-section .mg-form-grid{grid-template-columns:minmax(0,1fr)}.mg-modal .mg-footer button{flex:1}}
+
+/* Organization profile: compact stacked fields, independent of settings cards. */
+.vc-workspace .mg-workspace .mg-card .mg-organization-details{grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.mg-workspace .mg-organization-form{display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0;margin:0;padding:0}
+.mg-workspace .mg-organization-form label{font-size:12px;font-weight:600;color:var(--mg-muted);margin:0}
+.mg-workspace .mg-organization-form input{width:100%;box-sizing:border-box;margin:0}
+.mg-workspace .mg-organization-form .da-note{margin:0;padding:8px 10px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.mg-workspace .mg-organization-form .settings-actions{display:flex;justify-content:flex-start;margin:4px 0 0;padding:0;border:0}
+.mg-workspace .mg-organization-form .save-button{width:auto;max-width:100%;min-height:40px;margin:0;white-space:normal}
+.vc-workspace .mg-workspace .mg-organization-details .profile-detail-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:5px;min-height:0;height:auto;margin:0;padding:12px 0 0;border:0;border-top:1px solid var(--mg-line)}
+.mg-workspace .mg-organization-details .profile-detail-card span{margin:0}
