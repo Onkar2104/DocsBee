@@ -1,3 +1,4 @@
+import PageBackButton from '../components/PageBackButton'
 import ThemeToggle from '../components/ThemeToggle'
 import { useCallback, useEffect, useState } from 'react'
 import { FileText, Plus, Search, RefreshCw, Trash2, Clock3, Files, Filter, X, PanelLeft, LayoutGrid, List } from 'lucide-react'
@@ -162,7 +163,7 @@ export default function DashboardPage() {
 
       <div className="vd-main">
       <header className="vd-topbar">
-        <div><button type="button" className="vd-icon-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} onClick={() => setCollapsed(current => !current)}><PanelLeft size={19}/></button><strong className="vd-crumb">Dashboard</strong></div>
+        <div><button type="button" className="vd-icon-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} onClick={() => setCollapsed(current => !current)}><PanelLeft size={19}/></button><PageBackButton/><strong className="vd-crumb">Dashboard</strong></div>
         <div><label className="vd-top-search"><Search size={17}/><input aria-label="Search documents from dashboard" value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} placeholder="Search documents" onKeyDown={event => { if (event.key === 'Enter') window.document.getElementById('vd-documents')?.scrollIntoView({behavior:'smooth',block:'start'}) }}/></label><ThemeToggle/><span className="vd-notification-slot" aria-hidden="true"/><Link className="vd-top-avatar" to="/profile" aria-label="Profile and settings">{(fullName || user?.email || 'U').split(/\s+/).slice(0,2).map(n=>n[0]?.toUpperCase()).join('')}</Link></div>
       </header>
       <section className="dashboard-content">

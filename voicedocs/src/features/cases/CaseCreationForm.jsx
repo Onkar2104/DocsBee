@@ -92,6 +92,12 @@ export default function CaseCreationForm({user,close,saved,initialClient=null,fu
   }catch(err){const message=getApiErrorMessage(err);const detail=err.response?.data?.detail;if(fullPage&&err.response?.status===422&&Array.isArray(detail)){const text=JSON.stringify(detail).toLowerCase();if(text.includes('client')){setWizardStep(1);setClientError('The selected client is no longer available. Select an accessible client.')}else if(text.includes('template_id')||text.includes('template')){setWizardStep(3);setError('The selected template is no longer eligible for this case. Change or remove the template and try again.')}else if(text.includes('case_title')||text.includes('case_type')||text.includes('filing_date')||text.includes('hearing')){setWizardStep(2);setFieldErrors({case_title:text.includes('case_title')?'Check the case title.':'',case_type:text.includes('case_type')?'Check the case type.':'',filing_date:text.includes('filing_date')?'Check the filing date.':'',next_hearing_date:text.includes('hearing')?'Next hearing date cannot precede filing date.':''})}else setError(message)}else setError(message+' If the request timed out, check the case list before retrying.')}finally{pending.current=false;setBusy(false)}
  }
  function clearPaymentError(field){setPaymentErrors(old=>({...old,[field]:undefined}));setError('')}
+ useEffect(()=>{
+   if(!fullPage)return
+   const guard=event=>{if(busy||((client||Object.keys(values).some(key=>key!=='status'&&values[key])||lawyers.length)&&!window.confirm('Leave case creation? Unsaved changes will be lost.')))event.preventDefault()}
+   window.addEventListener('docsbee:page-back',guard)
+   return()=>window.removeEventListener('docsbee:page-back',guard)
+ },[fullPage,busy,client,values,lawyers])
   const closeForm=()=>{if(!busy&&(!fullPage||(!client&&!values.case_title&&!lawyers.length)||window.confirm('Leave case creation? Unsaved changes will be lost.')))close()}
  const stepLabels=['Client information','Case information','Case template','Payment details']
  const step=fullPage?wizardStep-1:0
