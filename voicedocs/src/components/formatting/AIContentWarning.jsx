@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import './AIContentWarning.css'
 
-export default function AIContentWarning({content,disabled=false}){
+export default function AIContentWarning({content,disabled=false,onVerify,verifiedContent}){
  const [reviewed,setReviewed]=useState(null)
- const verified=Boolean(content)&&reviewed===content
+ const verified=Boolean(content)&&(onVerify ? verifiedContent : reviewed)===content
  function verify(){
-  if(window.confirm('I confirm that I have reviewed this AI-generated content for accuracy, completeness and suitability for its intended use.'))setReviewed(content)
+  if(window.confirm('I confirm that I have reviewed this AI-generated content for accuracy, completeness and suitability for its intended use.')){setReviewed(content);onVerify?.(content)}
  }
  return <aside role="note" className={'ai-content-warning'+(verified?' is-reviewed':'')}>
   {verified?<ShieldCheck size={20} aria-hidden="true"/>:<ShieldAlert size={20} aria-hidden="true"/>}
