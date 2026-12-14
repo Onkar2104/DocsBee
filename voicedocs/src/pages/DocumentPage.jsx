@@ -7,7 +7,7 @@ import './documentEditorV2.css'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle, PanelLeft, PanelRight, Settings2, Cloud, CheckCircle } from 'lucide-react'
-import { Link, useNavigate, useParams, useBlocker, useLocation } from 'react-router-dom'
+import { useNavigate, useParams, useBlocker, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
@@ -45,6 +45,14 @@ export default function DocumentPage() {
   const [voiceActive,setVoiceActive]=useState(false)
   const navigate = useNavigate()
   const location = useLocation()
+  // React Router's history index excludes entries outside this app.
+  function goBack() {
+    if (Number.isInteger(window.history.state?.idx) && window.history.state.idx > 0) {
+      navigate(-1)
+    } else {
+      navigate(document?.case_id ? `/cases/${document.case_id}` : '/documents', { replace: true })
+    }
+  }
   const autoFormatRef = useRef(null)
   const saveInFlightRef = useRef(false)
   const { user } = useAuth()
@@ -728,7 +736,7 @@ export default function DocumentPage() {
         <div className="document-editor-card">
           {document && !isNewDocument && (associationLocked || document.case_title) && <p className="editor-hint">{document.is_primary_case_document ? 'Primary document · Protected' : isTemplateDocument ? 'Supporting document' : document.source_type === 'blank_case' ? 'Blank case document' : 'Case document'}{document.document_language ? ' · ' + document.document_language.toUpperCase() : ''}{document.case_title ? ' · ' + document.case_title : ''}{associationLocked ? ' · Case association locked' : ''}</p>}
           <p className="alert alert-error" role="alert">{error}</p>
-          <Link className="back-link" to="/"><ArrowLeft size={16} /> Back to documents</Link>
+          <button type="button" className="back-link" onClick={goBack}><ArrowLeft size={16} /> Back</button>
         </div>
       </main>
     )
@@ -739,7 +747,7 @@ export default function DocumentPage() {
       <main className="document-page-shell workspace-with-sidebar">
         <WorkspaceSidebar dashboard/>
         <section className="document-page-content">
-          <div className="document-editor-card"><p className="alert alert-error">The document could not be opened. Please return to your documents and try again.</p><Link className="back-link" to="/documents"><ArrowLeft size={16} /> Back to documents</Link></div>
+          <div className="document-editor-card"><p className="alert alert-error">The document could not be opened. Please return to your documents and try again.</p><button type="button" className="back-link" onClick={goBack}><ArrowLeft size={16} /> Back</button></div>
         </section>
       </main>
     )
@@ -761,7 +769,7 @@ export default function DocumentPage() {
           <header className="de-header">
             <div className="de-heading">
               <button className="icon-button de-nav-toggle" type="button" onClick={()=>setNavExpanded(v=>!v)} aria-expanded={navExpanded} aria-label={navExpanded?'Collapse sidebar':'Expand sidebar'}><PanelLeft size={19}/></button>
-              <Link className="legal-back-link" to={document.case_id?'/cases/'+document.case_id:'/documents'} aria-label="Back"><ArrowLeft size={20}/></Link>
+              <button type="button" className="legal-back-link" onClick={goBack} aria-label="Back"><ArrowLeft size={20}/></button>
               <div className="de-title">
                 {canEdit?<form id="document-editor-form" onSubmit={handleSave}><input id="edit-document-title" aria-label="Document title (required)" value={title} onChange={event=>setTitle(event.target.value)} maxLength={255} required placeholder="Enter document title" disabled={editorBusy}/></form>:<h1>{document.title}</h1>}
                 <div className="de-save-state" role="status">{!canEdit?<><FileText size={13}/> View only</>:isSaving?<><LoaderCircle className="app-loading-spinner" size={13}/> Saving…</>:dirty?<><Clock3 size={13}/> {isNewDocument?'Not yet created':'Unsaved changes'}</>:<><CheckCircle size={13}/> Saved</>}<span>· {document.is_primary_case_document?'Primary case document · Protected':isTemplateDocument?'Template document':'Document'}</span></div>
