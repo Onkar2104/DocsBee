@@ -120,7 +120,9 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
   useEffect(()=>{
     if(!dirty&&!busy&&!dictating)return
     const warn=event=>{event.preventDefault();event.returnValue=''}
-    window.addEventListener('beforeunload',warn)
+    const backGuard = event => event.preventDefault()
+    window.addEventListener('docsbee:page-back', backGuard)
+    window.addEventListener('beforeunload', warn)
     return ()=>window.removeEventListener('beforeunload',warn)
   },[dirty,busy,dictating,formatting])
   const blocker=useBlocker(({currentLocation,nextLocation})=>editable&&(dirty||busy||dictating)&&(currentLocation.pathname!==nextLocation.pathname||currentLocation.search!==nextLocation.search))
@@ -267,7 +269,9 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
       const link=event.target instanceof Element?event.target.closest('a[href]'):null
       if(link&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey&&link.target!=='_blank'&&!link.hasAttribute('download')&&link.href!==window.location.href){event.preventDefault();event.stopPropagation()}
     }
-    window.addEventListener('beforeunload',warn)
+    const backGuard = event => event.preventDefault()
+    window.addEventListener('docsbee:page-back', backGuard)
+    window.addEventListener('beforeunload', warn)
     document.addEventListener('click',guard,true)
     return()=>{window.removeEventListener('docsbee:page-back',backGuard);window.removeEventListener('beforeunload',warn);document.removeEventListener('click',guard,true)}
   },[creatingRevision])
