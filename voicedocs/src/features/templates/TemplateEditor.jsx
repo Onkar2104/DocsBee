@@ -269,7 +269,7 @@ export default function TemplateEditor({templateId,admin,editMode,librarySearch}
     }
     window.addEventListener('beforeunload',warn)
     document.addEventListener('click',guard,true)
-    return()=>{window.removeEventListener('beforeunload',warn);document.removeEventListener('click',guard,true)}
+    return()=>{window.removeEventListener('docsbee:page-back',backGuard);window.removeEventListener('beforeunload',warn);document.removeEventListener('click',guard,true)}
   },[creatingRevision])
   const [language,setLanguage]=useState('')
   const key=JSON.stringify([templateId,admin,page,revision,language])

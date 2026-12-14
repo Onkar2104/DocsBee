@@ -177,8 +177,8 @@ export default function ProfilePage() {
               <article className="profile-detail-card"><span>Email verification</span><strong>{profileUser?.is_email_verified ? 'Verified' : 'Not verified'}</strong>{profileUser?.is_email_verified===false&&<button type="button" className="primary-button" onClick={()=>setVerifyEmailOpen(true)}>Verify email</button>}</article>
               <Detail label="Contact verification" value={profileUser?.is_contact_verified ? 'Verified' : 'Not verified'} />
             </div></section>
-            <section className="mg-card"><header><span className="mg-symbol"><Building2 size={21}/></span><h2>Organization details</h2></header><div className="profile-details-grid">
-              {canRenameOrganization ? <form className="settings-card profile-language-settings" onSubmit={handleRenameOrganization}>
+            <section className="mg-card mg-organization-card"><header><span className="mg-symbol"><Building2 size={21}/></span><h2>Organization details</h2></header><div className="profile-details-grid mg-organization-details">
+              {canRenameOrganization ? <form className="mg-organization-form" onSubmit={handleRenameOrganization}>
                 <label htmlFor="organization-name">Organization name</label>
                 <input id="organization-name" value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required minLength={3} maxLength={150} autoComplete="organization" />
                 <p className="da-note" role="status" aria-live="polite">{organizationNameStatus.message}</p>

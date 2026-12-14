@@ -53,8 +53,10 @@ export default function TemplateCreateForm({backTo='/templates'}) {
       if(!link||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||link.target==='_blank'||link.hasAttribute('download'))return
       if(busy||!window.confirm('Leave template creation? Unsaved information will be discarded.')){e.preventDefault();e.stopPropagation()}
     }
+    const backGuard=e=>{if(busy||!window.confirm('Leave template creation? Unsaved information will be discarded.'))e.preventDefault()}
+    window.addEventListener('docsbee:page-back',backGuard)
     window.addEventListener('beforeunload',warn);document.addEventListener('click',guard,true)
-    return()=>{window.removeEventListener('beforeunload',warn);document.removeEventListener('click',guard,true)}
+    return()=>{window.removeEventListener('docsbee:page-back',backGuard);window.removeEventListener('beforeunload',warn);document.removeEventListener('click',guard,true)}
   },[dirty,busy])
   return <div className="vt-create">
     <header className="vt-heading"><h1>Create template</h1><p>Create a reusable organization template for your legal cases.</p></header>

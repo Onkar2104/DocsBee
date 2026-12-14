@@ -3,7 +3,7 @@ import { Link,useNavigate } from 'react-router-dom'
 import { ShieldCheck,KeyRound,Monitor,History,Bell,LockKeyhole,LogOut,RefreshCw } from 'lucide-react'
 import ClientsWorkspace from '../features/clients/ClientsWorkspace'
 import { useAuth } from '../context/useAuth'
-import { PasswordField,PasswordGuide,OtpField,AuthSubmit,AuthAlerts } from '../components/AuthLayout'
+import { PasswordField,PasswordGuide,OtpField,AuthAlerts } from '../components/AuthLayout'
 import StorageConfirm from '../components/StorageConfirm'
 import { authErrorMessage } from '../lib/authValidation'
 import { requestSecurityCode,changePassword,changeTwoFactor,fetchSessions,revokeSession,revokeOthers,revokeAll,fetchSecurityActivity,fetchSecurityPreferences,updateSecurityPreferences,securityEventLabel } from '../features/current-user/securityApi'
@@ -40,7 +40,7 @@ function SensitiveForm({kind,user,onComplete}){
       {!two&&<><PasswordField id="as-new" label="New password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy}/><PasswordField id="as-confirm" label="Confirm new password" value={confirm} onChange={e=>setConfirm(e.target.value)} autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy}/><PasswordGuide password={password} confirm={confirm}/></>}
       {needsCode&&<><p className="as-note">An email code is required. Your registered email address is {user.email}.</p><button className="secondary-button" type="button" disabled={busy||!current||remaining>0||!user.is_email_verified} onClick={sendCode}>{remaining?'Resend in '+remaining+'s':until?'Resend code':'Send verification code'}</button><OtpField id={'as-otp-'+kind} value={otp} onChange={setOtp} disabled={busy}/></>}
       <p className="as-note">For your security, completing this change signs out all sessions. Save any open work first.</p>
-      <AuthSubmit busy={busy} disabled={!current||(needsCode&&(!until||otp.length!==6))||(!two&&(password.length<8||password!==confirm))}>{two?(user.is_two_factor_authenticated?'Verify and disable':'Verify and enable'):'Change password'}</AuthSubmit>
+      <button type="submit" className="primary-button as-submit" aria-busy={busy} disabled={busy||!current||(needsCode&&(!until||otp.length!==6))||(!two&&(password.length<8||password!==confirm))}> {busy?'Please wait…':two?(user.is_two_factor_authenticated?'Verify and disable':'Verify and enable'):'Change password'}</button>
     </form>
   </article>
 }

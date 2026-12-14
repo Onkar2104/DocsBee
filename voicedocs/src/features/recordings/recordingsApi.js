@@ -1,4 +1,4 @@
-import { api, readJson } from '../../lib/api'
+import { api, readJson, getReadSessionKey } from '../../lib/api'
 
 export async function connectGoogleDrive() {
   const response = await api.get('/google-drive/connect')
@@ -77,14 +77,14 @@ let queuedManual = null
 export async function backupPendingFiles(manual = false) {
   // Serialize only within the current authenticated session. A queued manual
   // request must not run with credentials belonging to a different login.
-  const token = window.localStorage.getItem('voicedocs_access_token')
+  const token = getReadSessionKey()
   if (!token) throw new Error('Sign in before backing up files.')
   if (activeBackup?.token === token) {
     if (!manual || activeBackup.manual) return activeBackup.promise
     if (queuedManual?.token === token) return queuedManual.promise
     const queued = { token }
     queued.promise = activeBackup.promise.catch(() => null).then(() => {
-      if (window.localStorage.getItem('voicedocs_access_token') !== token) {
+      if (getReadSessionKey() !== token) {
         throw new Error('The login session changed. Retry the backup.')
       }
       return backupPendingFiles(true)
@@ -95,7 +95,7 @@ export async function backupPendingFiles(manual = false) {
   const job = { token, manual }
   job.promise = api.post('/google-drive/backup-pending', {}, { timeout: 120000, params: { manual } })
     .then((response) => {
-      if (window.localStorage.getItem('voicedocs_access_token') === token) {
+      if (getReadSessionKey() === token) {
         window.dispatchEvent(new CustomEvent('voicedocs:backup-result', { detail: response.data }))
         window.dispatchEvent(new CustomEvent('voicedocs:backup-completed', { detail: response.data }))
       }
