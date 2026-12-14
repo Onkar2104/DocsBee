@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Mail, MessageCircle, ChevronDown, X } from 'lucide-react'
+import { Mail, MessageCircle, ChevronDown } from 'lucide-react'
 import { api, getApiErrorMessage } from '../../lib/api'
 import { Pager, Loading } from '../clients/ClientControls'
 
@@ -42,15 +42,10 @@ export default function ReminderConsent({clientId,archived}){
       <button type="button" className="vp-switch" role="switch" aria-label={channelName(c.channel)+' reminders'} aria-checked={Boolean(c.granted)} disabled={busy||loading||Boolean(error)||Boolean(draft)||(!c.granted&&(archived||!c.recipient))} onClick={()=>open(c,!c.granted)}><span/></button>
     </article>
   })}</div>}
+  {draft&&<section className="vp-consent-inline" aria-label="Confirm reminder preference"><h3>{draft.granted?'Enable':'Disable'} {channelName(draft.channel)} reminders</h3><form onSubmit={save}><label>Source / evidence of client choice<textarea required maxLength={1000} disabled={busy} value={draft.evidence} onChange={e=>setDraft(d=>({...d,evidence:e.target.value}))} placeholder="How and when the client communicated this choice"/></label><label className="vp-confirm-check"><input type="checkbox" checked={draft.confirmed} disabled={busy} onChange={e=>setDraft(d=>({...d,confirmed:e.target.checked}))}/> I confirm the client communicated this choice.</label>{saveError&&<p role="alert">{saveError}</p>}<footer className="payment-actions"><button type="button" disabled={busy} onClick={()=>setDraft(null)}>Cancel</button><button className="payment-primary" type="submit" disabled={busy||!draft.confirmed||!draft.evidence.trim()}>{busy?'Saving…':'Save preference'}</button></footer></form></section>}
   <p className="vp-note">Change a preference only when the client has communicated their choice. Enabling a channel does not send a reminder or verify contact ownership. Select Off to record an explicit withdrawal even if reminders are already off.</p>
   <header className="vp-heading vp-history-heading"><h2>Consent history</h2><button type="button" className="vp-history-toggle" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?'Hide history':'Show history'} <ChevronDown size={16}/></button></header>
   {expanded&&(loading?<Loading/>:!error&&history?<><div className="vp-records">{history.items.map(x=><article className="vp-consent-history" key={x.id}><div className="vp-heading"><strong>{channelName(x.channel)} reminders</strong><span className={'vp-status '+(x.granted?'vp-green':'vp-gray')}>{x.granted?'Enabled':'Disabled'}</span></div><small>{x.recipient||'No contact'} · {new Date(x.created_at).toLocaleString('en-IN')}</small><p>{x.evidence}</p><small>Recorded by administrator: {x.actor_id}</small></article>)}{!history.items.length&&<p className="vp-empty">No consent records.</p>}</div><Pager profileLayout recordCount={history.items.length} disabled={busy} page={page} pagination={history.pagination} change={v=>{if(!busy)setPage(v)}}/></>:null)}
-  {draft&&<div className="cm-modal payment-modal vp-consent-modal"><section role="dialog" aria-modal="true" aria-label="Confirm reminder preference"><header className="vp-heading"><div><h2>Turn {draft.granted?'on':'off'} {channelName(draft.channel)} reminders?</h2><p>Confirm the client's actual preference.</p></div><button type="button" aria-label="Close" disabled={busy} onClick={()=>setDraft(null)}><X size={18}/></button></header><form onSubmit={save}>
-    <p>Contact: {draft.recipient||'Unavailable'}</p>
-    <label>Source / evidence of client choice<textarea required maxLength={1000} disabled={busy} value={draft.evidence} onChange={e=>setDraft(d=>({...d,evidence:e.target.value}))} placeholder="How and when the client communicated this choice"/></label>
-    <label className="vp-confirm-check"><input type="checkbox" checked={draft.confirmed} disabled={busy} onChange={e=>setDraft(d=>({...d,confirmed:e.target.checked}))}/> I confirm the client communicated this choice.</label>
-    {saveError&&<p role="alert">{saveError}</p>}
-    <footer className="payment-actions payment-dialog-footer"><button type="button" disabled={busy} onClick={()=>setDraft(null)}>Cancel</button><button className="payment-primary" type="submit" disabled={busy||!draft.confirmed||!draft.evidence.trim()}>{busy?'Saving…':'Confirm change'}</button></footer>
-  </form></section></div>}
+
  </section>
 }
