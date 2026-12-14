@@ -77,12 +77,24 @@ export const saveTemplateWorkspace = (id, payload) =>
   data(api.put(templatePath(id) + '/workspace', payload, { timeout: 150000 }))
 
 export const formatTemplateWorkspace = (id, original_content_html) =>
-  data(api.post(templatePath(id) + '/format', { original_content_html }, { timeout: 180000 }))
+  data(api.post(templatePath(id) + '/format', { original_content_html, formatting_method: 'ai' }, { timeout: 180000 }))
 
 export const createTemplateRevision = (id, versionId) =>
   data(api.post(versionPath(id, versionId) + '/revision'))
 
-export const prepareCaseTemplate = (clientId, payload, signal) =>
-  data(api.post(clientCasesPath(clientId) + '/template-prepare', payload, {signal, timeout:360000}))
-export const prepareSupportingTemplate = (caseId, payload, signal) =>
-  data(api.post(casePath(caseId) + '/supporting-documents/prepare', payload, {signal, timeout:360000}))
+export const prepareCaseTemplate = (clientId, payload, signal, method = 'ai') =>
+  data(api.post(clientCasesPath(clientId) + '/template-prepare', payload, {signal, params:{method}, timeout:360000}))
+export const prepareSupportingTemplate = (caseId, payload, signal, method = 'ai') =>
+  data(api.post(casePath(caseId) + '/supporting-documents/prepare', payload, {signal, params:{method}, timeout:360000}))
+
+
+
+
+export const deleteTemplateVersion = (id, versionId) => data(api.delete(versionPath(id, versionId)))
+export const restoreTemplate = id => data(api.post(templatePath(id) + '/restore'))
+export const restoreTemplateVersion = (id, versionId) => data(api.post(versionPath(id, versionId) + '/restore'))
+export const fetchTemplateTrash = ({page = 1, page_size = 10, signal} = {}) =>
+  data(api.get('/templates/trash', {params: {page, page_size}, signal}))
+
+export const permanentlyDeleteTemplate = id => api.delete(templatePath(id) + '/permanent')
+export const permanentlyDeleteTemplateVersion = (id, versionId) => api.delete(versionPath(id, versionId) + '/permanent')

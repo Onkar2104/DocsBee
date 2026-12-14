@@ -1,3 +1,4 @@
+import UnsavedChangesDialog from '../components/UnsavedChangesDialog'
 import AIContentWarning from '../components/formatting/AIContentWarning'
 import ThemeToggle from '../components/ThemeToggle'
 import '../components/legal-workspace.css'
@@ -6,7 +7,7 @@ import './documentEditorV2.css'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Clock3, Download, FileText, Save, Trash2, Sparkles, History, RotateCcw, ExternalLink, Archive, X, LoaderCircle, PanelLeft, PanelRight, Settings2, Cloud, CheckCircle } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useBlocker, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import VoiceDictation from '../components/VoiceDictation'
 import RichTextEditor from '../components/RichTextEditor'
@@ -43,6 +44,9 @@ export default function DocumentPage() {
   const [navExpanded,setNavExpanded]=useState(()=>window.matchMedia('(min-width: 1001px)').matches)
   const [voiceActive,setVoiceActive]=useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
+  const autoFormatRef = useRef(null)
+  const saveInFlightRef = useRef(false)
   const { user } = useAuth()
   const [association, setAssociation] = useState(() => {
     const params = new URLSearchParams(window.location.search)
@@ -52,6 +56,10 @@ export default function DocumentPage() {
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [formattedContent, setFormattedContent] = useState('')
+  const [verifiedContent, setVerifiedContent] = useState(null)
+  const [requiresVerification, setRequiresVerification] = useState(false)
+  const [inlineWarning, setInlineWarning] = useState('')
+  const [formatErrorMessage, setFormatErrorMessage] = useState('')
   const [versions, setVersions] = useState([])
   const [deletedVersions, setDeletedVersions] = useState([])
   const [isVersionTrashOpen, setIsVersionTrashOpen] = useState(false)
@@ -129,6 +137,12 @@ export default function DocumentPage() {
   const canDelete = !isNewDocument && !document?.is_primary_case_document && (document?.can_delete ?? canManage)
   const selectedIsPreserved = versions.some(v => v.id === selectedVersionId && v.version_source === 'pre_template_refresh')
   const associationLocked = !isNewDocument && (isTemplateDocument || document?.source_type === 'blank_case')
+
+  async function refreshCaseDocumentInPlace() {
+    const refreshed = await fetchDocument(documentId)
+    setDocument(refreshed)
+    setContent(refreshed.content || '')
+  }
 
   const loadDocument = useCallback(async () => {
     setIsLoading(true)
@@ -288,9 +302,13 @@ export default function DocumentPage() {
     return backupPending
   }
 
-  async function handleSave(event) {
-    event.preventDefault()
-    if (!canEdit || editorBusy || voiceActive || (activeTab==='formatted'&&(!selectedVersionId||!isFormattedContentDirty))) return
+  async function handleSave(event, { forFormatting = false } = {}) {
+    event?.preventDefault()
+    if (!canEdit || saveInFlightRef.current || editorBusy || voiceActive || (!forFormatting && activeTab==='formatted'&&(!isFormattedContentDirty))) return
+    if (!forFormatting && activeTab === 'formatted' && requiresVerification) {
+      setInlineWarning('Please click Verify and review the formatted content before saving.')
+      return
+    }
     if (!title.trim()) {
       setError('Document title cannot be empty.')
       return
@@ -300,51 +318,56 @@ export default function DocumentPage() {
       return
     }
     const createCase = Boolean(isNewDocument && association.client_id && !association.case_id && formattingMode === 'legal' && can(user, 'clients.view') && can(user, 'cases.create') && can(user, 'cases.view') && window.confirm('Create a new case for this client using the selected legal category and document type? Cancel saves the document against the client only.'))
+    saveInFlightRef.current = true
     setIsSaving(true)
     setError('')
     setNotice('')
     try {
-      if (!isNewDocument && activeTab === 'formatted' && selectedVersionId) {
-        const updatedOriginal = await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
-        setDocument(updatedOriginal)
-        const audioBackupPending = await savePendingRecordings(updatedOriginal.id)
-        const savedVersion = isTemplateDocument || selectedIsPreserved
+      if (!forFormatting && !isNewDocument && activeTab === 'formatted' && (selectedVersionId || isFormattedContentDirty)) {
+        if (originalContentDirty) {
+          const updatedOriginal = await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
+          setDocument(updatedOriginal)
+        }
+        const audioBackupPending = await savePendingRecordings(documentId)
+        const savedVersion = !selectedVersionId || isTemplateDocument || selectedIsPreserved
           ? await createDocumentVersion(documentId, formattedContent)
           : await replaceDocumentVersion(documentId, selectedVersionId, formattedContent)
         setFormattedContent(savedVersion.content_html || formattedContent)
         setIsFormattedContentDirty(false)
         setSelectedVersionId(savedVersion.id)
-        const versionData = await fetchDocumentVersions(documentId)
-        setVersions(versionData.items || [])
+        setDocument(current => ({...current, active_format_version_id: savedVersion.id}))
+        setVersions(current => [{...current.find(item => item.id === savedVersion.id), ...savedVersion, version_source: 'manual_save', storage_status: undefined}, ...current.filter(item => item.id !== savedVersion.id)].sort((a,b) => b.version_number-a.version_number))
         setNotice(savedVersion.backup_status === 'backed_up' && !audioBackupPending
           ? 'Formatted version saved and backed up to Google Drive.'
           : 'Formatted version saved in DocsBee. A Google Drive backup is pending.')
-        return
+        return true
       }
       const updated = isNewDocument
         ? await createDocument({ title: title.trim(), content, ...legalMetadata, create_case: createCase, ...(user?.account_id && ((user.role?.is_system_role && user.role?.name?.toLowerCase() === 'admin') || user.permission_codes?.includes('clients.view')) ? association : {}) })
-        : await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata })
+        : originalContentDirty ? await updateDocument(documentId, { title: title.trim(), content, ...legalMetadata }) : document
       setDocument(updated)
       setTitle(updated.title)
       setContent(updated.content)
       try {
         const audioPending = await savePendingRecordings(updated.id)
-        const refreshed = await fetchDocument(updated.id)
+        const refreshed = audioPending || pendingRecordings.length ? await fetchDocument(updated.id) : updated
         setDocument(refreshed)
-        setContent(refreshed.content || content)
         setNotice(refreshed.backup_status === 'backed_up' && refreshed.audio_backup_status !== 'not_backed_up' && !audioPending
           ? (isNewDocument ? 'Document and audio saved to Google Drive.' : 'Changes saved to Google Drive.')
           : 'Saved in DocsBee database. Google Drive backup is pending; use Back up to Google Drive when available.')
       } catch (audioError) {
         setError(audioError.response?.data?.detail || audioError.message || 'The document was saved, but audio upload failed. Your pending audio can be backed up later.')
       }
-      if (isNewDocument) {
+      if (isNewDocument && !forFormatting) {
         setIsDocumentTypePanelOpen(false)
+        allowNavigationRef.current = true
         navigate(`/documents/${updated.id}`, { replace: true })
       }
+      return forFormatting ? updated : true
     } catch (requestError) {
       setError(requestError.response?.data?.detail || 'Could not save your changes.')
     } finally {
+      saveInFlightRef.current = false
       setIsSaving(false)
     }
   }
@@ -357,53 +380,60 @@ export default function DocumentPage() {
     }))
   }
 
-  async function generateLegalDraft(legalDraftDetails = {}) {
+  async function generateLegalDraft(legalDraftDetails = {}, sourceDocument = document) {
     draftFinishedEventRef.current = false
     window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-started', {
-      detail: { documentId: document.id, title: title.trim() || document.title || 'Preparing legal document', progress: 60, message: 'Starting legal draft preparation…' },
+      detail: { documentId: sourceDocument.id, title: title.trim() || sourceDocument.title || 'Preparing legal document', progress: 60, message: 'Starting legal draft preparation…' },
     }))
-    // Keep the original narration unchanged. Intake answers are sent separately.
-    publishDraftProgress(62, 'Saving your original transcript…')
-    const updatedOriginal = await updateDocument(document.id, { title: title.trim(), content, ...legalMetadata })
-    setDocument(updatedOriginal)
-    setContent(updatedOriginal.content || content)
     publishDraftProgress(72, 'AI is preparing your document…')
     try {
-      const result = await formatDocument(document.id, {
+      const result = await formatDocument(sourceDocument.id, {
         ...legalMetadata,
         drafting_mode: !isTemplateDocument && formattingMode === 'legal' && documentMode === 'draft',
         document_mode: isTemplateDocument ? 'format' : documentMode,
         legal_draft_details: isTemplateDocument ? {} : legalDraftDetails,
       })
       publishDraftProgress(90, 'Applying document formatting…')
+      setVerifiedContent(null)
+      setRequiresVerification(true)
       setFormattedContent(result.content_html || '')
-      setIsFormattedContentDirty(false)
-      setSelectedVersionId(result.id)
-      publishDraftProgress(96, 'Saving the completed draft…')
-      const versionData = await fetchDocumentVersions(document.id)
-      setVersions(versionData.items || [])
+      setIsFormattedContentDirty(true)
+      setSelectedVersionId(null)
+      publishDraftProgress(96, 'Preparing the review…')
       setActiveTab('formatted')
       setIsDocumentTypePanelOpen(false)
-      const usedLocalFormatting = result.formatting_method === 'local'
-      if (usedLocalFormatting) setNotice('AI layout was unavailable or unsuitable. Saved a local formatting version with the original wording and existing rich layout preserved.')
-      publishDraftProgress(100, usedLocalFormatting ? 'Local formatting is ready.' : 'Your document is ready.')
-      const backupPending = result.backup_status !== 'backed_up'
+      setNotice('Review, verify and save the formatted document.')
+      publishDraftProgress(100, 'Your document is ready for review.')
+      const backupPending = false
       draftFinishedEventRef.current = true
       window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
-        detail: { documentId: document.id, title: title.trim() || document.title, status: 'ready', backupPending },
+        detail: { documentId: sourceDocument.id, title: title.trim() || sourceDocument.title, status: 'ready', backupPending },
       }))
     } catch (draftError) {
       draftFinishedEventRef.current = true
       window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
-        detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' },
+        detail: { documentId: sourceDocument.id, title: title.trim() || sourceDocument.title, status: 'failed' },
       }))
       throw draftError
     }
   }
 
   async function handleFormatDocument() {
-    if (!canEdit || editorBusy || voiceActive || !title.trim() || !document?.id || document.id === 'new') return
+    if (!canEdit || saveInFlightRef.current || editorBusy || voiceActive || !title.trim() || (!isNewDocument && !document?.id)) return
     if (isFormattedContentDirty && !window.confirm('Generate a new formatted version and discard unsaved changes in the selected draft?')) return
+    let sourceDocument = document
+    if (originalDirty) {
+      setInlineWarning('Saving original document before AI formatting…')
+      sourceDocument = await handleSave(undefined, { forFormatting: true })
+      if (!sourceDocument) { setInlineWarning('Could not save the original document. Please retry.'); return }
+      setInlineWarning('')
+      if (isNewDocument) {
+        allowNavigationRef.current = true
+        navigate(`/documents/${sourceDocument.id}`, { replace: true, state: { autoFormat: true } })
+        return
+      }
+    }
+    setFormatErrorMessage('')
     setIsFormatting(true); setActiveTab('formatted'); setError(''); setNotice(''); setLegalPreflight(null)
     draftFinishedEventRef.current = false
     publishDraftProgress(8, 'Checking document settings…')
@@ -412,24 +442,20 @@ export default function DocumentPage() {
     }))
     try {
       if (!legalSelectionIsValid) throw new Error('Select a legal category and document type before formatting.')
-      publishDraftProgress(18, 'Saving your original transcript…')
-      const savedOriginal = await updateDocument(document.id, { title: title.trim(), content, ...legalMetadata })
-      setDocument(savedOriginal); setContent(savedOriginal.content || content)
-      publishDraftProgress(32, 'Preparing attached audio…')
-      await savePendingRecordings(savedOriginal.id)
       publishDraftProgress(48, 'Checking required legal information…')
       if (!isTemplateDocument && formattingMode === 'legal' && documentMode === 'draft') {
-        const assessment = await checkLegalDraftCompleteness(document.id)
+        const assessment = await checkLegalDraftCompleteness(sourceDocument.id)
         publishDraftProgress(58, 'Completeness check finished…')
         if (assessment.status === 'needs_information') { window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-dismissed', { detail: { documentId: document.id } })); setLegalPreflight(assessment); setLegalPreflightAnswers({}); setIsLegalDetailsModalOpen(false); setNotice(''); return }
       }
-      await generateLegalDraft()
-    } catch (formatError) { if (!draftFinishedEventRef.current) window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', { detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' } })); setError(formatError.response?.data?.detail || formatError.message || 'Could not format this document. Please try again.') }
+      await generateLegalDraft({}, sourceDocument)
+    } catch (formatError) { if (!draftFinishedEventRef.current) window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', { detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' } })); setFormatErrorMessage(typeof formatError.response?.data?.detail === 'string' ? formatError.response.data.detail : 'Could not format this document. Please try again.') }
     finally { setIsFormatting(false); setDraftProgress(0) }
   }
 
   async function handleContinueLegalDraft(allowPlaceholders = false) {
     if (!legalPreflight || !document?.id) return
+    if (originalDirty) { setError('Save the original document before continuing legal drafting.'); return }
     setIsContinuingLegalDraft(true); setDraftProgress(12); setDraftProgressMessage('Preparing the details you supplied…'); setError('')
     try {
       const placeholderValues = {
@@ -484,7 +510,7 @@ export default function DocumentPage() {
     try {
       const selected = await fetchDocumentVersion(document.id, versionId)
       setSelectedVersionId(versionId)
-      setFormattedContent(selected.content_html || '')
+      setFormattedContent(selected.content_html || ''); setRequiresVerification(false); setInlineWarning('')
       setIsFormattedContentDirty(false)
       return true
     } catch (loadError) {
@@ -503,7 +529,7 @@ export default function DocumentPage() {
       // Browsing history is local to this editor; saving a version changes the active version.
       const selected = await fetchDocumentVersion(document.id, versionId)
       setSelectedVersionId(versionId)
-      setFormattedContent(selected.content_html || '')
+      setFormattedContent(selected.content_html || ''); setRequiresVerification(false); setInlineWarning('')
       setIsFormattedContentDirty(false)
       setNotice(`Loaded formatted version ${selected.version_number}.`)
       return true
@@ -630,7 +656,8 @@ export default function DocumentPage() {
   }
 
   async function handleDownload(format) {
-    if(activeTab==='formatted'&&!window.confirm('This formatted content has not been verified. Review its accuracy before use. Continue downloading?'))return
+    if(canEdit && dirty){setError('Save your changes before exporting the document.');return}
+    if(activeTab==='formatted' && canEdit && requiresVerification){setInlineWarning('Please verify the formatted content before exporting.');return}
     setDownloadFormat(format)
     setError('')
     setNotice('')
@@ -657,8 +684,34 @@ export default function DocumentPage() {
   }
 
   const editorBusy=isSaving||isFormatting||isContinuingLegalDraft||isSavingVersion||isBackingUp||isLoadingVersion||isRequestingAccess||Boolean(downloadFormat)
-  const dirty=Boolean(isNewDocument||title!==document?.title||content!==(document?.content||'')||isFormattedContentDirty||pendingRecordings.length||formattingMode!==(document?.formatting_mode||'general')||(formattingMode==='legal'&&(legalCategory!==(document?.legal_category||'')||legalDocumentType!==(document?.document_type||'')||jurisdiction!==document?.jurisdiction)))
-  function changeEditorTab(next){if(!voiceActive&&!editorBusy){setActiveTab(next);if(next==='formatted'&&!selectedVersionId)setEditorPanel('versions')}}
+  const originalContentDirty=Boolean(isNewDocument||title!==document?.title||content!==(document?.content||'')||formattingMode!==(document?.formatting_mode||'general')||(formattingMode==='legal'&&(legalCategory!==(document?.legal_category||'')||legalDocumentType!==(document?.document_type||'')||jurisdiction!==document?.jurisdiction)))
+  const originalDirty=originalContentDirty||pendingRecordings.length>0
+  const dirty=originalDirty||isFormattedContentDirty
+  const allowNavigationRef=useRef(false)
+  useEffect(()=>{allowNavigationRef.current=false},[documentId])
+  const blocker=useBlocker(({currentLocation,nextLocation})=>canEdit&&dirty&&!isLoading&&!allowNavigationRef.current&&(currentLocation.pathname!==nextLocation.pathname||currentLocation.search!==nextLocation.search))
+  useEffect(()=>{
+    if(!canEdit||!dirty||isLoading)return
+    const warn=event=>{event.preventDefault();event.returnValue=''}
+    window.addEventListener('beforeunload',warn)
+    return ()=>window.removeEventListener('beforeunload',warn)
+  },[canEdit,dirty,isLoading])
+  async function saveAndLeave(){
+    const saved=await handleSave()
+    if(saved&&blocker.state==='blocked')blocker.proceed()
+  }
+  useEffect(()=>{
+    if (!location.state?.autoFormat || isLoading || isNewDocument || !document || document.id !== documentId || editorBusy || !legalSelectionIsValid || autoFormatRef.current === documentId) return
+    autoFormatRef.current = documentId
+    void handleFormatDocument()
+    // The route state requests a single formatting run after the new document loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[location.state, isLoading, isNewDocument, document, documentId, editorBusy, legalSelectionIsValid])
+  function changeEditorTab(next){
+    if(voiceActive||editorBusy||next===activeTab)return
+    setActiveTab(next)
+    if(next==='formatted'&&!selectedVersionId&&!isFormattedContentDirty)setEditorPanel('versions')
+  }
 
   if (isLoading) {
     return (
@@ -693,7 +746,7 @@ export default function DocumentPage() {
   }
 
   return (
-    <main className={'document-page-shell workspace-with-sidebar de-shell vd-sidebar-theme '+(navExpanded?'de-nav-expanded':'vd-collapsed')}>
+    <main className={'document-page-shell workspace-with-sidebar de-shell vd-sidebar-theme '+(navExpanded?'de-nav-expanded':'vd-collapsed')}>{blocker.state==='blocked'&&<UnsavedChangesDialog busy={editorBusy} saveDisabled={isNewDocument} onSave={saveAndLeave} onStay={()=>blocker.reset()} onDiscard={()=>blocker.proceed()}/>} 
       <WorkspaceSidebar dashboard/>
 
       <section className="document-page-content">
@@ -714,7 +767,7 @@ export default function DocumentPage() {
                 <div className="de-save-state" role="status">{!canEdit?<><FileText size={13}/> View only</>:isSaving?<><LoaderCircle className="app-loading-spinner" size={13}/> Saving…</>:dirty?<><Clock3 size={13}/> {isNewDocument?'Not yet created':'Unsaved changes'}</>:<><CheckCircle size={13}/> Saved</>}<span>· {document.is_primary_case_document?'Primary case document · Protected':isTemplateDocument?'Template document':'Document'}</span></div>
               </div>
             </div>
-            <div className="document-toolbar-actions"><ThemeToggle/>
+            <div className="de-header-actions"><ThemeToggle/>
               {!isNewDocument && document.drive_web_view_link && (
                 <a className="icon-button" href={document.drive_web_view_link} target="_blank" rel="noreferrer" title="Open in Google Drive" aria-label="Open in Google Drive"><ExternalLink size={17} /></a>
               )}
@@ -722,7 +775,7 @@ export default function DocumentPage() {
                 <button className="de-action de-format" type="button" onClick={handleFormatDocument} disabled={editorBusy||voiceActive||!title.trim()||!content.trim()||!legalSelectionIsValid}><Sparkles size={17}/>{isTemplateDocument?'Improve document':formattingMode==='legal'?'Draft legal document':'Format document'}</button>
               )}
               {canEdit && (
-                <button className="de-action de-save" type="submit" form="document-editor-form" disabled={editorBusy||voiceActive||!title.trim()||!legalSelectionIsValid||(activeTab==='formatted'&&(!selectedVersionId||!isFormattedContentDirty))}><Save size={17}/>{isSaving?'Saving…':isNewDocument?'Create document':activeTab==='formatted'?'Save formatted document':'Save document'}</button>
+                <button className="de-action de-save" type="submit" form="document-editor-form" disabled={editorBusy||voiceActive||!title.trim()||!legalSelectionIsValid||(activeTab==='formatted'&&(!isFormattedContentDirty))}><Save size={17}/>{isSaving?'Saving…':isNewDocument?'Create document':activeTab==='formatted'?'Save formatted document':'Save document'}</button>
               )}
               {!isNewDocument && canManage && getStorageStatus(document)!=='expired' && (needsBackup(document) || document.audio_backup_status === 'not_backed_up') && (
                 <button className="icon-button" type="button" onClick={handleBackup} disabled={editorBusy||voiceActive||dirty} title={dirty?'Save changes before backing up':isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'} aria-label={isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'}>
@@ -841,11 +894,13 @@ export default function DocumentPage() {
             <div className="de-edit-main document-editor-form">
               {canEdit && (activeTab==='original'||isNewDocument) && <VoiceDictation key={documentId} defaultLanguage={document?.document_language || defaultLanguage} disabled={editorBusy} onActivityChange={setVoiceActive} onTranscript={handleTranscriptInsert} onLiveTranscript={handleLiveTranscriptInsert} />}
               {!canEdit&&<div className="readonly-notice">You have view access. Request edit access from the owner to make changes.</div>}
-              {activeTab==='formatted'&&selectedVersionId&&<AIContentWarning key={selectedVersionId} content={formattedContent} disabled={editorBusy||!canEdit}/>}
+              {formatErrorMessage&&<div className="alert alert-error" role="alert"><p>{formatErrorMessage}</p><button className="de-action de-format" type="button" disabled={editorBusy||voiceActive} onClick={handleFormatDocument}><RotateCcw size={16}/> Retry AI formatting</button></div>}
+              {inlineWarning&&<p className="alert alert-error" role="alert">{inlineWarning}</p>}
+              {activeTab==='formatted'&&formattedContent&&requiresVerification&&<AIContentWarning key={selectedVersionId} content={formattedContent} verifiedContent={verifiedContent} onVerify={value=>{setVerifiedContent(value);setRequiresVerification(false);setInlineWarning('')}} disabled={editorBusy||!canEdit}/>}
               {activeTab==='formatted'&&selectedVersionId&&<div className="de-current-version"><History size={14}/><span>{versions.find(v=>v.id===selectedVersionId)?versionLabel(versions.find(v=>v.id===selectedVersionId)):'Selected version'}</span><StorageStatus item={versions.find(v=>v.id===selectedVersionId)}/></div>}
               {activeTab==='formatted'&&selectedIsPreserved&&<p className="de-hint">Preserved content. Saving creates a new version; the preserved copy stays unchanged.</p>}
-              {activeTab==='formatted'&&!selectedVersionId&&<div className="de-empty"><FileText size={28}/><strong>No formatted version selected</strong><p>{canEdit?'Format your original document or choose an available version.':'No formatted document is available.'}</p></div>}
-              {(activeTab==='original'||selectedVersionId)&&<RichTextEditor key={documentId+'-'+activeTab} workspace locked={editorBusy} editorRef={activeTab==='original'&&canEdit?contentTextareaRef:undefined} value={activeTab==='formatted'?formattedContent:canEdit?content:document.content||''} onChange={canEdit?(activeTab==='formatted'?(value)=>{setFormattedContent(value);setIsFormattedContentDirty(true)}:setContent):undefined} editable={canEdit} documentMode={canEdit?formattingMode:document.formatting_mode||'general'}/>}
+              {activeTab==='formatted'&&!selectedVersionId&&!isFormattedContentDirty&&<div className="de-empty" style={{minHeight:0,padding:'24px 16px'}}><FileText size={28}/><strong>No formatted version yet</strong><p>{canEdit?'Format your original document or choose an available version.':'No formatted document is available.'}</p></div>}
+              {(activeTab==='original'||selectedVersionId||isFormattedContentDirty)&&<RichTextEditor key={documentId+'-'+activeTab} workspace locked={editorBusy} editorRef={activeTab==='original'&&canEdit?contentTextareaRef:undefined} value={activeTab==='formatted'?formattedContent:canEdit?content:document.content||''} onChange={canEdit?(activeTab==='formatted'?(value)=>{setFormattedContent(value);setIsFormattedContentDirty(true)}:setContent):undefined} editable={canEdit} documentMode={canEdit?formattingMode:document.formatting_mode||'general'}/>}
             </div>
             <aside className="de-panel document-editor-form" hidden={!editorPanel} aria-label={editorPanel==='versions'?'Version history':'Document details'}>
               <div className="de-panel-head"><strong>{editorPanel==='versions'?'Version history':'Document details'}</strong><button type="button" className="icon-button" onClick={()=>setEditorPanel('')} aria-label="Close panel"><X size={18}/></button></div>
@@ -940,10 +995,10 @@ export default function DocumentPage() {
 
               {!associationLocked && <DocumentAssociationPicker key={documentId || 'new'} user={user} documentId={isNewDocument ? null : documentId} value={association} change={setAssociation} disabled={editorBusy||voiceActive} />}
 
-                </>:<p className="de-hint">Formatting mode: {document.formatting_mode==='legal'?'Legal document':'General document'}</p>}
-                {isTemplateDocument&&<p className="de-hint">Formatting mode: {formattingMode==='legal'?'Legal document':'General document'}{document.template_completion_status?' · '+document.template_completion_status.replaceAll('_',' '):''}</p>}
-                {associationLocked&&<p className="de-hint">Case association locked{document.case_title?' · '+document.case_title:''}.</p>}
-                {!isNewDocument && document.is_primary_case_document && document.case_id && <details className="legal-case-sidebar" open><summary>Case details</summary><CaseCompletionPanel key={document.id} document={document} user={user} dirty={content !== (document.content || '') || title !== document.title || isFormattedContentDirty || pendingRecordings.length > 0} disabled={editorBusy||voiceActive} onRefresh={loadDocument} onStatus={status=>setDocument(old=>({...old,template_completion_status:status}))}/></details>}
+                </>:<p className="de-hint">Document type: {document.formatting_mode==='legal'?'Legal document':'General document'}</p>}
+                {isTemplateDocument&&<p className="de-hint">Document type: {formattingMode==='legal'?'Legal document':'General document'}</p>}
+                {associationLocked&&<p className="de-hint">Linked case: {document.case_title||'Existing case'}. This document cannot be moved to another case.</p>}
+                {!isNewDocument && document.is_primary_case_document && document.case_id && <details className="legal-case-sidebar" open><summary>Case details</summary><CaseCompletionPanel key={document.id} document={document} user={user} dirty={content !== (document.content || '') || title !== document.title || isFormattedContentDirty || pendingRecordings.length > 0} disabled={editorBusy||voiceActive} onRefresh={refreshCaseDocumentInPlace} onStatus={status=>setDocument(old=>({...old,template_completion_status:status}))}/></details>}
                 <div className="de-storage"><Cloud size={18}/><strong>Google Drive</strong>{!isNewDocument?<><StorageStatus item={document}/>{canManage&&getStorageStatus(document)!=='expired'&&(needsBackup(document)||document.audio_backup_status==='not_backed_up')&&<button className="secondary-button" type="button" onClick={handleBackup} disabled={editorBusy||voiceActive||dirty}>Back up</button>}</>:<p>Save your document first.</p>}</div>
               </div>
               <div hidden={editorPanel!=='versions'} className="de-panel-content">

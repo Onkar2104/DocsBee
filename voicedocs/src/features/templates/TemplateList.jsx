@@ -1,3 +1,5 @@
+import StorageConfirm from '../../components/StorageConfirm'
+import '../../pages/storageRedesign.css'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { LayoutGrid, List, RefreshCw, Search, SlidersHorizontal } from 'lucide-react'
@@ -22,6 +24,7 @@ export default function TemplateList({ admin }) {
   function changeLayout(value){setLayout(value);try{localStorage.setItem('voicedocs_template_view',value)}catch{/* storage unavailable */}}
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState(null)
+  const [deleteTarget,setDeleteTarget]=useState(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const key = JSON.stringify([scope, page, revision, admin, filters])
@@ -39,7 +42,7 @@ export default function TemplateList({ admin }) {
   }, [scope, page, revision, admin, key, filters, languageValid])
   const current = result?.key === key ? result : null
   async function archive(template) {
-    if (!admin || template.template_scope!=='custom' || template.status==='archived' || busy || !window.confirm('Archive this custom template? Existing case documents will be preserved.')) return
+    if (!admin || template.template_scope!=='custom' || template.status==='archived' || busy) return
     setBusy(true)
     setActionError('')
     try {
@@ -65,12 +68,13 @@ export default function TemplateList({ admin }) {
       <button type="button" onClick={() => setRevision(v => v + 1)}>Retry</button></div> : <>
       {current.data.items.length ? <div className={'cm-grid legal-library-grid vt-records vt-'+layout}>
         {current.data.items.map(template => <TemplateCard key={template.id} template={template}
-          admin={admin} busy={busy} onArchive={archive} librarySearch={params.toString()?'?'+params.toString():''} />)}
+          admin={admin} busy={busy} onArchive={setDeleteTarget} librarySearch={params.toString()?'?'+params.toString():''} />)}
       </div> : <div className="cm-panel template-empty"><h2>No templates available</h2>
         <p>{filtered ? 'No templates match your filters. Try clearing or changing them.' : scope === 'system' ? 'Published system templates will appear here after legal review.' :
           scope === 'custom' ? (admin ? 'Create a custom template to get started.' : 'No published custom templates are available.') : 'No templates are available for this account yet.'}</p>
         {filtered ? <button type="button" onClick={()=>changeFilters({...emptyFilters})}>Clear filters</button> : scope && <button type="button" onClick={()=>{setScope('')}}>View all templates</button>}</div>}
       <Pager profileLayout recordCount={current.data.items.length} disabled={busy} page={page} pagination={current.data.pagination} change={setPage} />
     </>}
+    {deleteTarget&&<StorageConfirm title="Move template to Trash?" message={'Move “'+deleteTarget.name+'” to Trash? Existing case documents will be preserved.'} confirmLabel="Move to Trash" danger onCancel={()=>setDeleteTarget(null)} onConfirm={()=>{const target=deleteTarget;setDeleteTarget(null);void archive(target)}}/>}
   </section>
 }

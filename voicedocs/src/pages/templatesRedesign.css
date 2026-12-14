@@ -182,3 +182,6 @@
 .vc-workspace .vt-create .vt-create-footer{padding:10px 0;margin-top:10px}
 .vc-workspace .vt-workspace .vt-create-form :is(input:not([type=radio]),select){box-sizing:border-box;min-height:36px;padding:7px 10px}
 .vc-workspace .vt-create .vt-create-grid,.vc-workspace .vt-create .vt-create-grid aside{min-height:0;max-height:none;overflow:visible}
+
+/* Paper typography follows the paper, not the surrounding application theme. */
+.vc-workspace .vt-workspace .rich-text-content :is(h1,h2,h3,h4,h5,h6){color:inherit}
