@@ -228,5 +228,5 @@
 
 /* Keep all case wizard actions aligned, regardless of global button styles. */
 .vc-workspace .case-create-full .v2-wizard-footer{align-items:center}
-.vc-workspace .case-create-full .v2-wizard-footer>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;margin-block:0;padding:10px 16px;font-size:13px;line-height:20px;flex:0 1 auto}
-@media(max-width:560px){.vc-workspace .case-create-full .v2-wizard-footer>button{flex:1 1 auto}}
+.vc-workspace .case-create-full .v2-wizard-footer>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:180px;min-width:0;max-width:100%;height:44px;min-height:44px;margin-block:0;padding:0 10px;font-size:13px;line-height:16px;flex:0 0 180px}
+@media(max-width:560px){.vc-workspace .case-create-full .v2-wizard-footer>button{width:calc((100% - 9px)/2);flex:0 0 calc((100% - 9px)/2)}}
