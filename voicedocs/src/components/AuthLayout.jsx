@@ -1,3 +1,4 @@
+import PageBackButton from './PageBackButton'
 import ThemeToggle from './ThemeToggle'
 import { useState } from 'react'
 import { ArrowRight, AudioLines, BriefcaseBusiness, Check, CheckCircle, Cloud, Eye, EyeOff, FileText, LoaderCircle, LockKeyhole, ShieldCheck } from 'lucide-react'
@@ -11,7 +12,7 @@ export default function AuthLayout({children}){
       <div className="da-features">{[[AudioLines,'Voice-powered document drafting'],[BriefcaseBusiness,'Clients, cases and legal templates'],[ShieldCheck,'Role-based workspace access']].map(([Icon,label])=><div key={label}><span className="da-symbol"><Icon size={19}/></span>{label}</div>)}</div></div>
       <div><div className="da-mock" aria-hidden="true"><div className="da-mock-head"><span className="da-symbol"><FileText size={20}/></span><div><strong>Legal document</strong><small>Document workspace</small></div></div><div className="da-paper"><strong>LEGAL DOCUMENT</strong>{[100,94,75,100,85,62].map((w,i)=><i key={i} style={{width:w+'%'}}/>)}</div><div className="da-mock-foot"><Cloud size={16}/> Google Drive backup support</div></div><small>DocsBee by Logsbee</small></div>
     </aside>
-    <section className="da-main"><div className="da-formarea"><div className="da-mobile-brand"><Brand/></div>{children}<footer className="da-secure"><LockKeyhole size={14}/> Authentication powered by Logsbee</footer></div></section>
+    <section className="da-main"><div className="da-formarea"><PageBackButton fallback="/login"/><div className="da-mobile-brand"><Brand/></div>{children}<footer className="da-secure"><LockKeyhole size={14}/> Authentication powered by Logsbee</footer></div></section>
   </main>
 }
 

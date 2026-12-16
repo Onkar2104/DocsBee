@@ -182,3 +182,12 @@
 .vc-workspace .vt-create .vt-create-footer{padding:10px 0;margin-top:10px}
 .vc-workspace .vt-workspace .vt-create-form :is(input:not([type=radio]),select){box-sizing:border-box;min-height:36px;padding:7px 10px}
 .vc-workspace .vt-create .vt-create-grid,.vc-workspace .vt-create .vt-create-grid aside{min-height:0;max-height:none;overflow:visible}
+
+/* Paper typography follows the paper, not the surrounding application theme. */
+.vc-workspace .vt-workspace .rich-text-content :is(h1,h2,h3,h4,h5,h6){color:inherit}
+
+/* Equal, aligned actions for the new-template form only. */
+.vc-workspace .vt-create .vt-create-footer .vt-tools{display:flex;align-items:center;gap:9px;max-width:100%}
+.vc-workspace .vt-create .vt-create-footer .vt-tools>:is(.vt-secondary,.primary-button){display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:210px;min-width:0;max-width:100%;height:44px;min-height:44px;flex:0 0 210px;margin:0;padding:0 10px;font-size:13px;line-height:16px;text-align:center;white-space:normal}
+.vc-workspace .vt-create .vt-create-footer .vt-tools>button svg{flex-shrink:0}
+@media(max-width:560px){.vc-workspace .vt-create .vt-create-footer .vt-tools{width:100%}.vc-workspace .vt-create .vt-create-footer .vt-tools>:is(.vt-secondary,.primary-button){width:calc((100% - 9px)/2);flex:0 0 calc((100% - 9px)/2)}}

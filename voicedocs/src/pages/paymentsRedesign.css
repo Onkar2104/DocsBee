@@ -154,3 +154,8 @@
 .v8-record-dialog .payment-allocation{max-height:none;overflow:visible}
 .v8-record-dialog .payment-allocation .cm-table-wrap{overflow-x:auto;max-width:100%}
 @media(max-width:600px){.cm-modal.v8-record-dialog{padding:8px}.v8-record-dialog .payment-dialog-footer>button{min-width:0;flex:1}}
+
+/* Match the Users header action sizing. */
+.vc-workspace .pay-v1 .pv-heading>.payment-actions{display:flex;align-items:center;flex-wrap:nowrap;gap:8px}
+.vc-workspace .pay-v1 .pv-heading>.payment-actions>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:44px;min-height:44px;margin:0;line-height:1.2;flex-shrink:0}
+.vc-workspace .pay-v1 .pv-heading>.payment-actions>.pv-refresh{width:44px;min-width:44px;padding:0!important}

@@ -18,7 +18,7 @@ export default function TemplateCard({ template, admin, busy, onArchive, library
     <div className="cm-row template-card-actions">
       <span className="vt-status" data-status={template.status}>{label(template.status)}</span>
       <Link className="legal-card-open" to={path} state={state}>Open <ArrowUpRight size={15}/></Link>
-      {manageable && <details className="legal-card-menu"><summary aria-label="Template actions"><Ellipsis size={20}/></summary><div><Link to={path+'/edit'} state={state}>Edit</Link><button type="button" disabled={busy} onClick={e=>{e.currentTarget.closest('details').open=false;onArchive(template)}}>Archive</button></div></details>}
+      {manageable && <details className="legal-card-menu"><summary aria-label="Template actions"><Ellipsis size={20}/></summary><div><Link to={path+'/edit'} state={state}>Edit</Link><button type="button" disabled={busy} onClick={e=>{e.currentTarget.closest('details').open=false;onArchive(template)}}>Delete</button></div></details>}
     </div>
   </article>
 }
