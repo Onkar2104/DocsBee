@@ -3,6 +3,38 @@
 const generic = 'Something went wrong. Please try again.'
 const invalid = 'Please check the entered details and try again.'
 
+// Stable codes from the identity and document services. Keep legacy detail
+// handling below so either service can be deployed first.
+const codedMessages = Object.freeze({
+  INVALID_CREDENTIALS: 'Incorrect email address or password.',
+  EMAIL_NOT_VERIFIED: 'Please verify your email address first.',
+  INVALID_OTP: 'Enter a valid verification code or request a new one.',
+  OTP_EXPIRED: 'The verification code has expired. Request a new code.',
+  OTP_COOLDOWN_ACTIVE: 'Please wait before requesting another verification code.',
+  SESSION_EXPIRED: 'Your session may have expired. Please sign in again.',
+  INCORRECT_CURRENT_PASSWORD: 'Current password is incorrect.',
+  DRIVE_NOT_CONNECTED: 'Connect or reconnect Google Drive and try again.',
+  DOCUMENT_CONTENT_EXPIRED: 'The document content has expired.',
+  CASE_ALREADY_ARCHIVED: 'Restore the case before making changes.',
+  PAYMENT_ALREADY_RECORDED: 'This payment has already been recorded. Check payment history.',
+  INVALID_PAYMENT_AMOUNT: 'Check the entered payment amount and allocations.',
+  TEMPLATE_CONTENT_UNAVAILABLE: 'The selected template content is unavailable.',
+  DOCUMENT_EDIT_CONFLICT: 'The document has changed. Reload it before retrying.',
+})
+
+export function getApiErrorReference(error) {
+  const data = error?.response?.data
+  const headers = error?.response?.headers
+  const candidates = [data?.request_id, typeof headers?.get === 'function' ? headers.get('x-request-id') : undefined, headers?.['x-request-id'], headers?.['X-Request-ID']]
+  return candidates.find(value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) || ''
+}
+
+function withReference(message, error) {
+  const reference = getApiErrorReference(error)
+  return reference ? message + ' Reference ID: ' + reference + '.' : message
+}
+
+
 function cleanDetail(value) {
   if (typeof value !== 'string') return ''
   const message = value.trim()
@@ -44,16 +76,29 @@ export function getApiErrorMessage(error, { fallback = generic, auth = false } =
   const unavailable = auth ? 'The account service is temporarily unavailable.' : 'DocsBee is temporarily unavailable.'
 
   if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT' || status === 408 || status === 504) {
-    return (auth ? 'The account service took too long to respond.' : 'The request took too long to complete.') + retry
+    return withReference((auth ? 'The account service took too long to respond.' : 'The request took too long to complete.') + retry, error)
   }
-  if (status >= 500) return unavailable + retry
+  if (status >= 500) return withReference(unavailable + retry, error)
   if (error?.code === 'ERR_CANCELED') return 'The request was cancelled.'
   if (!error?.response && (error?.isAxiosError || error?.code === 'ERR_NETWORK')) {
     return 'Could not connect to DocsBee. Check your connection.' + retry
   }
-  if (Array.isArray(detail)) return [...new Set(detail.map(validationMessage))].join(' ') || invalid
+  const issues = Array.isArray(data?.errors) && data.errors.length ? data.errors : detail
+  if (Array.isArray(issues)) return [...new Set(issues.map(validationMessage))].join(' ') || invalid
 
-  const message = cleanDetail(typeof detail === 'string' ? detail : detail?.message || data?.message || data?.error?.message)
+  // Only trust known structured codes on an actual HTTP error, not arbitrary local errors.
+  // A non-auth 401 still needs session handling even if the server supplied a login code.
+  if (status >= 400 && status < 500 && (status !== 401 || auth || data?.code === 'SESSION_EXPIRED')) {
+    const code = data?.code
+    if (typeof code === 'string' && Object.hasOwn(codedMessages, code)) {
+      if (code === 'OTP_COOLDOWN_ACTIVE' || code === 'INVALID_PAYMENT_AMOUNT') {
+        return cleanDetail(typeof detail === 'string' ? detail : data?.message) || codedMessages[code]
+      }
+      return codedMessages[code]
+    }
+  }
+
+  const message = cleanDetail(data?.success === false ? data?.message : '') || cleanDetail(typeof detail === 'string' ? detail : detail?.message || data?.message || data?.error?.message)
   if (status === 401) {
     if (auth) return message && !/^(unauthorized|not authenticated|invalid credentials)$/i.test(message) ? message : 'The email address, password or verification code is incorrect. Please check and try again.'
     return 'Your session may have expired. Please sign in again.'
