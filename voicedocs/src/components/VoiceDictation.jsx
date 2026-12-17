@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../lib/api'
 import { useEffect, useRef, useState } from 'react'
 import { AudioLines, Mic, Square, Upload, LoaderCircle } from 'lucide-react'
 import { transcribeUploadedAudioWithSpeechRecognition } from '../features/documents/browserTranscription'
@@ -14,11 +15,7 @@ const SPEECH_LOCALES = {
 }
 
 function getErrorMessage(requestError) {
-  const detail = requestError?.response?.data?.detail
-  if (Array.isArray(detail)) return detail.map((item) => item?.msg || String(item)).join('; ')
-  if (typeof detail === 'string') return detail
-  if (detail && typeof detail === 'object') return detail.msg || detail.message || 'The server rejected the audio upload.'
-  return requestError?.message || 'Could not process this audio. Please try again.'
+  return getApiErrorMessage(requestError, { fallback: 'Could not process this audio. Please try again.' })
 }
 
 export default function VoiceDictation({ onTranscript, onLiveTranscript, onActivityChange, defaultLanguage = 'en', disabled = false }) {
@@ -201,7 +198,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
             recognitionRestartTimerRef.current = setTimeout(() => {
               if (!stoppingRef.current && recorderRef.current?.state === 'recording') {
                 try { recognition.start() } catch (restartError) {
-                  setError(`Could not resume voice recognition: ${restartError.message || 'please stop and start again.'}`)
+                  setError(getApiErrorMessage(restartError, { fallback: 'Could not resume voice recognition. Please stop and start again.' }))
                 }
               }
             }, 300)
@@ -232,7 +229,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
       setActivity(false)
       setError(requestError.name === 'NotAllowedError'
         ? 'Microphone permission was denied. Allow microphone access and try again.'
-        : requestError.message || 'Could not access the microphone. Check your device settings.')
+        : getApiErrorMessage(requestError, { fallback: 'Could not access the microphone. Check your device settings.' }))
     }
   }
 

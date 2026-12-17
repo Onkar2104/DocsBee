@@ -1,4 +1,4 @@
-import { getApiErrorMessage } from './api'
+import { getApiErrorMessage } from './errorMessages'
 
 export function normalizeRegistrationContact(value){
   if(typeof value!=='string'||value.length>40||!/^[+0-9 ()-]+$/.test(value.trim()))return null
@@ -9,17 +9,6 @@ export function normalizeRegistrationContact(value){
   return number
 }
 
-export function authErrorMessage(error){
-  const detail=error.response?.data?.detail
-  // Never render raw validation input, which can contain passwords or OTPs.
-  if(Array.isArray(detail)){
-    return detail.map(item=>{
-      const path=Array.isArray(item.loc)?item.loc.filter(part=>part!=='body').join('.'):''
-      if(path==='admin.contact')return 'Enter a valid administrator contact number.'
-      if(path.includes('password'))return 'Check your password requirements.'
-      if(path.includes('otp'))return 'Enter a valid six-digit verification code.'
-      return path? 'Check '+path.replaceAll('.',' ').replaceAll('_',' ')+'.':'Check the submitted details.'
-    }).join(' ')||'Check the submitted details.'
-  }
-  return getApiErrorMessage(error)
+export function authErrorMessage(error) {
+  return getApiErrorMessage(error, { auth: true })
 }

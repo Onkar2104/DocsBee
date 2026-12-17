@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../lib/api'
 import PageBackButton from '../components/PageBackButton'
 import UnsavedChangesDialog from '../components/UnsavedChangesDialog'
 import AIContentWarning from '../components/formatting/AIContentWarning'
@@ -238,7 +239,7 @@ export default function DocumentPage() {
         setFormattedContent('')
       }
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not load this document.')
+      setError(getApiErrorMessage(requestError, { fallback: 'Could not load this document.' }))
     } finally {
       setIsLoading(false)
     }
@@ -249,7 +250,7 @@ export default function DocumentPage() {
     fetchLegalDocumentCatalog()
       .then((catalog) => { if (!cancelled) setLegalCatalog(catalog) })
       .catch((catalogError) => {
-        if (!cancelled) setError(catalogError.response?.data?.detail || 'Legal document options could not be loaded.')
+        if (!cancelled) setError(getApiErrorMessage(catalogError, { fallback: 'Legal document options could not be loaded.' }))
       })
       .finally(() => { if (!cancelled) setIsLegalCatalogLoading(false) })
     return () => { cancelled = true }
@@ -357,7 +358,7 @@ export default function DocumentPage() {
           ? (isNewDocument ? 'Document and audio saved to Google Drive.' : 'Changes saved to Google Drive.')
           : 'Saved in DocsBee database. Google Drive backup is pending; use Back up to Google Drive when available.')
       } catch (audioError) {
-        setError(audioError.response?.data?.detail || audioError.message || 'The document was saved, but audio upload failed. Your pending audio can be backed up later.')
+        setError(getApiErrorMessage(audioError, { fallback: 'The document was saved, but audio upload failed. Your pending audio can be backed up later.' }))
       }
       if (isNewDocument && !forFormatting) {
         setIsDocumentTypePanelOpen(false)
@@ -366,7 +367,7 @@ export default function DocumentPage() {
       }
       return forFormatting ? updated : true
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not save your changes.')
+      setError(getApiErrorMessage(requestError, { fallback: 'Could not save your changes.' }))
     } finally {
       saveInFlightRef.current = false
       setIsSaving(false)
@@ -450,7 +451,7 @@ export default function DocumentPage() {
         if (assessment.status === 'needs_information') { window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-dismissed', { detail: { documentId: document.id } })); setLegalPreflight(assessment); setLegalPreflightAnswers({}); setIsLegalDetailsModalOpen(false); setNotice(''); return }
       }
       await generateLegalDraft({}, sourceDocument)
-    } catch (formatError) { if (!draftFinishedEventRef.current) window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', { detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' } })); setFormatErrorMessage(typeof formatError.response?.data?.detail === 'string' ? formatError.response.data.detail : 'Could not format this document. Please try again.') }
+    } catch (formatError) { if (!draftFinishedEventRef.current) window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', { detail: { documentId: document.id, title: title.trim() || document.title, status: 'failed' } })); setFormatErrorMessage(getApiErrorMessage(formatError, { fallback: 'Could not format this document. Please try again.' })) }
     finally { setIsFormatting(false); setDraftProgress(0) }
   }
 
@@ -482,7 +483,7 @@ export default function DocumentPage() {
       if (allowPlaceholders && Object.values(legalDraftDetails).some((value) => value.startsWith('['))) {
         setNotice('Draft generated with clearly marked missing-information placeholders. Complete and legally review them before use.')
       }
-    } catch (draftError) { setError(draftError.response?.data?.detail || draftError.message || 'Could not continue legal drafting.') }
+    } catch (draftError) { setError(getApiErrorMessage(draftError, { fallback: 'Could not continue legal drafting.' })) }
     finally { setIsContinuingLegalDraft(false); setDraftProgress(0) }
   }
 
@@ -497,7 +498,7 @@ export default function DocumentPage() {
       setVersions(versionData.items || [])
       setNotice('Formatted version backed up to Google Drive. DocsBee database copy is retained.')
     } catch (backupError) {
-      setError(backupError.response?.data?.detail || 'Formatted version backup failed. It remains saved in DocsBee.')
+      setError(getApiErrorMessage(backupError, { fallback: 'Formatted version backup failed. It remains saved in DocsBee.' }))
     } finally {
       setIsSavingVersion(false)
     }
@@ -515,7 +516,7 @@ export default function DocumentPage() {
       setIsFormattedContentDirty(false)
       return true
     } catch (loadError) {
-      setError(loadError.response?.data?.detail || 'Could not load that formatted version.')
+      setError(getApiErrorMessage(loadError, { fallback: 'Could not load that formatted version.' }))
       return false
     } finally { setIsLoadingVersion(false) }
   }
@@ -535,7 +536,7 @@ export default function DocumentPage() {
       setNotice(`Loaded formatted version ${selected.version_number}.`)
       return true
     } catch (loadError) {
-      setError(loadError.response?.data?.detail || 'Could not load that formatted version.')
+      setError(getApiErrorMessage(loadError, { fallback: 'Could not load that formatted version.' }))
       return false
     } finally {
       setIsLoadingVersion(false)
@@ -570,7 +571,7 @@ export default function DocumentPage() {
       setIsFormattedContentDirty(false)
       setNotice(formattingMode === 'legal' ? 'Draft legal document moved to Version Trash. The original transcript is unchanged.' : 'Formatted version moved to Version Trash.')
     } catch (deleteError) {
-      setError(deleteError.response?.data?.detail || 'Could not move this version to Trash.')
+      setError(getApiErrorMessage(deleteError, { fallback: 'Could not move this version to Trash.' }))
     } finally {
       setIsSavingVersion(false)
     }
@@ -589,7 +590,7 @@ export default function DocumentPage() {
       setDeletedVersions(deletedData.items || [])
       setNotice('Formatted version restored. Back it up to Google Drive when ready.')
     } catch (restoreError) {
-      setError(restoreError.response?.data?.detail || 'Could not restore this version.')
+      setError(getApiErrorMessage(restoreError, { fallback: 'Could not restore this version.' }))
     } finally {
       setIsSavingVersion(false)
     }
@@ -605,7 +606,7 @@ export default function DocumentPage() {
       setDeletedVersions(deletedData.items || [])
       setNotice(`Formatted version ${version.version_number} permanently deleted.`)
     } catch (deleteError) {
-      setError(deleteError.response?.data?.detail || 'Could not permanently delete this version.')
+      setError(getApiErrorMessage(deleteError, { fallback: 'Could not permanently delete this version.' }))
     } finally {
       setIsSavingVersion(false)
     }
@@ -625,7 +626,7 @@ export default function DocumentPage() {
         ? `Document backed up. ${result.audio_pending} audio file(s) still need backup; you can retry.`
         : 'Document and associated audio are backed up to Google Drive. DocsBee database copies are retained.')
     } catch (backupError) {
-      setError(backupError.response?.data?.detail || 'Backup failed. Your document and audio remain stored in DocsBee.')
+      setError(getApiErrorMessage(backupError, { fallback: 'Backup failed. Your document and audio remain stored in DocsBee.' }))
     } finally {
       setIsBackingUp(false)
     }
@@ -639,7 +640,7 @@ export default function DocumentPage() {
       const result = await requestDocumentEditAccess(documentId)
       setNotice(result.edit_request_status === 'pending' ? 'Your edit access request has been sent to the document owner.' : 'Your edit access request was submitted.')
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not request edit access.')
+      setError(getApiErrorMessage(requestError, { fallback: 'Could not request edit access.' }))
     } finally {
       setIsRequestingAccess(false)
     }
@@ -652,7 +653,7 @@ export default function DocumentPage() {
       await deleteDocument(documentId)
       navigate('/', { replace: true })
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not delete this document.')
+      setError(getApiErrorMessage(requestError, { fallback: 'Could not delete this document.' }))
     }
   }
 
@@ -985,7 +986,7 @@ export default function DocumentPage() {
                 )}
                     {isDocumentTypePanelOpen && !isNewDocument && (
                       <div className="document-type-change-actions">
-                        <button className="primary-button" type="button" disabled={editorBusy||voiceActive||!title.trim()||!legalSelectionIsValid} onClick={async () => { if(editorBusy||voiceActive||!legalSelectionIsValid||!title.trim())return; setIsSaving(true); try { const updated = await updateDocument(document.id, { title: title.trim(), content, ...legalMetadata }); setDocument(updated); setIsDocumentTypePanelOpen(false); setNotice('Document type and formatting settings updated.') } catch (saveError) { setError(saveError.response?.data?.detail || 'Could not update document type.') } finally { setIsSaving(false) } }}>Save Document Type</button>
+                        <button className="primary-button" type="button" disabled={editorBusy||voiceActive||!title.trim()||!legalSelectionIsValid} onClick={async () => { if(editorBusy||voiceActive||!legalSelectionIsValid||!title.trim())return; setIsSaving(true); try { const updated = await updateDocument(document.id, { title: title.trim(), content, ...legalMetadata }); setDocument(updated); setIsDocumentTypePanelOpen(false); setNotice('Document type and formatting settings updated.') } catch (saveError) { setError(getApiErrorMessage(saveError, { fallback: 'Could not update document type.' })) } finally { setIsSaving(false) } }}>Save Document Type</button>
                         <button className="secondary-button" type="button" onClick={() => { setFormattingMode(document.formatting_mode || 'general'); setJurisdiction(document.jurisdiction || jurisdiction); setLegalCategory(document.legal_category || ''); setLegalDocumentType(document.document_type || ''); setIsDocumentTypePanelOpen(false) }}>Cancel</button>
                       </div>
                     )}

@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../lib/api'
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Users, ShieldCheck, History, Mail } from 'lucide-react'
@@ -25,7 +26,7 @@ function ChangeRole({employee,user,close,saved}) {
     let active=true
     logsbeeApi.get('/roles/').then(({data})=>{
       if(active)setRoles(data.filter(r=>!r.is_deleted&&!['admin','super admin'].includes(r.name.trim().toLowerCase())&&((!r.is_system_role&&r.account_id===user.account_id)||(r.is_system_role&&r.account_id==null&&r.name.trim().toLowerCase()==='user'))))
-    }).catch(e=>{if(active)setError(typeof e.response?.data?.detail==='string'?e.response.data.detail:'Unable to load roles.')})
+    }).catch(e=>{if(active)setError(getApiErrorMessage(e, { fallback: 'Unable to load roles.' }))})
     return()=>{active=false}
   },[user.account_id,retry])
   const role=roles?.find(r=>r.id===selected)
@@ -34,7 +35,7 @@ function ChangeRole({employee,user,close,saved}) {
     if(!role||selected===employee.user_role_id||busy)return
     setBusy(true);setError('')
     try{await logsbeeApi.patch('/employees/'+employee.id,{user_role_id:selected});saved()}
-    catch(e){setError(typeof e.response?.data?.detail==='string'?e.response.data.detail:'Unable to change role.')}
+    catch(e){setError(getApiErrorMessage(e, { fallback: 'Unable to change role.' }))}
     finally{setBusy(false)}
   }
   return <div className="cm-modal mg-modal"><section role="dialog" aria-modal="true" aria-label="Change user role"><header className="mg-modal-head"><h2>Change role</h2><button type="button" className="mg-close" aria-label="Close" disabled={busy} onClick={close}><X size={18}/></button></header><p>{employee.first_name} {employee.last_name} · Current role: {employee.role_name||'Unassigned'}</p><form onSubmit={save}>
@@ -60,7 +61,7 @@ function EmployeeDirectory({refreshRevision}) {
     const timer = setTimeout(() => {
       logsbeeApi.get('/employees/', { params: { search, status, page, page_size: 10 } })
         .then(({ data }) => { if (active) setResult({ key, data }) })
-        .catch(error => { if (active) setResult({ key, error: typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Unable to load users.' }) })
+        .catch(error => { if (active) setResult({ key, error: getApiErrorMessage(error, { fallback: 'Unable to load users.' }) }) })
     }, 250)
     return () => { active = false; clearTimeout(timer) }
   }, [key, search, status, page])

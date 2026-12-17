@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../lib/api'
 import PageBackButton from '../components/PageBackButton'
 import ThemeToggle from '../components/ThemeToggle'
 import { useCallback, useEffect, useState } from 'react'
@@ -94,7 +95,7 @@ export default function DashboardPage() {
       setPagination(result?.pagination || { page: 1, total_pages: 1, total_records: Array.isArray(result) ? result.length : 0, has_next: false, has_previous: false })
       setAvailableFilters(result?.filters || { legal_categories: [], document_types: [] })
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not load your documents. Please try again.')
+      setError(getApiErrorMessage(requestError, { fallback: 'Could not load your documents. Please try again.' }))
     } finally {
       setIsLoading(false)
     }
@@ -137,7 +138,7 @@ export default function DashboardPage() {
       setDocumentRevision(current => current + 1)
       if (result.drive_cleanup_pending) setError('The document was moved to Trash, but some Google Drive backups could not be removed. Reconnect Google Drive and permanently delete the document from Trash to retry cleanup.')
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not delete the document.')
+      setError(getApiErrorMessage(requestError, { fallback: 'Could not delete the document.' }))
     }
   }
 
@@ -151,7 +152,7 @@ export default function DashboardPage() {
         setError(`Document backed up, but ${result.audio_pending} audio file(s) still need backup. Try again when Google Drive is available.`)
       }
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Backup failed. The document and audio remain stored in DocsBee.')
+      setError(getApiErrorMessage(requestError, { fallback: 'Backup failed. The document and audio remain stored in DocsBee.' }))
     } finally {
       setBackingUpDocumentId(null)
     }

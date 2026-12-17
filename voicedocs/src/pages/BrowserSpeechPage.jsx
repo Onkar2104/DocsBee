@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../lib/api'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Mic, MicOff, Save, Square, Volume2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -103,7 +104,7 @@ export default function BrowserSpeechPage() {
           setDriveSaved(true)
           setMessage('Recording saved to Google Drive. The transcript is stored with its DocsBee recording.')
         } catch (uploadError) {
-          setError(uploadError.response?.data?.detail || 'Could not save the recording. Check your Google Drive connection.')
+          setError(getApiErrorMessage(uploadError, { fallback: 'Could not save the recording. Check your Google Drive connection.' }))
           setMessage('')
         } finally {
           setIsSaving(false)
@@ -152,7 +153,7 @@ export default function BrowserSpeechPage() {
       setStatus('idle')
       setError(startError.name === 'NotAllowedError'
         ? 'Microphone permission was denied. Allow microphone access and try again.'
-        : startError.message || 'Could not start microphone recording.')
+        : getApiErrorMessage(startError, { fallback: 'Could not start microphone recording. Check your microphone settings.' }))
     }
   }
 
