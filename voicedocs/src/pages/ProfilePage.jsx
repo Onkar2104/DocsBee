@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../lib/api'
 import VerifyEmailDialog from '../components/VerifyEmailDialog'
 import AppearanceSettings from '../components/AppearanceSettings'
 import { useEffect, useState } from 'react'
@@ -60,7 +61,7 @@ export default function ProfilePage() {
         }
       })
       .catch((requestError) => {
-        if (active) setPreferencesError(requestError.response?.data?.detail || 'Could not load your default language.')
+        if (active) setPreferencesError(getApiErrorMessage(requestError, { fallback: 'Could not load your default language.' }))
       })
       .finally(() => { if (active) setIsLoadingPreferences(false) })
     return () => { active = false }
@@ -77,7 +78,7 @@ export default function ProfilePage() {
       setJurisdictionCountry(updated.jurisdiction_country || jurisdictionCountry)
       setPreferencesNotice('Your default language and legal jurisdiction country have been saved.')
     } catch (requestError) {
-      setPreferencesError(requestError.response?.data?.detail || 'Could not save your default language.')
+      setPreferencesError(getApiErrorMessage(requestError, { fallback: 'Could not save your default language.' }))
     } finally {
       setIsSavingPreferences(false)
     }
@@ -94,7 +95,7 @@ export default function ProfilePage() {
       setAutomaticBackup(updated.automatic_backup_enabled !== false)
       setBackupNotice('Your Google Drive backup preference has been saved.')
     } catch (requestError) {
-      setBackupError(requestError.response?.data?.detail || 'Could not save your Google Drive backup preference.')
+      setBackupError(getApiErrorMessage(requestError, { fallback: 'Could not save your Google Drive backup preference.' }))
     } finally {
       setIsSavingBackup(false)
     }
@@ -149,7 +150,7 @@ export default function ProfilePage() {
       setOrganizationName(fresh?.account?.name || normalized.name)
       setOrganizationNameNotice('Organization name updated.')
     } catch (requestError) {
-      setOrganizationNameError(requestError.response?.data?.detail || requestError.message || 'Could not update organization name.')
+      setOrganizationNameError(getApiErrorMessage(requestError, { fallback: 'Could not update organization name.' }))
     } finally {
       setSavingOrganizationName(false)
     }

@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../lib/api'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Save, Settings as SettingsIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -19,7 +20,7 @@ export default function SettingsPage() {
         setLanguage(preferences.transcription_language || 'en')
       })
       .catch((requestError) => {
-        if (active) setError(requestError.response?.data?.detail || 'Could not load your settings.')
+        if (active) setError(getApiErrorMessage(requestError, { fallback: 'Could not load your settings.' }))
       })
       .finally(() => { if (active) setIsLoading(false) })
     return () => { active = false }
@@ -35,7 +36,7 @@ export default function SettingsPage() {
       setLanguage(updated.transcription_language)
       setNotice('Your default language has been saved.')
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Could not save your settings.')
+      setError(getApiErrorMessage(requestError, { fallback: 'Could not save your settings.' }))
     } finally {
       setIsSaving(false)
     }

@@ -23,7 +23,7 @@ export default function OrganizationManagement({ mode, user, refreshRevision=0 }
       if(codes.some(c=>!available.has(c)))throw new Error('Required lawyer permissions are missing from the server catalogue.')
       await logsbeeApi.post('/roles/',{name:'Lawyer',description:'Manage assigned clients and cases and their supporting documents.',permission_codes:codes})
       notify('success','Lawyer role created');refresh(v=>v+1)
-    }catch(e){setError(e.response?getApiErrorMessage(e):e.message)}
+    }catch(e){setError(getApiErrorMessage(e, { fallback: 'Could not update organization settings.' }))}
     finally{setBusy(false)}
   }
   async function enableLawyerPayments(role){
@@ -33,7 +33,7 @@ export default function OrganizationManagement({ mode, user, refreshRevision=0 }
       if(codes.some(c=>!result.permissions.some(p=>p.code===c)))throw new Error('Payment permissions are not available yet.')
       await logsbeeApi.patch('/roles/'+role.id,{name:role.name,description:role.description||null,permission_codes:[...new Set([...role.permissions.map(p=>p.code),...codes])]})
       notify('success','Lawyer payment viewing enabled');refresh(v=>v+1)
-    }catch(e){setError(e.response?getApiErrorMessage(e):e.message)}finally{setBusy(false)}
+    }catch(e){setError(getApiErrorMessage(e, { fallback: 'Could not update organization settings.' }))}finally{setBusy(false)}
   }
   async function save(e){
     e.preventDefault();setBusy(true);setError('')

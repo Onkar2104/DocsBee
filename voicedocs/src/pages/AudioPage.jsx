@@ -64,7 +64,7 @@ function RecordingTranscript({ item }) {
         setRemote(result.transcript)
       }
     } catch (err) {
-      if (!controller.signal.aborted) setError(err.isAxiosError ? getApiErrorMessage(err) : err.message)
+      if (!controller.signal.aborted) setError(getApiErrorMessage(err, { fallback: 'Could not load your recordings.' }))
     } finally {
       if (request.current === controller) {
         request.current = null
@@ -177,9 +177,7 @@ export default function AudioPage() {
       await task(controller.signal)
     } catch (requestError) {
       if (live.current && !controller.signal.aborted) {
-        setError(requestError.response || requestError.isAxiosError
-          ? getApiErrorMessage(requestError)
-          : requestError.message || 'Could not complete the recording action.')
+        setError(getApiErrorMessage(requestError, { fallback: 'Could not complete the recording action.' }))
       }
     } finally {
       if (action.current === controller) {
