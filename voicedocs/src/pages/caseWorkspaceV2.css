@@ -230,3 +230,53 @@
 .vc-workspace .case-create-full .v2-wizard-footer{align-items:center}
 .vc-workspace .case-create-full .v2-wizard-footer>button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:180px;min-width:0;max-width:100%;height:44px;min-height:44px;margin-block:0;padding:0 10px;font-size:13px;line-height:16px;flex:0 0 180px}
 @media(max-width:560px){.vc-workspace .case-create-full .v2-wizard-footer>button{width:calc((100% - 9px)/2);flex:0 0 calc((100% - 9px)/2)}}
+
+/* Full-page case wizard: scroll only the form content, never the action bar. */
+.vc-workspace:has(.case-create-page){height:100dvh;min-height:0;overflow:hidden}
+.vc-workspace:has(.case-create-page)>.vd-main{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.vc-workspace:has(.case-create-page) .vd-topbar{flex:0 0 auto}
+.vc-workspace .vc-cases-workspace:has(.case-create-page){flex:1;min-height:0;overflow:hidden;padding-bottom:0}
+.vc-workspace .case-create-page,.vc-workspace .case-create-page>.case-create-full{height:100%;min-height:0;min-width:0}
+.vc-workspace .case-create-page>.case-create-full>form{height:100%;min-height:0;gap:0;overflow:hidden}
+.vc-workspace .case-create-full .v8-wizard-scroll{flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;display:flex;flex-direction:column;gap:15px;padding:0 6px 14px 0}
+.vc-workspace .case-create-full .v8-wizard-scroll>*{flex-shrink:0}
+.vc-workspace .case-create-full .v2-wizard-footer{position:relative;bottom:auto;flex:0 0 auto;margin:0;align-items:center;padding:12px 6px max(12px,env(safe-area-inset-bottom)) 0;background:var(--db-bg,#f5f7fb);border-top:1px solid var(--db-line,#e1e7ef)}
+.vc-workspace .case-create-full .v2-wizard-footer>button:not(.primary-button):first-child{margin-inline-end:auto}
+.vc-workspace .case-create-full .v2-wizard-footer>button:hover:not(:disabled){transform:none}
+
+/* Searchable, optional case-template dropdown. */
+.vc-workspace .case-create-full .v8-template-step:not(:has(.v2-template-preview)){grid-template-areas:"heading" "list" "status"}
+.vc-workspace .case-create-full .case-template-dropdown{display:grid;gap:6px;min-width:0}
+.vc-workspace .case-create-full .case-template-label{font-size:13px;font-weight:600;color:var(--db-ink,#19263d)}
+.vc-workspace .case-create-full .case-template-trigger{display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-height:46px;border:1px solid var(--db-line,#e1e7ef);border-radius:8px;background:var(--db-surface,#fff);color:var(--db-ink,#19263d);margin:0;padding:10px 12px}
+.vc-workspace .case-create-full .case-template-trigger[aria-expanded=true]{border-color:var(--db-focus,#2447b7)}
+.vc-workspace .case-create-full .case-template-trigger-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.vc-workspace .case-create-full .case-template-trigger-text small,.vc-workspace .case-create-full .case-template-option small{display:block;margin-top:3px;font-size:12px;color:var(--db-muted,#69788e)}
+.vc-workspace .case-create-full .case-template-trigger>svg,.vc-workspace .case-create-full .case-template-option>svg{flex:none}
+.vc-workspace .case-create-full .case-template-trigger>svg.is-open{transform:rotate(180deg)}
+.vc-workspace .case-create-full .case-template-menu{display:grid;gap:8px;min-width:0;padding:10px;border:1px solid var(--db-line,#e1e7ef);border-radius:9px;background:var(--db-surface,#fff);box-shadow:0 5px 18px #19263d12}
+.vc-workspace .case-create-full .case-template-search{display:flex;align-items:center;gap:8px;margin:0;padding:0 10px;border:1px solid var(--db-line,#e1e7ef);border-radius:7px;color:var(--db-muted,#69788e)}
+.vc-workspace .case-create-full .case-template-search:focus-within{outline:2px solid var(--db-focus,#7290df);outline-offset:1px}
+.vc-workspace .case-create-full .case-template-search>input{flex:1;width:100%;min-width:0;min-height:40px;margin:0;padding:8px 0;border:0;background:transparent;color:var(--db-ink,#19263d);outline:none}
+.vc-workspace .case-create-full .case-template-search>input:focus-visible{outline:none}
+.vc-workspace .case-create-full .case-template-filters{display:flex;gap:5px;flex-wrap:wrap}
+.vc-workspace .case-create-full .case-template-filters>button{min-height:34px;margin:0;padding:5px 12px;border:1px solid var(--db-line,#e1e7ef);border-radius:6px;background:var(--db-surface,#fff);color:var(--db-muted,#69788e)}
+.vc-workspace .case-create-full .case-template-filters>button[aria-pressed=true]{border-color:var(--db-focus,#2447b7);background:var(--db-blue-soft,#edf2ff);color:var(--db-accent,#2447b7);font-weight:600}
+.vc-workspace .case-create-full .case-template-options{display:grid;gap:4px;max-height:min(320px,42dvh);overflow-y:auto;overscroll-behavior:contain;padding:5px 2px;border-top:1px solid var(--db-line,#e1e7ef)}
+.vc-workspace .case-create-full .case-template-option{display:flex;align-items:center;gap:10px;min-width:0;min-height:44px;width:100%;margin:0;padding:9px;text-align:left;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--db-ink,#19263d)}
+.vc-workspace .case-create-full .case-template-option>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.vc-workspace .case-create-full .case-template-option[aria-pressed=true],.vc-workspace .case-create-full .case-template-option:hover:not(:disabled){background:var(--db-blue-soft,#edf2ff);color:var(--db-accent,#2447b7)}
+.vc-workspace .case-create-full .case-template-options p{margin:8px;color:var(--db-muted,#69788e);font-size:13px}
+.vc-workspace .case-create-full .case-template-pager,.vc-workspace .case-create-full .case-template-selected{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--db-line,#e1e7ef);padding:8px 0 0;color:var(--db-muted,#69788e);font-size:12px}
+.vc-workspace .case-create-full .case-template-pager>span,.vc-workspace .case-create-full .case-template-selected>span{flex:1;text-align:center}
+.vc-workspace .case-create-full .case-template-selected>span{text-align:left;color:var(--db-green,#16834b)}
+.vc-workspace .case-create-full .case-template-selected>svg{color:var(--db-green,#16834b)}
+.vc-workspace .case-create-full .case-template-selected>button{display:inline-flex;align-items:center;gap:5px}
+@media(max-width:560px){
+  .vc-workspace .case-create-full .v8-wizard-scroll{padding-right:2px;gap:10px}
+  .vc-workspace .case-create-full .v2-wizard-footer{padding-right:2px;gap:6px}
+  .vc-workspace .case-create-full .v2-wizard-footer>button{flex:1 1 100px;width:auto;min-height:44px;height:auto;padding:8px 6px}
+  .vc-workspace .case-create-full .case-template-filters>button{flex:1}
+  .vc-workspace .case-create-full .case-template-pager>span{flex-basis:100%;order:-1}
+  .vc-workspace .case-create-full .case-template-pager>button{flex:1}
+}
