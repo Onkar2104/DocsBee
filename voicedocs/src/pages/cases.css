@@ -102,7 +102,7 @@
   --de-ink:var(--db-ink,#19263d);
   --de-muted:var(--db-muted,#69788e);
   --de-line:var(--db-line,#dfe5ef);
-  height:clamp(540px,72dvh,1000px);
+  height:100%;
   min-width:0;
   color:var(--de-ink);
   border:1px solid var(--de-line);
@@ -114,4 +114,39 @@
 .case-create-page .case-draft-workspace .de-title input {border:1px solid transparent;padding:3px 5px;font-size:20px;font-weight:700;}
 .case-create-page .case-draft-workspace .de-panel-button {display:inline-flex;align-items:center;gap:6px;}
 .case-create-page .case-draft-workspace .de-panel {box-sizing:border-box;}
-@media(max-width:800px){.case-create-page .case-draft-workspace.de-shell{height:clamp(560px,80dvh,900px)}}
+
+
+/* Keep the wizard chrome and editor within the available viewport. */
+.case-create-page.case-draft-active {height:100%;min-height:0;overflow:hidden;}
+.case-draft-active .case-create-full {height:100%;min-height:0;max-height:100%;overflow:hidden;}
+.case-draft-active .case-create-full>form {height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;}
+.case-draft-active .v8-wizard-scroll {flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:auto;}
+.case-draft-active .v8-wizard-scroll>.case-heading,
+.case-draft-active .v8-wizard-scroll>.v2-create-steps,
+.case-draft-active .case-document-choice {flex:none;margin:0;}
+.case-draft-active .case-document-choice {padding:8px 12px;}
+.case-draft-active .case-document-choice h2 {font-size:14px;margin:0 0 6px;}
+.case-draft-active .case-document-options>label {padding:8px 12px;align-items:center;}
+.case-draft-active .case-document-options span {gap:2px;}
+.case-create-page.case-draft-active .case-draft-workspace.de-shell {flex:1 0 320px;height:auto;min-height:320px;}
+.case-draft-active .v2-wizard-footer {flex:none;position:relative;gap:12px;padding:10px 12px;}
+.case-draft-active .v2-wizard-footer>button {min-height:42px;border-radius:8px;padding:10px 18px;font-weight:600;}
+.case-draft-active .case-draft-workspace .de-header {padding:8px 14px;}
+.case-draft-active .case-draft-workspace .de-header-actions,
+.case-draft-active .case-draft-workspace .de-panel-buttons {gap:8px;}
+.case-draft-active .case-draft-workspace .de-tabbar {gap:12px;}
+.case-draft-active .case-draft-workspace .document-content-tabs {gap:20px;}
+.case-draft-active .case-draft-workspace .document-content-tabs>button {border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;min-width:0;padding:12px 4px;color:var(--de-muted);}
+.case-draft-active .case-draft-workspace .document-content-tabs>button.active {border-bottom-color:var(--de-blue);color:var(--de-blue);}
+.case-draft-active .case-draft-workspace .de-panel-button {border:1px solid transparent;border-radius:7px;padding:7px 10px;min-height:34px;background:transparent;color:var(--de-muted);}
+.case-draft-active .case-draft-workspace .de-panel-button.active {background:var(--db-blue-soft,#edf2ff);color:var(--de-blue);border-color:var(--de-line);}
+.case-draft-active .case-draft-workspace .de-action.de-format {border-radius:8px;padding:9px 14px;background:var(--db-blue-soft,#edf2ff);color:var(--de-blue);border:1px solid var(--de-line);}
+.case-draft-active .case-draft-workspace .voice-dictation-controls,
+.case-draft-active .case-draft-workspace .voice-start-actions {gap:10px;align-items:center;}
+.case-draft-active .case-draft-workspace .rich-text-toolbar {gap:5px;}
+.case-draft-active .case-draft-workspace .rich-text-tool {padding:0;display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;border-radius:6px;}
+.case-draft-active .case-draft-workspace .de-zoom button,
+.case-draft-active .case-draft-workspace .icon-button {padding:0;display:inline-flex;align-items:center;justify-content:center;min-width:26px;}
+.case-draft-active .case-draft-workspace button:not(:disabled):hover {filter:brightness(.97);}
+.case-draft-active .case-draft-workspace button:focus-visible {outline:2px solid var(--de-blue);outline-offset:2px;}
+@media(max-width:700px){.case-draft-active .case-document-options>label {padding:6px 8px;}.case-draft-active .case-draft-workspace.de-shell {flex-basis:420px;}}
