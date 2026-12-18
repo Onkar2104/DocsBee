@@ -94,3 +94,24 @@
 .case-create-page .case-draft-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .case-create-page .case-draft-tabs button[aria-pressed=true]{border-color:var(--db-accent,#2563eb);color:var(--db-accent,#2563eb);font-weight:600}
 @media(max-width:700px){.case-create-page .case-document-options,.case-create-page .case-draft-fields{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Embedded draft uses the same document workspace styles without changing the wizard shell. */
+.case-create-page .case-draft-workspace.de-shell {
+  --de-blue:var(--db-accent,#2447b7);
+  --de-ink:var(--db-ink,#19263d);
+  --de-muted:var(--db-muted,#69788e);
+  --de-line:var(--db-line,#dfe5ef);
+  height:clamp(540px,72dvh,1000px);
+  min-width:0;
+  color:var(--de-ink);
+  border:1px solid var(--de-line);
+  border-radius:8px;
+  background:var(--db-surface,#fff);
+  overflow:hidden;
+}
+.case-create-page .case-draft-workspace .de-workspace {min-height:0;height:100%;overflow:hidden;}
+.case-create-page .case-draft-workspace .de-title input {border:1px solid transparent;padding:3px 5px;font-size:20px;font-weight:700;}
+.case-create-page .case-draft-workspace .de-panel-button {display:inline-flex;align-items:center;gap:6px;}
+.case-create-page .case-draft-workspace .de-panel {box-sizing:border-box;}
+@media(max-width:800px){.case-create-page .case-draft-workspace.de-shell{height:clamp(560px,80dvh,900px)}}
