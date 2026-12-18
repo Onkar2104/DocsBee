@@ -150,3 +150,30 @@
 .case-draft-active .case-draft-workspace button:not(:disabled):hover {filter:brightness(.97);}
 .case-draft-active .case-draft-workspace button:focus-visible {outline:2px solid var(--de-blue);outline-offset:2px;}
 @media(max-width:700px){.case-draft-active .case-document-options>label {padding:6px 8px;}.case-draft-active .case-draft-workspace.de-shell {flex-basis:420px;}}
+
+/* Focused document workspace: remove wizard chrome from the editing viewport.
+   The change-option action restores the normal wizard and its existing discard guard. */
+.case-create-page.case-draft-active {
+  position:fixed;inset:0;z-index:100;box-sizing:border-box;
+  height:100dvh;width:100%;max-width:none;margin:0;padding:0;
+  background:var(--db-surface,#fff);overflow:hidden;
+}
+.case-create-page.case-draft-active .case-create-full {
+  width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;border-radius:0;
+}
+.case-draft-active .case-create-full>form {display:flex;height:100%;min-height:0;gap:0;padding:0;}
+.case-draft-active .v8-wizard-scroll {flex:1 1 0;min-height:0;overflow:hidden;padding:0;gap:0;}
+.case-draft-active .v8-wizard-scroll>.case-heading,
+.case-draft-active .v8-wizard-scroll>.v2-create-steps,
+.case-draft-active .case-document-choice {display:none;}
+.case-create-page.case-draft-active .case-draft-workspace.de-shell {
+  flex:1 1 0;min-height:0;height:auto;width:100%;border:0;border-radius:0;
+}
+.case-draft-active .de-workspace {display:flex;flex-direction:column;min-height:0;height:100%;}
+.case-draft-active .de-body {flex:1 1 0;min-height:0;overflow:hidden;}
+.case-draft-active .de-edit-main {min-height:0;overflow:hidden;}
+.case-draft-active .de-panel {min-height:0;overflow:auto;}
+.case-draft-active .de-header,.case-draft-active .de-tabbar {flex:none;}
+.case-draft-active .v2-wizard-footer {flex:0 0 auto;margin:0;padding:10px 16px;border-top:1px solid var(--db-line,#dfe5ef);background:var(--db-surface,#fff);}
+.case-draft-active .case-draft-change-option {font-size:12px;white-space:normal;margin-inline-end:12px;}
+@media(max-width:700px){.case-draft-active .de-header{flex-wrap:wrap}.case-draft-active .v2-wizard-footer{padding:8px;gap:6px}.case-draft-active .v2-wizard-footer>button{min-width:0;padding:8px;flex:1}}
