@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getApiErrorMessage } from '../src/lib/errorMessages.js'
+import { getApiErrorMessage, getApiErrorReference } from '../src/lib/errorMessages.js'
 
 const http = (status, data, method = 'get') => ({
   isAxiosError: true, message: 'Request failed with status code ' + status,
@@ -58,4 +58,35 @@ test('file and unknown client errors use readable defaults', () => {
   assert.match(getApiErrorMessage(http(413)), /too large/)
   assert.match(getApiErrorMessage(http(415)), /not supported/)
   assert.match(getApiErrorMessage(http(418)), /Something went wrong/)
+})
+
+
+test('standardized business codes are actionable and legacy clients still work', () => {
+  assert.equal(getApiErrorMessage(http(401, {success: false, code: 'INVALID_CREDENTIALS', detail: 'Invalid email or password'}), {auth: true}), 'Incorrect email address or password.')
+  assert.match(getApiErrorMessage(http(401, {success: false, code: 'INVALID_CREDENTIALS'})), /sign in again/)
+  assert.match(getApiErrorMessage(http(409, {success: false, code: 'PAYMENT_ALREADY_RECORDED'})), /already been recorded/)
+  assert.match(getApiErrorMessage(http(409, {success: false, code: 'DRIVE_NOT_CONNECTED'})), /Google Drive/)
+  assert.equal(getApiErrorMessage(http(422, {success: false, code: 'INVALID_PAYMENT_AMOUNT', detail: 'Allocation exceeds remaining fee.'})), 'Allocation exceeds remaining fee.')
+  assert.match(getApiErrorMessage(http(400, {success: false, code: 'constructor'})), /check the entered details/)
+})
+
+test('new error arrays and legacy detail arrays both render field messages', () => {
+  const issue = {loc: ['body', 'amount'], type: 'missing', msg: 'secret input'}
+  assert.equal(getApiErrorMessage(http(422, {success: false, errors: [issue], detail: 'Invalid input'})), 'Amount is required.')
+  assert.equal(getApiErrorMessage(http(422, {detail: [issue]})), 'Amount is required.')
+})
+
+test('request references are accepted only as UUIDs and displayed for server failures', () => {
+  const id = '12345678-1234-4234-8234-123456789abc'
+  const e = http(502, {request_id: id, message: 'Traceback: secret'}, 'post')
+  assert.equal(getApiErrorReference(e), id)
+  assert.match(getApiErrorMessage(e), new RegExp(id))
+  assert.match(getApiErrorMessage(e), /whether your changes were saved/)
+  assert.doesNotMatch(getApiErrorMessage(e), /Traceback|secret/)
+  assert.equal(getApiErrorReference(http(500, {request_id: '<script>secret</script>'})), '')
+  const fromHeader = http(503, '<html>Bad Gateway</html>')
+  fromHeader.response.headers = {'x-request-id': id}
+  assert.equal(getApiErrorReference(fromHeader), id)
+  assert.match(getApiErrorMessage(fromHeader), new RegExp(id))
+  assert.equal(getApiErrorReference(null), '')
 })
