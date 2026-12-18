@@ -1,9 +1,9 @@
-﻿import { test } from 'node:test'
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const source = readFileSync(new URL('../src/features/cases/CaseCreationForm.jsx', import.meta.url), 'utf8')
 test('case creation wizard exposes four stages and optional payment and template actions', () => {
-  for (const label of ['Client information', 'Case information', 'Case template', 'Payment details']) assert.ok(source.includes(label))
+  for (const label of ['Client information', 'Case information', 'Document', 'Payment details']) assert.ok(source.includes(label))
   assert.match(source, /wizardStep===1[\s\S]*?wizardStep===2[\s\S]*?wizardStep===3[\s\S]*?wizardStep===4/)
   assert.ok(source.includes('Skip &amp; Create Case'))
   assert.ok(source.includes('Add Payment Details'))
@@ -41,4 +41,12 @@ test('case-level payment inputs do not depend on configuration toggles',()=>{
   assert.match(payments,/!alwaysOpen&&<label className="payment-initial-switch"/)
   assert.match(payments,/enabled\|\|alwaysOpen/)
   assert.match(payments,/\{alwaysOpen\?<details className="payment-additional-info"/)
+})
+
+test('draft editor is embedded and finalization sends only the selected document',()=>{
+  for(const label of ['Use a template','Create a draft','Continue without a document','RichTextEditor','VoiceDictation','AIContentWarning']) assert.ok(source.includes(label))
+  assert.match(source,/fullPage&&documentOption!=='template'\?null/)
+  assert.match(source,/fullPage&&documentOption==='draft'\?\{draft:/)
+  assert.match(source,/formatted_verified:verifiedDraft===formattedDraft/)
+  assert.match(source,/wizardStep<3/)
 })

@@ -55,6 +55,9 @@ export const previewCaseTemplate = (clientId, payload, signal) =>
 // Case creation and refresh can perform synchronous post-commit backup.
 export const createCaseWithTemplate = (clientId, payload) =>
   data(api.post(clientCasesPath(clientId), payload, { timeout: 120000 }))
+// Format the wizard's in-memory draft without creating a case or document.
+export const formatCaseDraft = (clientId, payload) =>
+  data(api.post(clientCasesPath(clientId) + '/draft-format', payload, { timeout: 750000 }))
 export const fetchCaseTemplateDetails = (caseId, signal) =>
   data(api.get(casePath(caseId) + '/template-details', { signal }))
 export const updateCaseTemplateDetails = (caseId, values) =>
