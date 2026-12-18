@@ -193,3 +193,15 @@ body:has(.case-draft-active) .voicedocs-notification-bell {
 @media(max-width:800px){
   .case-draft-active .de-body > .de-panel:not([hidden]) {position:absolute;right:0;top:0;bottom:0;width:min(300px,88%);height:100%;z-index:20;}
 }
+
+/* Reserve a separate header slot for the global bell even when app-level
+   notification positioning overrides the dock's normal bottom placement. */
+.case-create-page.case-draft-active .de-header {padding-inline-end:110px;box-sizing:border-box;}
+body:has(.case-create-page.case-draft-active) .voicedocs-notification-dock {
+  position:fixed!important;top:12px!important;bottom:auto!important;right:24px!important;left:auto!important;
+  flex-direction:column-reverse;
+}
+body:has(.case-create-page.case-draft-active) .voicedocs-notification-history {top:52px!important;bottom:auto!important;}
+.case-create-page.case-draft-active .case-create-full {display:flex;flex-direction:column;box-sizing:border-box;}
+.case-create-page.case-draft-active .case-create-full>form {flex:1 1 0;height:auto;min-height:0;box-sizing:border-box;}
+.case-create-page.case-draft-active .v2-wizard-footer {flex-shrink:0;position:static;box-sizing:border-box;min-height:64px;}
