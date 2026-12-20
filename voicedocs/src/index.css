@@ -58,3 +58,26 @@ input.compact-amount-input[type=number]{box-sizing:border-box;height:36px;min-he
 .cm-modal .supporting-upload-dialog .supporting-upload-actions button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:44px;min-height:44px;min-width:100px;padding:0 18px;margin:0;line-height:1.2;align-self:center}
 
 .cm-modal .supporting-upload-dialog .supporting-upload-hint{font-size:12px;line-height:1.5;color:var(--db-muted,#64748b);margin-top:4px}
+
+/* Shared payment receipt preview */
+.payment-receipt-actions.payment-receipt-icons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
+.payment-receipt-icons>button{display:flex!important;align-items:center;justify-content:center;gap:7px;width:100%!important;min-width:0;height:auto!important;min-height:44px;padding:10px 6px!important;white-space:normal;font-size:12px}
+.payment-receipt-icons>button svg{flex-shrink:0}
+.payment-receipt-icons>section,.payment-receipt-icons>p{grid-column:1/-1;min-width:0}
+.receipt-preview{border:1px solid var(--db-line,#dbe2eb);border-radius:14px;padding:18px;display:grid;gap:16px;background:var(--db-surface,transparent);color:inherit;text-align:left}
+.receipt-preview-head{display:flex;align-items:center;gap:12px}
+.receipt-preview-head>div{flex:1;min-width:0}
+.receipt-preview-head h3,.receipt-preview-head p{margin:0;overflow-wrap:anywhere}
+.receipt-preview-head h3{font-size:16px;font-weight:650}
+.receipt-preview-head p,.receipt-preview-reference span{font-size:12px;color:var(--db-muted,#64748b)}
+.receipt-preview-icon{display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;border-radius:10px;background:var(--db-raised,rgba(37,99,235,.08));color:var(--db-accent,#2563eb)}
+.receipt-preview-amount{display:grid;gap:5px;padding:18px;border-radius:10px;background:rgba(22,163,74,.09);text-align:center}
+.receipt-preview-amount span{font-size:12px}.receipt-preview-amount strong{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--db-green,#16805d);overflow-wrap:anywhere}
+.receipt-preview-details{display:grid;gap:0;margin:0}
+.receipt-preview-details>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--db-line,rgba(128,128,128,.2));font-size:13px}
+.receipt-preview-details dt{color:var(--db-muted,#64748b);flex:1}
+.receipt-preview-details dd{margin:0;text-align:right;font-weight:600;max-width:60%;overflow-wrap:anywhere}
+.receipt-preview-reference{display:grid;gap:5px}
+.receipt-preview-reference strong{font-size:11px;font-weight:500;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.receipt-preview-warning{padding:10px;border:1px solid #dc2626;border-radius:8px;font-size:13px}
+@media(max-width:420px){.payment-receipt-icons>button{flex-direction:column}.receipt-preview{padding:12px}}
