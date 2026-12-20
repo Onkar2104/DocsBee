@@ -56,3 +56,5 @@ input.compact-amount-input[type=number]{box-sizing:border-box;height:36px;min-he
 .supporting-file-box input:not(:disabled)::file-selector-button:hover{border-color:var(--db-accent,#2858d7);color:var(--db-accent,#2858d7)}
 .cm-modal .supporting-upload-dialog .supporting-upload-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:20px}
 .cm-modal .supporting-upload-dialog .supporting-upload-actions button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:44px;min-height:44px;min-width:100px;padding:0 18px;margin:0;line-height:1.2;align-self:center}
+
+.cm-modal .supporting-upload-dialog .supporting-upload-hint{font-size:12px;line-height:1.5;color:var(--db-muted,#64748b);margin-top:4px}
