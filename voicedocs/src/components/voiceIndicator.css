@@ -1,6 +1,6 @@
 .tiptap-canvas:has(>.voice-reactive-mic){position:relative}
 .voice-reactive-mic{--voice-level:0;position:relative;isolation:isolate;display:inline-grid;place-items:center;width:48px;height:48px;min-height:48px;padding:0;border:0;border-radius:50%;background:transparent!important;color:#5364cf;cursor:pointer;overflow:visible;box-shadow:none!important}
-.tiptap-canvas>.voice-reactive-mic{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:5}
+.tiptap-canvas>.voice-reactive-mic{position:absolute;top:var(--voice-paper-bottom,100%);bottom:auto;left:var(--voice-paper-center,50%);transform:translate(-50%,-100%);z-index:5}
 .voice-reactive-mic .voice-reactive-wave{pointer-events:none;position:absolute;inset:-5px;z-index:-1;border-radius:44% 56% 46% 54%;background:conic-gradient(#19dfff,#4865ff,#a855f7,#ff65ba,#19dfff);filter:blur(8px);opacity:calc(var(--voice-level)*.95);transform:scale(calc(.8 + var(--voice-level)*.85)) rotate(calc(var(--voice-level)*90deg))}
 .voice-reactive-mic .voice-reactive-wave:nth-child(2){inset:-9px;filter:blur(10px);opacity:calc(var(--voice-level)*.65);transform:scale(calc(.75 + var(--voice-level)*.65)) rotate(calc(var(--voice-level)*-100deg))}
 .voice-reactive-mic.is-muted{color:#dc2626}
