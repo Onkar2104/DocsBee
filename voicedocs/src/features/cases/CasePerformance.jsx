@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import './casePerformance.css'
 
-export const outcomeLabels = {
+const outcomeLabels = {
   pending: 'Pending', won: 'Won', lost: 'Lost', partial: 'Partially successful',
   settled: 'Settled', withdrawn: 'Withdrawn', dismissed: 'Dismissed',
 }
