@@ -31,3 +31,18 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 
 /* Shared compact financial amount field. */
 input.compact-amount-input[type=number]{box-sizing:border-box;height:36px;min-height:36px;max-width:100%;font-size:14px;font-weight:400;padding:7px 10px;line-height:20px}
+
+/* Consistent popup dismiss-button hover across light and dark themes. */
+@media (hover: hover) {
+  :is(dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], .cm-modal) button:is([aria-label="Close" i], [aria-label^="Close " i], [aria-label="Dismiss" i], [aria-label^="Dismiss " i], [title="Close" i], [title^="Close " i], .mg-close, .legal-details-modal-close):not(:disabled):not([aria-disabled="true"]):hover,
+  button:is(.mg-close, .legal-details-modal-close, [aria-label="Close notifications" i]):not(:disabled):not([aria-disabled="true"]):hover {
+    background: #dc2626 !important;
+    border-color: #dc2626 !important;
+    color: #fff !important;
+  }
+  :is(dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], .cm-modal) button:is([aria-label="Close" i], [aria-label^="Close " i], [aria-label="Dismiss" i], [aria-label^="Dismiss " i], [title="Close" i], [title^="Close " i], .mg-close, .legal-details-modal-close):not(:disabled):not([aria-disabled="true"]):hover svg,
+  button:is(.mg-close, .legal-details-modal-close, [aria-label="Close notifications" i]):not(:disabled):not([aria-disabled="true"]):hover svg {
+    color: #fff !important;
+    stroke: currentColor;
+  }
+}
