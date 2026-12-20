@@ -231,7 +231,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
       <option value="original">Template Document</option>
       <option value="formatted" disabled={!formatted}>Formatted Version</option>
     </select></label>}
-    {editable&&!busy&&tab==='original'&&<VoiceDictation defaultLanguage={version.language_code} onTranscript={handleTranscript} onLiveTranscript={insertTranscript} onActivityChange={handleDictationActivity}/>}
+    {editable&&!busy&&tab==='original'&&<VoiceDictation editorRef={editorRef} defaultLanguage={version.language_code} onTranscript={handleTranscript} onLiveTranscript={insertTranscript} onActivityChange={handleDictationActivity}/>}
     {tab==='original'?<RichTextEditor key="original" value={content} onChange={setContent} editorRef={editorRef} editable={editable&&!busy} templateMode documentMode="legal" placeholder="Start writing your template…"/>:
       formatted?<RichTextEditor key="formatted" value={formatted} onChange={setFormatted} editable={editable&&!busy} templateMode documentMode="legal"/>:
       <p>No formatted version yet. Select Format Template to generate one.</p>}
