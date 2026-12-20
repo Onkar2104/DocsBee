@@ -13,11 +13,11 @@ export function OutcomeBadge({ outcome }) {
 
 export function CasePerformance({ stats = null }) {
   const decided = stats ? stats.won + stats.lost : 0
-  const rate = decided > 0 ? (100 * stats.won / decided).toFixed(1).replace(/\.0$/, '') + '%' : '—'
+  const rate = decided > 0 ? (100 * stats.won / decided).toFixed(1).replace(/\.0$/, '') + '%' : '0%'
   return <section className="cp-panel" aria-label="Case performance">
     <header><h2>Case performance</h2><p>All time · Won and lost cases only contribute to the success rate.</p></header>
     <div className="cp-metrics">
-      {[['Success rate', rate, 'won'], ['Cases won', stats?.won ?? '—', 'won'], ['Cases lost', stats?.lost ?? '—', 'lost'], ['Other / pending', stats?.other ?? '—', 'pending']].map(([label, value, tone]) =>
+      {[['Success rate', rate, 'won'], ['Cases won', stats?.won ?? 0, 'won'], ['Cases lost', stats?.lost ?? 0, 'lost'], ['Other / pending', stats?.other ?? 0, 'pending']].map(([label, value, tone]) =>
         <div className="cp-metric" key={label} data-tone={tone}><span>{label}</span><strong>{value}</strong></div>)}
     </div>
     {!stats && <p className="cp-note" role="status">Performance statistics are not available yet.</p>}
