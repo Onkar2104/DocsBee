@@ -79,6 +79,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
     return cleanup
   }, [isRecording])
   const chunksRef = useRef([])
+  const pendingLiveRef = useRef('')
   const finalTranscriptRef = useRef('')
   const interimTranscriptRef = useRef('')
   const startedAtRef = useRef(0)
@@ -122,7 +123,8 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
 
       // Both microphone modes use the browser's Web Speech API. Keep the
       // captured audio with the draft so it can be backed up when the document is saved.
-      const transcript = finalTranscriptRef.current.trim()
+      const transcript = finalTranscriptRef.current.trim() || interimTranscriptRef.current.trim()
+      const remaining = selectedMode === 'live' ? (finalTranscriptRef.current.trim() ? pendingLiveRef.current.trim() : transcript) : transcript
       setPreview(transcript)
       if (transcript) {
         const mimeType = recorder.mimeType || blob.type || 'audio/webm'
@@ -137,7 +139,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
           duration,
           language: languageRef.current,
           transcript,
-        } : null, { alreadyInserted: selectedMode === 'live' })
+        } : null, { alreadyInserted: selectedMode === 'live' && !remaining, remainingTranscript: remaining })
       } else {
         setError('No speech was recognized in this recording.')
       }
@@ -158,6 +160,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
     setMode(selectedMode)
     modeRef.current = selectedMode
     chunksRef.current = []
+    pendingLiveRef.current = ''
     finalTranscriptRef.current = ''
     interimTranscriptRef.current = ''
     stoppingRef.current = false
@@ -216,7 +219,12 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
               .map((result) => result[0]?.transcript?.trim())
               .filter(Boolean)
               .join(' ')
-            if (latestFinal) onLiveTranscript?.(latestFinal)
+            if (latestFinal) {
+              pendingLiveRef.current = [pendingLiveRef.current, latestFinal].filter(Boolean).join(' ')
+              try {
+                if (onLiveTranscript?.(pendingLiveRef.current) === true) pendingLiveRef.current = ''
+              } catch { /* Retry uninserted text when recording finishes. */ }
+            }
           }
           setPreview(currentTranscript())
         }
