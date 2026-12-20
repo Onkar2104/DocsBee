@@ -13,8 +13,29 @@ const categories = { identity:'Identity proof', address:'Address proof', certifi
 const MAX_SIZE = 25 * 1024 * 1024
 function UploadForm({ client, user, close, saved, fixedCaseId }) {
   const [file,setFile]=useState(null), [category,setCategory]=useState('other'), [caseId,setCaseId]=useState('')
-  const [page,setPage]=useState(1), [search,setSearch]=useState(''), [busy,setBusy]=useState(false), [progress,setProgress]=useState(0), [error,setError]=useState('')
-  const cases=useList(!fixedCaseId&&can(user,'cases.view')?'/clients/'+client.id+'/cases':null,page,search)
+  const [busy,setBusy]=useState(false), [progress,setProgress]=useState(0), [error,setError]=useState('')
+  const casePath=!fixedCaseId&&can(user,'cases.view')?'/clients/'+client.id+'/cases':null
+  const [caseResult,setCaseResult]=useState(null)
+  const cases=caseResult?.path===casePath?caseResult:{items:[],loading:Boolean(casePath),error:''}
+  useEffect(()=>{
+    if(!casePath)return
+    let active=true
+    const controller=new AbortController()
+    async function load(){
+      try{
+        const items=[]
+        let page=1, data
+        do{
+          data=await get(casePath,{page,page_size:10,archived:'active'},{signal:controller.signal})
+          items.push(...data.items)
+          page++
+        }while(active&&(data.pagination?.has_next||page<=Number(data.pagination?.total_pages||0)))
+        if(active)setCaseResult({path:casePath,items:[...new Map(items.map(item=>[item.id,item])).values()],loading:false,error:''})
+      }catch(e){if(active)setCaseResult({path:casePath,items:[],loading:false,error:getApiErrorMessage(e)})}
+    }
+    load()
+    return()=>{active=false;controller.abort()}
+  },[casePath])
   async function submit(e) {
     e.preventDefault()
     if (!file || !file.size || file.size>MAX_SIZE || !/\.(pdf|jpe?g|png)$/i.test(file.name)) {
@@ -32,12 +53,12 @@ function UploadForm({ client, user, close, saved, fixedCaseId }) {
     finally {setBusy(false)}
   }
   return <div className="cm-modal"><section role="dialog" aria-modal="true" aria-label="Upload supporting file" className="supporting-upload-dialog"><form onSubmit={submit}>
-    <h2>Upload supporting file</h2><p>PDF, JPEG or PNG · Maximum 25 MB</p>
+    <h2>Upload supporting file</h2><p className="supporting-upload-hint">PDF, JPEG or PNG · Maximum 25 MB</p>
     <label className="supporting-file-picker">File<span className="supporting-file-box"><UploadCloud size={24} aria-hidden="true"/><span className="supporting-file-name">{file?file.name:"Select a supporting file"}</span><input aria-label="Choose supporting file" required type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={busy} onChange={e=>{setFile(e.target.files?.[0]||null);setError("")}}/></span></label>
     <label>Category<select disabled={busy} value={category} onChange={e=>setCategory(e.target.value)}>{Object.entries(categories).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
-    {!fixedCaseId&&can(user,'cases.view')&&<><label>Search cases<input disabled={busy} value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/></label>
+    {!fixedCaseId&&can(user,'cases.view')&&<>
     <label>Case (optional)<select disabled={busy||cases.loading||Boolean(cases.error)} value={caseId} onChange={e=>setCaseId(e.target.value)}><option value="">Client-level file</option>{caseId&&!cases.items.some(c=>c.id===caseId)&&<option value={caseId}>Selected case</option>}{cases.items.map(c=><option key={c.id} value={c.id}>{c.case_title}</option>)}</select></label>
-    {cases.loading?<Loading/>:cases.error?<p role="alert">{cases.error}</p>:null}<Pager page={page} pagination={cases.pagination} change={v=>{if(!busy)setPage(v)}}/></>}
+    {cases.loading?<Loading/>:cases.error?<p role="alert">{cases.error}</p>:null}</>}
     {busy&&<div role="status"><progress max="100" value={progress}/><p>{progress===100?'Processing encrypted storage and backup…':progress+'% uploaded'}</p></div>}
     {error&&<p role="alert">{error}</p>}<div className="supporting-upload-actions"><button className="primary-button" disabled={busy||!file}>{busy?'Uploading…':'Upload'}</button><button type="button" disabled={busy} onClick={close}>Cancel</button></div>
   </form></section></div>
