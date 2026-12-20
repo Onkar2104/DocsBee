@@ -79,3 +79,5 @@
 
 .payment-modal .payment-receipt-actions.payment-receipt-icons{width:100%;grid-template-columns:repeat(3,minmax(0,1fr));justify-content:stretch}
 @media(max-width:420px){.payment-receipt-icons>button{flex-direction:column}.payment-receipt-icons>button>span{white-space:normal;text-align:center}}
+
+.expense-category-field{display:grid;gap:8px;min-width:0}.expense-category-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:stretch}.expense-category-row>select{min-width:0;width:100%}.expense-category-row>button{display:grid;place-items:center;padding:0;min-height:44px;color:var(--db-accent,#2858d7)}.expense-category-create{display:grid;gap:10px;border:1px solid var(--db-line,#dbe2eb);border-radius:10px;padding:12px}.expense-category-create .payment-actions{justify-content:flex-end}
