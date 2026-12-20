@@ -134,7 +134,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     return editor.chain().focus().insertContent({type:'text',text:text.trim()+' '}).run()
   }
   function handleTranscript(transcript, _recording, options={}){
-    if(!options.alreadyInserted)insertTranscript(transcript)
+    if(!options.alreadyInserted)insertTranscript(options.remainingTranscript ?? transcript)
   }
   async function format(){
     if(!editable||pending.current||dictationRef.current||templateFormattingJobs.has(jobKey))return
