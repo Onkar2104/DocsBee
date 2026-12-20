@@ -82,7 +82,7 @@ function CaseDetail({id,user}){
  {activeTab==='payments'&&can(user,'payments.view')&&<PaymentPanel profileLayout key={item.id} clientId={item.client_id} caseId={item.id} user={user} archived={item.is_archived}/>}
  {activeTab==='lawyers'&&can(user,'clients.assign')&&<Assignments item={item}/>}
  {activeTab==='documents'&&<CaseDocuments item={item} user={user} revision={documentRevision} refresh={refreshDocuments} setCreating={setCreating}/>}
- {activeTab==='files'&&(can(user,'client_files.view')||can(user,'client_files.upload'))&&<SupportingFiles client={{id:item.client_id,is_archived:item.is_archived}} user={user} compact profileLayout caseWorkspace/>}
+ {activeTab==='files'&&(can(user,'client_files.view')||can(user,'client_files.upload'))&&<SupportingFiles client={{id:item.client_id,is_archived:item.is_archived}} user={user} compact profileLayout caseWorkspace caseId={item.id}/>}
  </div></section>{creating&&createDocument&&<div className="cm-modal v2-document-create-modal"><div role="dialog" aria-modal="true" aria-label="New case document"><CaseDocumentCreator item={item} close={()=>{setCreating(false);refreshDocuments(v=>v+1)}}/></div></div>}
  {edit&&can(user,'cases.update')&&!item.is_archived&&<RecordForm title="Edit case" fields={fields} initial={item} close={()=>setEdit(false)} submit={async payload=>{await patch('/cases/'+id,payload);refresh(v=>v+1)}}/>}</div>
 }
