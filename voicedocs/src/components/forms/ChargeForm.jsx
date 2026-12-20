@@ -60,6 +60,6 @@ export default function ChargeForm({mode,clientId,caseId,admin,archived,revision
  {mode==='expense'&&<div className="expense-charges-field" role="group" aria-labelledby="expense-charges-label"><span id="expense-charges-label">Charges Raised *</span><div className="expense-charges-options">{[['self','Self'],['client','Client']].map(([value,label])=><label key={value}><input type="radio" name="charges_raised" value={value} checked={chargesRaised===value} onChange={()=>setChargesRaised(value)}/>{label}</label>)}</div></div>}
  
  {(mode==='fee'||(mode==='expense'&&chargesRaised==='client'))&&available>0&&<label><input type="checkbox" checked={applyCredit} onChange={e=>setApplyCredit(e.target.checked)}/> Apply available credit ({new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(available)}) to this charge if billable</label>}
- <label>{mode==='expense'?'Description *':'Notes'}<textarea name="notes" required={mode==='expense'} maxLength={5000}/></label></fieldset>
+ <label>{mode==='expense'?'Description (optional)':'Notes'}<textarea name="notes" maxLength={5000}/></label></fieldset>
  {error&&<p role="alert">{error}</p>}<footer className="payment-actions payment-dialog-footer"><button type="button" disabled={busy||categoryBusy} onClick={()=>close()}>Cancel</button><button className="payment-primary" disabled={busy||categoryBusy||addingCategory||(mode==='expense'&&!category)}>{busy?'Saving…':'Save'}</button></footer></form></section></div>
 }
