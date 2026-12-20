@@ -1,0 +1,6 @@
+.voice-dictation .voice-reactive-mic{--voice-level:0;position:relative;isolation:isolate;display:inline-grid;place-items:center;flex:0 0 40px;width:40px;height:40px;min-height:40px;padding:0;margin:4px 12px;border:0;border-radius:50%;background:#11182c;color:#fff;cursor:pointer;overflow:visible;align-self:center}
+.voice-reactive-mic .voice-reactive-wave{pointer-events:none;position:absolute;inset:-5px;z-index:-2;border-radius:44% 56% 46% 54%;background:conic-gradient(#19dfff,#4865ff,#a855f7,#ff65ba,#19dfff);filter:blur(5px);opacity:calc(var(--voice-level)*.95);transform:scale(calc(.8 + var(--voice-level)*.85)) rotate(calc(var(--voice-level)*90deg));}
+.voice-reactive-mic .voice-reactive-wave:nth-child(2){inset:-9px;filter:blur(9px);opacity:calc(var(--voice-level)*.65);transform:scale(calc(.75 + var(--voice-level)*.65)) rotate(calc(var(--voice-level)*-100deg))}
+.voice-reactive-mic::after{content:"";position:absolute;inset:0;border-radius:50%;background:#11182c;z-index:-1}
+.voice-reactive-mic:focus-visible{outline:2px solid #6485ff;outline-offset:5px}
+@media(prefers-reduced-motion:reduce){.voice-reactive-mic .voice-reactive-wave{transform:none}}
