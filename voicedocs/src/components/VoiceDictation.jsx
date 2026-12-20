@@ -47,6 +47,27 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
   const streamRef = useRef(null)
   const indicatorRef = useRef(null)
   useEffect(() => {
+    if (!isRecording || !indicatorTarget) return
+    const paper = indicatorTarget.querySelector('.rich-text-content')
+    const indicator = indicatorRef.current
+    if (!paper || !indicator) return
+    function positionIndicator() {
+      const page = paper.getBoundingClientRect()
+      const canvas = indicatorTarget.getBoundingClientRect()
+      indicator.style.setProperty('--voice-paper-bottom', `${page.bottom - canvas.top + indicatorTarget.scrollTop - indicatorTarget.clientTop - 20}px`)
+      indicator.style.setProperty('--voice-paper-center', `${page.left + page.width / 2 - canvas.left + indicatorTarget.scrollLeft - indicatorTarget.clientLeft}px`)
+    }
+    positionIndicator()
+    const observer = new ResizeObserver(positionIndicator)
+    observer.observe(paper)
+    observer.observe(indicatorTarget)
+    window.addEventListener('resize', positionIndicator)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', positionIndicator)
+    }
+  }, [isRecording, indicatorTarget])
+  useEffect(() => {
     if (!isRecording || muted || !streamRef.current) return
     const AudioContext = window.AudioContext || window.webkitAudioContext
     if (!AudioContext) return
