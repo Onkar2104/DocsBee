@@ -2,7 +2,7 @@ import { get, post, patch } from '../clients/clientsApi'
 export const paymentSummary = ({clientId,caseId}={}) => get(caseId ? '/cases/'+caseId+'/payments' : clientId ? '/clients/'+clientId+'/payments' : '/payments/summary')
 export const createFee = data => post('/payments/fees',data)
 export const recordPayment = data => post('/payments/transactions',data)
-export const paymentHistory = (clientId,page=1) => get('/payments/transactions',{client_id:clientId,page,page_size:10})
+export const paymentHistory = (clientId,page=1,caseId) => get('/payments/transactions',{client_id:clientId,...(caseId?{case_id:caseId}:{}),page,page_size:10})
 export const createExpense = data => post('/payments/expenses',data)
 export const expenseHistory = ({clientId,caseId,page=1}) => get(caseId ? '/cases/'+caseId+'/expenses' : '/clients/'+clientId+'/expenses',{page})
 export const reversePayment = (id,reason) => post('/payments/transactions/'+id+'/reverse',{reason})
