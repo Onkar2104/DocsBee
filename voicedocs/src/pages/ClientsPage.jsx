@@ -1,7 +1,7 @@
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Users, Archive, Plus, ArrowUpRight, Search, X, LayoutGrid, List, RefreshCw, Ellipsis, Pencil, Phone, Mail } from 'lucide-react'
+import { Users, Archive, Plus, ArrowUpRight, Search, X, LayoutGrid, List, Ellipsis, Pencil, Phone, Mail } from 'lucide-react'
 import ClientsWorkspace, { ClientAvatar } from '../features/clients/ClientsWorkspace'
 import { useAuth } from '../context/useAuth'
 import { can, post, patch, notify } from '../features/clients/clientsApi'
@@ -75,7 +75,7 @@ function ClientDirectory({user}) {
     {view?<section className="vc-directory" aria-label="Clients">
       <header className="vc-panel-head" style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}><label className="vc-search"><Search size={17}/><input aria-label="Search by name, phone or email" placeholder="Search by name, phone or email..." value={search} onChange={e=>changeSearch(e.target.value)}/>{search&&<button type="button" aria-label="Clear search" onClick={()=>changeSearch('')}><X size={16}/></button>}</label><div className="vc-tools">
         <div className="vd-view-toggle" role="group" aria-label="Client view"><button type="button" aria-pressed={layout==='grid'} onClick={()=>changeLayout('grid')}><LayoutGrid size={16}/> Grid</button><button type="button" aria-pressed={layout==='list'} onClick={()=>changeLayout('list')}><List size={16}/> List</button></div>
-        <button type="button" className="vc-icon-button" aria-label="Refresh clients" title="Refresh clients" onClick={()=>refresh(v=>v+1)}><RefreshCw size={17}/></button>
+        
       </div></header>
       {data.loading?<div className="vc-state"><Loading/></div>:data.error?<div className="vc-state" role="alert">{data.error} <button type="button" onClick={()=>refresh(v=>v+1)}>Retry</button></div>:!data.items.length?<div className="vc-state"><Users size={28}/><strong>No clients found</strong><p>{search?'Try a different name, phone or email.':'No clients yet.'}</p></div>:<>
         {layout==='list'&&<div className="vc-list-head"><span>Client name</span><span>Contact information</span><span>Status</span><span>Actions</span></div>}
