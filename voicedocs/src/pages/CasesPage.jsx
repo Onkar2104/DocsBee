@@ -5,7 +5,7 @@ import PaymentPanel from '../features/payments/PaymentPanel'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import ClientsWorkspace from '../features/clients/ClientsWorkspace'
-import { BriefcaseBusiness, FileText, CircleCheck, Clock3, Plus, ArrowUpRight, LayoutGrid, List, RefreshCw, Search, Pencil, Trash2, X, Wallet, Users, FolderOpen, LayoutDashboard } from 'lucide-react'
+import { BriefcaseBusiness, FileText, Plus, ArrowUpRight, LayoutGrid, List, RefreshCw, Search, Pencil, Trash2, X, Wallet, Users, FolderOpen, LayoutDashboard } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 import { can, get, patch, put, remove, members, member, notify } from '../features/clients/clientsApi'
 import { Loading, Pager, RecordForm } from '../features/clients/ClientControls'
@@ -93,9 +93,6 @@ function CaseSearch({value,change,placeholder}) {
 function ViewToggle({layout,change}) {
  return <div className="vd-view-toggle" role="group" aria-label="Record view"><button type="button" aria-pressed={layout==='grid'} onClick={()=>change('grid')}><LayoutGrid size={16}/> Grid</button><button type="button" aria-pressed={layout==='list'} onClick={()=>change('list')}><List size={16}/> List</button></div>
 }
-function CaseStat({label,icon:Icon,data,tone,selected,choose}) {
- return <button type="button" className="vc-stat" aria-pressed={selected} onClick={choose}><span className="vc-stat-top"><span className={'vc-stat-icon '+tone}><Icon size={20}/></span><ArrowUpRight size={17}/></span><strong>{data.loading?'…':data.error?'—':data.pagination?.total_records??'—'}</strong><b>{label}</b><small>{data.error?'Count unavailable':'View matching cases'}</small></button>
-}
 function UnassociatedDocuments({layout,changeLayout}){
  const [page,setPage]=useState(1),[search,setSearch]=useState(''),[revision,refresh]=useState(0)
  const data=useList('/documents/unassociated',page,search,'active',revision)
@@ -108,11 +105,8 @@ function CaseList({user}){
  const [layout,setLayout]=useState(()=>{try{return localStorage.getItem('voicedocs_case_view')==='grid'?'grid':'list'}catch{return 'list'}})
  const path=can(user,'cases.view')?'/cases':null
  const data=useList(path,page,search,'active',revision,status)
- const all=useList(path,1,'','active',revision), active=useList(path,1,'','active',revision,'active'), pending=useList(path,1,'','active',revision,'pending'), closed=useList(path,1,'','active',revision,'closed')
  function changeLayout(v){setLayout(v);try{localStorage.setItem('voicedocs_case_view',v)}catch{/* storage unavailable */}}
- function choose(v){setTab('cases');setStatus(v);setSearch('');setPage(1)}
  return <><header className="vc-heading"><div><h1>Cases</h1><p>Organize and manage your legal cases.</p></div>{tab==='cases'&&can(user,'cases.create')?<Link className="primary-button" to="/cases/new"><Plus size={17}/> New case</Link>:tab==='documents'?<Link className="primary-button" to="/documents/new"><Plus size={17}/> New document</Link>:null}</header>
- {path&&<div className="vc-stats vc-case-stats">{[['Total cases',BriefcaseBusiness,all,'blue',''],['Active cases',CircleCheck,active,'green','active'],['Pending cases',Clock3,pending,'gold','pending'],['Closed cases',CircleCheck,closed,'gray','closed']].map(([label,icon,count,tone,value])=><CaseStat key={label} label={label} icon={icon} data={count} tone={tone} selected={tab==='cases'&&status===value} choose={()=>choose(value)}/>)}</div>}
  {path&&tab==='cases'&&<CasePerformance/>}
  <nav className="vc-tabs vc-case-workspace-tabs" aria-label="Case workspace"><button type="button" aria-pressed={tab==='cases'} onClick={()=>setTab('cases')}>Cases</button><button type="button" aria-pressed={tab==='documents'} onClick={()=>setTab('documents')}>Other documents</button></nav>
  {tab==='documents'?<UnassociatedDocuments layout={layout} changeLayout={changeLayout}/>:<section className="vc-case-directory vc-directory"><header className="vc-panel-head"><h2>Case directory {path&&!data.loading&&!data.error&&<span className="vc-count">{data.pagination?.total_records??0}</span>}</h2><div className="vc-tools"><ViewToggle layout={layout} change={changeLayout}/><button className="vc-icon-button" type="button" aria-label="Refresh cases" onClick={()=>refresh(v=>v+1)}><RefreshCw size={17}/></button></div></header>
