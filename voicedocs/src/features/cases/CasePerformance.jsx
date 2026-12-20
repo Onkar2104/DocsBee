@@ -31,9 +31,12 @@ export function CaseOutcome({ item, editable, onSave }) {
   const [remarks, setRemarks] = useState(item.outcome_remarks || '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const now = new Date()
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
+  const futureDate = outcome !== 'pending' && date > today
   async function submit(event) {
     event.preventDefault()
-    if (!editable || !onSave || busy) return
+    if (!editable || !onSave || busy || futureDate) return
     setBusy(true); setError('')
     try { await onSave({ outcome, outcome_date: outcome === 'pending' ? null : date, outcome_remarks: remarks.trim() || null }) }
     catch (e) { setError(e?.message || 'Unable to save case outcome.') }
@@ -44,11 +47,11 @@ export function CaseOutcome({ item, editable, onSave }) {
     <p>Record the result from your client's perspective, separately from case status.</p>
     {editable ? <form onSubmit={submit}>
       <label>Outcome<select value={outcome} onChange={e=>setOutcome(e.target.value)} disabled={busy}>{Object.entries(outcomeLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-      <label>Decision date<input type="date" value={date} onChange={e=>setDate(e.target.value)} required={outcome!=='pending'} disabled={busy||outcome==='pending'}/></label>
+      <label>Decision date<input type="date" value={date} max={today} onChange={e=>{setDate(e.target.value);setError('')}} required={outcome!=='pending'} disabled={busy||outcome==='pending'} aria-invalid={futureDate} aria-describedby={futureDate?'cp-decision-date-error':undefined}/>{futureDate && <span id="cp-decision-date-error" role="alert" style={{color:'var(--danger, #b91c1c)'}}>Decision date cannot be in the future.</span>}</label>
       <label>Outcome remarks (optional)<textarea rows={3} maxLength={2000} value={remarks} onChange={e=>setRemarks(e.target.value)} disabled={busy}/></label>
       {!onSave && <p className="cp-note" role="status">Saving will be enabled when the outcome API is ready.</p>}
       {error && <p role="alert">{error}</p>}
-      <button type="submit" className="primary-button" disabled={!onSave||busy}>{busy?'Saving…':'Save outcome'}</button>
+      <button type="submit" className="primary-button" disabled={!onSave||busy||futureDate}>{busy?'Saving…':'Save outcome'}</button>
     </form> : <dl><dt>Decision date</dt><dd>{item.outcome_date||'—'}</dd><dt>Remarks</dt><dd>{item.outcome_remarks||'—'}</dd></dl>}
   </section>
 }
