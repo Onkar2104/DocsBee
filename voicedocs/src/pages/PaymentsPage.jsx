@@ -7,7 +7,7 @@ import { useState, useEffect } from 'react'
 import { Navigate, Link, useSearchParams } from 'react-router-dom'
 import ClientsWorkspace from '../features/clients/ClientsWorkspace'
 import { Loading, Pager } from '../features/clients/ClientControls'
-import { LayoutDashboard, Wallet, CalendarDays, Clock3, Receipt, FileText, Bell, RefreshCw, Plus, Search, ArrowUpRight } from 'lucide-react'
+import { LayoutDashboard, Wallet, CalendarDays, Clock3, Receipt, FileText, Bell, Plus, Search, ArrowUpRight } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 import { isOrganizationAdmin } from '../features/current-user/isOrganizationAdmin'
 import PaymentSummary from '../features/payments/PaymentSummary'
@@ -44,7 +44,7 @@ export default function PaymentsPage(){
  if(!isOrganizationAdmin(user))return <Navigate to="/" replace/>
  const navigation=[['overview','Overview',LayoutDashboard],['transactions','Transactions',Wallet],['upcoming','Upcoming',CalendarDays],['overdue','Overdue',Clock3],['expenses','Expenses',Receipt],['client-balances','Reports',FileText],['reminders','Reminders',Bell]]
  return <ClientsWorkspace title="Payments" contentClassName="payment-workspace pay-v1">
-   <header className="payment-heading pv-heading"><div><h1>Payments</h1><p>Manage your practice’s finances.</p></div><div className="payment-actions"><button type="button" className="pv-refresh" aria-label="Refresh payments" title="Refresh payments" onClick={()=>refresh(v=>v+1)}><RefreshCw size={17}/></button><button type="button" className="payment-primary" onClick={()=>setRecord(true)}><Plus size={17}/> Record payment</button></div></header>
+   <header className="payment-heading pv-heading"><div><h1>Payments</h1><p>Manage your practice’s finances.</p></div><div className="payment-actions"><button type="button" className="payment-primary" onClick={()=>setRecord(true)}><Plus size={17}/> Record payment</button></div></header>
    <nav className="payment-tabs pv-tabs" role="tablist" aria-label="Payments">{navigation.map(([id,label,Icon])=><button key={id} type="button" role="tab" aria-selected={tab===id} className={tab===id?'active':''} onClick={()=>setTab(id)}><Icon size={16}/> {label}</button>)}</nav>
    <div role="tabpanel" aria-label={navigation.find(([id])=>id===tab)?.[1]}>
    {tab==='overview'?<><PaymentSummary revision={revision} workspaceLayout/><div className="payment-dashboard-grid"><Collections revision={revision}/><Attention revision={revision} setTab={setTab}/></div><Transactions revision={revision} openRecord={()=>setRecord(true)}/></>:tab==='transactions'?<Transactions revision={revision} openRecord={()=>setRecord(true)}/>:tab==='reminders'?<><nav className="payment-tabs pv-tabs pv-subtabs" aria-label="Reminder views"><button type="button" aria-pressed={reminder==='settings'} className={reminder==='settings'?'active':''} onClick={()=>setReminder('settings')}>Settings</button><button type="button" aria-pressed={reminder==='history'} className={reminder==='history'?'active':''} onClick={()=>setReminder('history')}>Delivery history</button></nav>{reminder==='settings'?<ReminderSettings key={revision}/>:<ReminderHistory revision={revision}/>}</>:<FinancialReport key={tab} kind={tab} revision={revision}/>}
