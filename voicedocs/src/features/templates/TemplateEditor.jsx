@@ -211,7 +211,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     return()=>observer?.disconnect()
   },[])
   return <div ref={workspaceRef} className="document-editor-card legal-word-workspace vt-custom-editor vt-editor-main">
-    {blocker.state==='blocked'&&<UnsavedChangesDialog kind="template" busy={busy||dictating} onSave={async()=>{if(await save())blocker.proceed()}} onStay={()=>blocker.reset()} onDiscard={()=>blocker.proceed()}/>} 
+    {blocker.state==='blocked'&&<UnsavedChangesDialog kind="template" busy={busy} saveDisabled={dictating} onSave={async()=>{if(await save())blocker.proceed()}} onStay={()=>blocker.reset()} onDiscard={()=>blocker.proceed()}/>} 
     <div ref={toolbarRef} className="editor-toolbar">
       <div><h3>{editable?'Template editor':'Document preview'}</h3><span className="vt-editor-caption">{!editable&&<Lock size={13}/>} {template.status==='archived'?'Archived':version.activated_at?'Active':version.published_at?'Published':'Draft'}{dirty?' · Unsaved changes':''}{!editable?' · Read-only version':''}</span></div>
       <div className="document-toolbar-actions">
