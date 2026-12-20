@@ -81,3 +81,7 @@ input.compact-amount-input[type=number]{box-sizing:border-box;height:36px;min-he
 .receipt-preview-reference strong{font-size:11px;font-weight:500;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .receipt-preview-warning{padding:10px;border:1px solid #dc2626;border-radius:8px;font-size:13px}
 @media(max-width:420px){.payment-receipt-icons>button{flex-direction:column}.receipt-preview{padding:12px}}
+
+.receipt-view-modal{z-index:10000!important}
+.receipt-view-modal>section.receipt-preview{width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto;box-sizing:border-box;background:var(--db-surface,#fff)}
+.receipt-view-modal .receipt-preview-head button{flex-shrink:0;display:grid;place-items:center;width:38px;height:38px;padding:0}
