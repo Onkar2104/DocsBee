@@ -5,7 +5,7 @@ import PaymentPanel from '../features/payments/PaymentPanel'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import ClientsWorkspace from '../features/clients/ClientsWorkspace'
-import { BriefcaseBusiness, FileText, Plus, ArrowUpRight, LayoutGrid, List, RefreshCw, Search, Pencil, Trash2, X, Wallet, Users, FolderOpen, LayoutDashboard } from 'lucide-react'
+import { BriefcaseBusiness, FileText, CircleCheck, Clock3, Plus, ArrowUpRight, LayoutGrid, List, Search, Pencil, Trash2, X, Wallet, Users, FolderOpen, LayoutDashboard } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 import { can, get, patch, put, remove, members, member, notify } from '../features/clients/clientsApi'
 import { Loading, Pager, RecordForm } from '../features/clients/ClientControls'
@@ -83,7 +83,7 @@ function CaseDetail({id,user}){
  {activeTab==='payments'&&can(user,'payments.view')&&<PaymentPanel profileLayout key={item.id} clientId={item.client_id} caseId={item.id} user={user} archived={item.is_archived}/>}
  {activeTab==='lawyers'&&can(user,'clients.assign')&&<Assignments item={item}/>}
  {activeTab==='documents'&&<CaseDocuments item={item} user={user} revision={documentRevision} refresh={refreshDocuments} setCreating={setCreating}/>}
- {activeTab==='files'&&(can(user,'client_files.view')||can(user,'client_files.upload'))&&<SupportingFiles client={{id:item.client_id,is_archived:item.is_archived}} user={user} compact profileLayout caseWorkspace/>}
+ {activeTab==='files'&&(can(user,'client_files.view')||can(user,'client_files.upload'))&&<SupportingFiles client={{id:item.client_id,is_archived:item.is_archived}} user={user} compact profileLayout caseWorkspace caseId={item.id}/>}
  </div></section>{creating&&createDocument&&<div className="cm-modal v2-document-create-modal"><div role="dialog" aria-modal="true" aria-label="New case document"><CaseDocumentCreator item={item} close={()=>{setCreating(false);refreshDocuments(v=>v+1)}}/></div></div>}
  {edit&&can(user,'cases.update')&&!item.is_archived&&<RecordForm title="Edit case" fields={fields} initial={item} close={()=>setEdit(false)} submit={async payload=>{await patch('/cases/'+id,payload);refresh(v=>v+1)}}/>}</div>
 }
@@ -96,7 +96,7 @@ function ViewToggle({layout,change}) {
 function UnassociatedDocuments({layout,changeLayout}){
  const [page,setPage]=useState(1),[search,setSearch]=useState(''),[revision,refresh]=useState(0)
  const data=useList('/documents/unassociated',page,search,'active',revision)
- return <section className="vc-case-directory vc-directory"><header className="vc-panel-head"><h2>Documents without a case {!data.loading&&!data.error&&<span className="vc-count">{data.pagination?.total_records??0}</span>}</h2><div className="vc-tools"><ViewToggle layout={layout} change={changeLayout}/><button className="vc-icon-button" type="button" aria-label="Refresh documents" onClick={()=>refresh(v=>v+1)}><RefreshCw size={17}/></button></div></header><div className="vc-filterbar"><CaseSearch value={search} change={v=>{setSearch(v);setPage(1)}} placeholder="Search documents…"/><Link className="vc-case-link" to="/documents">Full documents workspace</Link></div>
+ return <section className="vc-case-directory vc-directory"><header className="vc-panel-head"><h2>Documents without a case {!data.loading&&!data.error&&<span className="vc-count">{data.pagination?.total_records??0}</span>}</h2><div className="vc-tools"><ViewToggle layout={layout} change={changeLayout}/></div></header><div className="vc-filterbar"><CaseSearch value={search} change={v=>{setSearch(v);setPage(1)}} placeholder="Search documents…"/><Link className="vc-case-link" to="/documents">Full documents workspace</Link></div>
  {data.loading?<Loading/>:data.error?<p role="alert" className="vc-state">{data.error}<button onClick={()=>refresh(v=>v+1)}>Retry</button></p>:<><div className={'vc-other-records vc-other-'+layout}>{data.items.map(d=><article key={d.id} className="vc-other-record"><span className="vc-case-icon"><FileText size={20}/></span><div><Link className="vc-name" to={'/documents/'+d.id}>{d.title}</Link><small>Updated {d.updated_at?new Date(d.updated_at).toLocaleDateString('en-IN'):'—'}</small></div><Link className="vc-case-link" to={'/documents/'+d.id}>Open <ArrowUpRight size={15}/></Link></article>)}{!data.items.length&&<p className="vc-state">No documents without a case.</p>}</div><Pager profileLayout page={page} pagination={data.pagination} recordCount={data.items.length} change={setPage}/></>}
  </section>
 }
@@ -111,7 +111,7 @@ function CaseList({user}){
  return <><header className="vc-heading"><div><h1>Cases</h1><p>Organize and manage your legal cases.</p></div>{tab==='cases'&&can(user,'cases.create')?<Link className="primary-button" to="/cases/new"><Plus size={17}/> New case</Link>:tab==='documents'?<Link className="primary-button" to="/documents/new"><Plus size={17}/> New document</Link>:null}</header>
  {path&&tab==='cases'&&<CasePerformance stats={performance}/>}
  <nav className="vc-tabs vc-case-workspace-tabs" aria-label="Case workspace"><button type="button" aria-pressed={tab==='cases'} onClick={()=>setTab('cases')}>Cases</button><button type="button" aria-pressed={tab==='documents'} onClick={()=>setTab('documents')}>Other documents</button></nav>
- {tab==='documents'?<UnassociatedDocuments layout={layout} changeLayout={changeLayout}/>:<section className="vc-case-directory vc-directory"><header className="vc-panel-head"><h2>Case directory {path&&!data.loading&&!data.error&&<span className="vc-count">{data.pagination?.total_records??0}</span>}</h2><div className="vc-tools"><ViewToggle layout={layout} change={changeLayout}/><button className="vc-icon-button" type="button" aria-label="Refresh cases" onClick={()=>refresh(v=>v+1)}><RefreshCw size={17}/></button></div></header>
+ {tab==='documents'?<UnassociatedDocuments layout={layout} changeLayout={changeLayout}/>:<section className="vc-case-directory vc-directory"><header className="vc-panel-head"><h2>Case directory {path&&!data.loading&&!data.error&&<span className="vc-count">{data.pagination?.total_records??0}</span>}</h2><div className="vc-tools"><ViewToggle layout={layout} change={changeLayout}/></div></header>
  <div className="vc-filterbar vc-case-filters"><CaseSearch value={search} change={v=>{setSearch(v);setPage(1)}} placeholder="Search cases…"/><select aria-label="Case status" value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="">All statuses</option>{Object.entries(statuses).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>
  {!path?<p className="vc-state">Case viewing permission required.</p>:data.loading?<Loading/>:data.error?<p role="alert" className="vc-state">{data.error} <button type="button" onClick={()=>refresh(v=>v+1)}>Retry</button></p>:<>
  {layout==='list'&&data.items.length>0&&<div className="vc-case-list-head"><span>Case name / type</span><span>Client</span><span>Status</span><span>Next hearing</span><span/></div>}

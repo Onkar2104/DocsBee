@@ -57,6 +57,29 @@
 /* Phase 63: manual reminder email preview */
 .payment-reminder-recipient{display:grid;gap:7px;margin:12px 0;padding:12px;border:1px solid var(--db-line,#dce3ec);border-radius:8px;overflow-wrap:anywhere}.payment-reminder-recipient>span:first-child{font-size:12px;color:var(--db-muted,#64748b)}.payment-reminder-recipient>.payment-status{justify-self:start}.payment-email-preview{display:grid;gap:10px;margin:14px 0;min-width:0}.payment-email-preview h3{margin:0;font-size:14px}.payment-email-preview dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;margin:0;font-size:12px}.payment-email-preview dt{color:var(--db-muted,#64748b)}.payment-email-preview dd{margin:0;overflow-wrap:anywhere}.payment-email-preview iframe{width:100%;height:340px;border:1px solid var(--db-line,#dce3ec);border-radius:8px;background:var(--db-surface,#fff)}.payment-modal .payment-email-preview p{margin:0}
 
-.payment-receipt-actions.payment-receipt-icons{grid-template-columns:repeat(3,40px);justify-content:start;gap:8px}
-.payment-receipt-icons>button{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-height:40px;padding:0;box-sizing:border-box}
+.payment-receipt-actions.payment-receipt-icons{grid-template-columns:repeat(3,minmax(0,1fr));justify-content:stretch;gap:10px;width:100%;box-sizing:border-box}
+.payment-receipt-icons>button{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-width:0;min-height:44px;height:auto;padding:10px 6px;box-sizing:border-box;overflow-wrap:normal;word-break:normal}.payment-receipt-icons>button>span{white-space:nowrap;overflow-wrap:normal;word-break:normal}
 .payment-receipt-icons:has(>.cm-panel),.payment-receipt-icons:has(>p){grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* Manage fee — scoped choice cards and adjustment preview */
+.payment-modal .fee-manage-dialog .fee-manage-fields{border:0!important;padding:0!important;margin:0;min-width:0;display:grid;gap:14px;background:transparent;box-shadow:none}
+.fee-manage-fields>p{margin:0;color:var(--db-muted,#64748b);font-size:13px;line-height:1.5}
+.fee-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.payment-modal .fee-choice-grid button.fee-choice{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px;text-align:left;white-space:normal;min-width:0;width:100%;padding:15px;border:1px solid var(--db-line,#dbe2eb);border-radius:12px;background:var(--db-surface,#fff);color:var(--db-ink,#172337);transition:border-color .15s,background .15s,box-shadow .15s}
+.payment-modal .fee-choice-grid button.fee-choice:hover:not(:disabled),.payment-modal .fee-choice-grid button.fee-choice[aria-pressed=true]{border-color:var(--db-accent,#2858d7);background:var(--db-blue-soft,#edf2ff)}
+.payment-modal .fee-choice-grid button.fee-choice[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--db-accent,#2858d7)}
+.fee-choice-top{display:flex;align-items:center;justify-content:space-between;width:100%;color:var(--db-muted,#64748b)}
+.fee-choice[aria-pressed=true] .fee-choice-top{color:var(--db-accent,#2858d7)}
+.fee-choice-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--db-raised,#e9efff);color:var(--db-accent,#2858d7)}
+.fee-choice-discount .fee-choice-icon{color:var(--db-green,#13805b)}
+.fee-choice strong{font-size:15px;line-height:1.4}.fee-choice small{font-size:12px;font-weight:400;line-height:1.45;color:var(--db-muted,#64748b)}
+.fee-preview{display:grid;gap:10px;padding:14px;border:1px solid var(--db-line,#dbe2eb);border-radius:10px;background:var(--db-surface,#f6f8fc)}
+.fee-preview h3{margin:0;font-size:13px;color:var(--db-muted,#64748b)}.fee-preview>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px}.fee-preview strong{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.fee-preview-total{padding-top:10px;border-top:1px solid var(--db-line,#dbe2eb);font-weight:600}
+@media(max-width:380px){.fee-choice-grid{grid-template-columns:minmax(0,1fr)}}
+
+.payment-modal .payment-receipt-actions.payment-receipt-icons{width:100%;grid-template-columns:repeat(3,minmax(0,1fr));justify-content:stretch}
+@media(max-width:420px){.payment-receipt-icons>button{flex-direction:column}.payment-receipt-icons>button>span{white-space:normal;text-align:center}}
+
+.expense-category-field{display:grid;gap:8px;min-width:0}.expense-category-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:stretch}.expense-category-row>select{min-width:0;width:100%}.expense-category-row>button{display:grid;place-items:center;padding:0;min-height:44px;color:var(--db-accent,#2858d7)}.expense-category-create{display:grid;gap:10px;border:1px solid var(--db-line,#dbe2eb);border-radius:10px;padding:12px}.expense-category-create .payment-actions{justify-content:flex-end}
+
+.expense-charges-field{display:grid;gap:8px}.expense-charges-options{display:flex;gap:12px}.payment-modal .expense-charges-options>label{display:flex;flex:1;align-items:center;gap:8px;padding:5px 10px;min-height:32px;height:32px;box-sizing:border-box;border:1px solid var(--db-line,#dbe2eb);border-radius:8px;cursor:pointer;margin:0}.payment-modal .expense-charges-options input[type=radio]{width:16px;height:16px;min-height:0;margin:0;padding:0;accent-color:var(--db-accent,#2858d7)}.expense-charges-options>label:has(input:checked){border-color:var(--db-accent,#2858d7);background:var(--db-blue-soft,rgba(37,99,235,.06))}
