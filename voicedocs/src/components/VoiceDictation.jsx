@@ -47,25 +47,6 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
   const streamRef = useRef(null)
   const indicatorRef = useRef(null)
   useEffect(() => {
-    if (!isRecording || !indicatorTarget) return
-    const indicator = indicatorRef.current
-    if (!indicator) return
-    function positionIndicator() {
-      indicator.style.setProperty('--voice-viewport-bottom', `${indicatorTarget.scrollTop + indicatorTarget.clientHeight - 20}px`)
-      indicator.style.setProperty('--voice-viewport-center', `${indicatorTarget.scrollLeft + indicatorTarget.clientWidth / 2}px`)
-    }
-    positionIndicator()
-    const observer = new ResizeObserver(positionIndicator)
-    observer.observe(indicatorTarget)
-    indicatorTarget.addEventListener('scroll', positionIndicator, { passive: true })
-    window.addEventListener('resize', positionIndicator)
-    return () => {
-      observer.disconnect()
-      indicatorTarget.removeEventListener('scroll', positionIndicator)
-      window.removeEventListener('resize', positionIndicator)
-    }
-  }, [isRecording, indicatorTarget])
-  useEffect(() => {
     if (!isRecording || muted || !streamRef.current) return
     const AudioContext = window.AudioContext || window.webkitAudioContext
     if (!AudioContext) return
@@ -309,7 +290,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
         try { recognition.start() } catch (error) { recognitionRunningRef.current = false; throw error }
       }
 
-      setIndicatorTarget(editorRef?.current?.view?.dom?.closest('.tiptap-canvas') ?? null)
+      setIndicatorTarget(editorRef?.current?.view?.dom?.closest('.rich-text-editor')?.querySelector('.voice-indicator-overlay') ?? null)
       recorder.start(1000)
       setIsRecording(true)
       setIsTranscribing(false)
