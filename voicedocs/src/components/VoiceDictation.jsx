@@ -1,8 +1,10 @@
 import { getApiErrorMessage } from '../lib/api'
 import { useEffect, useRef, useState } from 'react'
-import { AudioLines, Mic, Square, Upload, LoaderCircle } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { AudioLines, Mic, MicOff, Square, Upload, LoaderCircle } from 'lucide-react'
 import { transcribeUploadedAudioWithSpeechRecognition } from '../features/documents/browserTranscription'
 import { SUPPORTED_LANGUAGES } from '../features/current-user/languages'
+import './voiceIndicator.css'
 
 const SPEECH_LOCALES = {
   en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN', bn: 'bn-IN', gu: 'gu-IN',
@@ -18,12 +20,18 @@ function getErrorMessage(requestError) {
   return getApiErrorMessage(requestError, { fallback: 'Could not process this audio. Please try again.' })
 }
 
-export default function VoiceDictation({ onTranscript, onLiveTranscript, onActivityChange, defaultLanguage = 'en', disabled = false }) {
+export default function VoiceDictation({ onTranscript, onLiveTranscript, onActivityChange, defaultLanguage = 'en', disabled = false, editorRef }) {
   const [language, setLanguage] = useState(defaultLanguage || 'en')
   const [englishLocale, setEnglishLocale] = useState('en-IN')
   const [previousDefaultLanguage, setPreviousDefaultLanguage] = useState(defaultLanguage)
   const [mode, setMode] = useState('live')
   const [isRecording, setIsRecording] = useState(false)
+  const [indicatorTarget, setIndicatorTarget] = useState(null)
+  const [muted, setMuted] = useState(false)
+  const mutedRef = useRef(false)
+  const recognitionRunningRef = useRef(false)
+  const stopTimerRef = useRef(null)
+  const startRecognitionRef = useRef(null)
   const [isTranscribing, setIsTranscribing] = useState(false)
   const [, setPreview] = useState('')
   const [error, setError] = useState('')
@@ -36,6 +44,69 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
   const recognitionRef = useRef(null)
   const uploadInputRef = useRef(null)
   const streamRef = useRef(null)
+  const indicatorRef = useRef(null)
+  useEffect(() => {
+    if (!isRecording || !indicatorTarget) return
+    const position = () => {
+      const rect = indicatorTarget.getBoundingClientRect()
+      const indicator = indicatorRef.current
+      if (!indicator) return
+      indicator.style.left = `${rect.left + indicatorTarget.clientWidth / 2}px`
+      indicator.style.top = `${Math.min(rect.bottom, window.innerHeight) - 20}px`
+    }
+    position()
+    const observer = new ResizeObserver(position)
+    observer.observe(indicatorTarget)
+    window.addEventListener('resize', position)
+    window.addEventListener('scroll', position, true)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', position)
+      window.removeEventListener('scroll', position, true)
+    }
+  }, [isRecording, indicatorTarget])
+  useEffect(() => {
+    if (!isRecording || muted || !streamRef.current) return
+    const AudioContext = window.AudioContext || window.webkitAudioContext
+    if (!AudioContext) return
+    let context, source, analyser, frame
+    let disposed = false
+    let level = 0
+    function cleanup() {
+      disposed = true
+      if (frame != null) cancelAnimationFrame(frame)
+      source?.disconnect()
+      analyser?.disconnect()
+      if (context && context.state !== 'closed') void context.close().catch(() => { })
+      indicatorRef.current?.style.setProperty('--voice-level', '0')
+    }
+    try {
+      context = new AudioContext()
+      source = context.createMediaStreamSource(streamRef.current)
+      analyser = context.createAnalyser()
+      analyser.fftSize = 512
+      source.connect(analyser)
+      const samples = new Float32Array(analyser.fftSize)
+      function measure() {
+        if (disposed) return
+        analyser.getFloatTimeDomainData(samples)
+        let sum = 0
+        for (const sample of samples) sum += sample * sample
+        const rms = Math.sqrt(sum / samples.length)
+        const target = Math.min(1, Math.max(0, (rms - 0.003) * 22))
+        level += (target - level) * (target > level ? 0.35 : 0.14)
+        if (level < 0.005) level = 0
+        const indicator = indicatorRef.current
+        indicator?.style.setProperty('--voice-level', level.toFixed(3))
+        indicator?.style.setProperty('--voice-scale', (0.85 + level * 0.85).toFixed(3))
+        indicator?.style.setProperty('--voice-rotation', `${level * 90}deg`)
+        indicator?.style.setProperty('--voice-opacity', level.toFixed(3))
+        frame = requestAnimationFrame(measure)
+      }
+      void context.resume().then(() => { if (!disposed) measure() }).catch(cleanup)
+    } catch { cleanup() }
+    return cleanup
+  }, [isRecording, muted, indicatorTarget])
   const chunksRef = useRef([])
   const finalTranscriptRef = useRef('')
   const interimTranscriptRef = useRef('')
@@ -58,8 +129,9 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
 
   useEffect(() => () => {
     stoppingRef.current = true
+    if (stopTimerRef.current) clearTimeout(stopTimerRef.current)
     try { recognitionRef.current?.abort() } catch { /* browser may already have stopped */ }
-    if (recorderRef.current?.state === 'recording') recorderRef.current.stop()
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
     if (recognitionRestartTimerRef.current) clearTimeout(recognitionRestartTimerRef.current)
     streamRef.current?.getTracks().forEach((track) => track.stop())
   }, [])
@@ -69,7 +141,16 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
   }
 
   async function finishRecording(selectedMode, recorder, stream) {
+    if (stopTimerRef.current) clearTimeout(stopTimerRef.current)
+    stoppingRef.current = true
+    if (recognitionRestartTimerRef.current) clearTimeout(recognitionRestartTimerRef.current)
+    const recognition = recognitionRef.current
+    recognitionRef.current = null
+    try { recognition?.abort() } catch { /* already ended */ }
     setIsRecording(false)
+    setIndicatorTarget(null)
+    mutedRef.current = false
+    setMuted(false)
     stream.getTracks().forEach((track) => track.stop())
     streamRef.current = null
 
@@ -119,6 +200,9 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
     finalTranscriptRef.current = ''
     interimTranscriptRef.current = ''
     stoppingRef.current = false
+    mutedRef.current = false
+    setMuted(false)
+    recognitionRunningRef.current = false
     recognitionRestartCountRef.current = 0
     if (recognitionRestartTimerRef.current) clearTimeout(recognitionRestartTimerRef.current)
 
@@ -150,12 +234,14 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
       recorder.ondataavailable = (event) => { if (event.data?.size) chunksRef.current.push(event.data) }
       recorder.onstop = () => { void finishRecording(selectedMode, recorder, stream) }
 
-      {
+      startRecognitionRef.current = () => {
         const recognition = new SpeechRecognition()
         recognition.lang = languageRef.current === 'en' ? englishLocaleRef.current : (SPEECH_LOCALES[languageRef.current] || languageRef.current)
         recognition.continuous = true
         recognition.interimResults = true
+        recognition.onstart = () => { if (recognitionRef.current !== recognition || mutedRef.current || stoppingRef.current) { recognition.abort(); return } recognitionRunningRef.current = true }
         recognition.onresult = (event) => {
+          if (recognitionRef.current !== recognition || mutedRef.current) return
           let interim = ''
           recognitionRestartCountRef.current = 0
           for (let index = event.resultIndex; index < event.results.length; index += 1) {
@@ -179,6 +265,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
           setPreview(currentTranscript())
         }
         recognition.onerror = (event) => {
+          if (mutedRef.current) return
           if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'audio-capture' || event.error === 'language-not-supported') {
             setError(`Live dictation stopped: ${event.error}. Check microphone permission and the selected language.`)
             stoppingRef.current = true
@@ -187,18 +274,22 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
           }
         }
         recognition.onend = () => {
+          if (recognitionRef.current !== recognition) return
+          recognitionRunningRef.current = false
           if (stoppingRef.current) {
-            if (recorderRef.current?.state === 'recording') recorderRef.current.stop()
+            if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
             return
           }
+          if (mutedRef.current) return
           // Chrome may end a continuous recognition session after a short interval.
           // Restart the same locale while the microphone recording is still active.
           if (recorderRef.current?.state === 'recording' && recognitionRestartCountRef.current < 8) {
             recognitionRestartCountRef.current += 1
             recognitionRestartTimerRef.current = setTimeout(() => {
-              if (!stoppingRef.current && recorderRef.current?.state === 'recording') {
-                try { recognition.start() } catch (restartError) {
+              if (!stoppingRef.current && !mutedRef.current && recorderRef.current?.state === 'recording') {
+                try { startRecognitionRef.current?.() } catch (restartError) {
                   setError(getApiErrorMessage(restartError, { fallback: 'Could not resume voice recognition. Please stop and start again.' }))
+                  recognitionRunningRef.current = false
                 }
               }
             }, 300)
@@ -209,12 +300,15 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
           }
         }
         recognitionRef.current = recognition
+        recognitionRunningRef.current = true
+        try { recognition.start() } catch (error) { recognitionRunningRef.current = false; throw error }
       }
 
+      setIndicatorTarget(editorRef?.current?.view?.dom?.closest('.tiptap-canvas') ?? null)
       recorder.start(1000)
       setIsRecording(true)
       setIsTranscribing(false)
-      recognitionRef.current.start()
+      startRecognitionRef.current()
     } catch (requestError) {
       stoppingRef.current = true
       if (recognitionRestartTimerRef.current) clearTimeout(recognitionRestartTimerRef.current)
@@ -225,6 +319,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
       recorderRef.current = null
       recognitionRef.current = null
       setIsRecording(false)
+      setIndicatorTarget(null)
       setIsTranscribing(false)
       setActivity(false)
       setError(requestError.name === 'NotAllowedError'
@@ -233,13 +328,43 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
     }
   }
 
-  function stopRecording() {
-    if (recognitionRef.current) {
-      stoppingRef.current = true
-      try { recognitionRef.current.stop() } catch { /* onend will finalize if already stopped */ }
-      return
+  function toggleMute() {
+    if (stoppingRef.current || !recorderRef.current) return
+    const next = !mutedRef.current
+    mutedRef.current = next
+    setMuted(next)
+    if (recognitionRestartTimerRef.current) clearTimeout(recognitionRestartTimerRef.current)
+    streamRef.current?.getAudioTracks().forEach(track => { track.enabled = !next })
+    if (next) {
+      interimTranscriptRef.current = ''
+      if (recorderRef.current.state === 'recording') recorderRef.current.pause()
+      const recognition = recognitionRef.current
+      recognitionRef.current = null
+      recognitionRunningRef.current = false
+      try { recognition?.abort() } catch { /* already ended */ }
+    } else {
+      if (recorderRef.current.state === 'paused') recorderRef.current.resume()
+      recognitionRestartCountRef.current = 0
+      if (!recognitionRunningRef.current) {
+        try { startRecognitionRef.current?.() }
+        catch { recognitionRunningRef.current = false; setError('Could not resume dictation. Please stop and start again.') }
+      }
     }
-    if (recorderRef.current?.state === 'recording') recorderRef.current.stop()
+  }
+
+  function stopRecording() {
+    stoppingRef.current = true
+    if (recognitionRestartTimerRef.current) clearTimeout(recognitionRestartTimerRef.current)
+    if (recognitionRef.current && recognitionRunningRef.current && !mutedRef.current) {
+      try {
+        recognitionRef.current.stop()
+        stopTimerRef.current = setTimeout(() => {
+          if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
+        }, 800)
+        return
+      } catch { /* finalize below */ }
+    }
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
   }
 
   async function handleAudioUpload(event) {
@@ -284,6 +409,9 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
   }
 
 
+
+  const indicator = isRecording && <button ref={indicatorRef} type="button" className={`voice-reactive-mic${indicatorTarget ? ' voice-viewport-mic' : ''}${muted ? ' is-muted' : ''}`} onMouseDown={event => event.preventDefault()} onClick={event => { event.stopPropagation(); toggleMute() }} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}><span className="voice-reactive-wave" aria-hidden="true" /><span className="voice-reactive-wave" aria-hidden="true" />{muted ? <MicOff size={28} aria-hidden="true" /> : <Mic size={28} aria-hidden="true" />}</button>
+
   return (
     <section className="voice-dictation" aria-label="Voice to text">
       <div className="voice-dictation-heading">
@@ -321,7 +449,21 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
             <input ref={uploadInputRef} className="voice-file-input" type="file" accept="audio/*,.webm,.wav,.mp3,.m4a,.mp4,.ogg,.aac,.flac" onChange={handleAudioUpload} disabled={disabled || isTranscribing} aria-label="Choose an audio file to transcribe" />
           </div>
         ) : (
-          <button type="button" className="voice-action-button voice-stop-button" onClick={stopRecording}><Square size={14} /> Stop recording</button>
+          <>
+            <button
+              type="button"
+              className="voice-action-button voice-stop-button"
+              onClick={event => {
+                event.stopPropagation()
+                stopRecording()
+              }}
+            >
+              <Square size={14} /> Stop recording
+            </button>
+            {indicatorTarget
+              ? createPortal(indicator, document.body)
+              : indicator}
+          </>
         )}
       </div>
       {isTranscribing && (

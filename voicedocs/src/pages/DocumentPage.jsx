@@ -894,7 +894,7 @@ export default function DocumentPage() {
 
           <div className="de-body">
             <div className="de-edit-main document-editor-form">
-              {canEdit && (activeTab==='original'||isNewDocument) && <VoiceDictation key={documentId} defaultLanguage={document?.document_language || defaultLanguage} disabled={editorBusy} onActivityChange={setVoiceActive} onTranscript={handleTranscriptInsert} onLiveTranscript={handleLiveTranscriptInsert} />}
+              {canEdit && (activeTab==='original'||isNewDocument) && <VoiceDictation editorRef={contentTextareaRef} key={documentId} defaultLanguage={document?.document_language || defaultLanguage} disabled={editorBusy} onActivityChange={setVoiceActive} onTranscript={handleTranscriptInsert} onLiveTranscript={handleLiveTranscriptInsert} />}
               {!canEdit&&<div className="readonly-notice">You have view access. Request edit access from the owner to make changes.</div>}
               {formatErrorMessage&&<div className="alert alert-error" role="alert"><p>{formatErrorMessage}</p><button className="de-action de-format" type="button" disabled={editorBusy||voiceActive} onClick={handleFormatDocument}><RotateCcw size={16}/> Retry AI formatting</button></div>}
               {inlineWarning&&<p className="alert alert-error" role="alert">{inlineWarning}</p>}
