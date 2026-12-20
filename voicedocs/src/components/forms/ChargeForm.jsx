@@ -28,6 +28,7 @@ export default function ChargeForm({mode,clientId,caseId,admin,archived,revision
    setCategory(name);setCategoryName('');setAddingCategory(false)
   }catch(e){setCategoryError(getApiErrorMessage(e))}finally{setCategoryBusy(false)}
  }
+ const [chargesRaised,setChargesRaised]=useState('client')
  const [credit,setCredit]=useState(null),[applyCredit,setApplyCredit]=useState(true)
  useEffect(()=>{if(!admin||archived)return;let active=true;paymentSummary({clientId}).then(data=>{if(active)setCredit({clientId,revision,amount:data.unallocated_credit})}).catch(()=>{if(active)setCredit(null)});return()=>{active=false}},[admin,archived,clientId,revision])
  const available=credit?.clientId===clientId&&credit.revision===revision?Number(credit.amount):0
@@ -42,7 +43,7 @@ export default function ChargeForm({mode,clientId,caseId,admin,archived,revision
   setBusy(true);setError('')
   try{
    if(mode==='fee')await createFee({...scope,apply_available_credit:applyCredit&&available>0,title:val('title'),agreed_amount:val('amount'),payment_schedule:schedule,first_due_date:val('due')||null,installment_amount:val('installment')||null,custom_installments:schedule==='custom'?custom:[],notes:val('notes')||null})
-   if(mode==='expense')await createExpense({...scope,apply_available_credit:applyCredit&&available>0&&f.get('billable')==='on',category:val('category'),description:val('notes'),amount:val('amount'),expense_date:val('date'),due_date:val('due')||null,is_billable:f.get('billable')==='on'})
+   if(mode==='expense')await createExpense({...scope,apply_available_credit:applyCredit&&available>0&&chargesRaised==='client',category:val('category'),description:val('notes'),amount:val('amount'),expense_date:val('date'),due_date:val('due')||null,is_billable:chargesRaised==='client'})
     close();changed();notify('success','Financial record saved','','payment')
   }catch(err){setError(getApiErrorMessage(err))}finally{setBusy(false)}
  }
@@ -56,9 +57,9 @@ export default function ChargeForm({mode,clientId,caseId,admin,archived,revision
  {mode==='fee'&&schedule==='custom'&&<div>{custom.map((row,i)=><div className="cm-row" key={i}><label>Amount<AmountInput min="0.01" step="0.01" required value={row.amount} onChange={e=>setCustom(old=>old.map((x,j)=>j===i?{...x,amount:e.target.value}:x))}/></label><label>Due date<LocalDateInput name={"installment-date-"+i} required value={row.due_date} onChange={date=>setCustom(old=>old.map((x,j)=>j===i?{...x,due_date:date}:x))}/></label>{custom.length>1&&<button type="button" onClick={()=>setCustom(old=>old.filter((_,j)=>j!==i))}>Remove</button>}</div>)}<button type="button" disabled={custom.length>=600} onClick={()=>setCustom(old=>[...old,{amount:'',due_date:''}])}>Add installment</button></div>}
  {(mode==='expense'||mode==='fee'&&['once','monthly','hearing_additional'].includes(schedule))&&<label>Due date<LocalDateInput name="due" required={mode==='fee'&&['once','monthly'].includes(schedule)}/></label>}
  {mode!=='fee'&&<label>Date<LocalDateInput name="date" defaultValue={today()} required/></label>}
- {mode==='expense'&&<label><input type="checkbox" name="billable" defaultChecked/> Billable to client</label>}
+ {mode==='expense'&&<div className="expense-charges-field" role="group" aria-labelledby="expense-charges-label"><span id="expense-charges-label">Charges Raised</span><div className="expense-charges-options">{[['self','Self'],['client','Client']].map(([value,label])=><label key={value}><input type="radio" name="charges_raised" value={value} checked={chargesRaised===value} onChange={()=>setChargesRaised(value)}/>{label}</label>)}</div></div>}
  
- {(mode==='fee'||mode==='expense')&&available>0&&<label><input type="checkbox" checked={applyCredit} onChange={e=>setApplyCredit(e.target.checked)}/> Apply available credit ({new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(available)}) to this charge if billable</label>}
+ {(mode==='fee'||(mode==='expense'&&chargesRaised==='client'))&&available>0&&<label><input type="checkbox" checked={applyCredit} onChange={e=>setApplyCredit(e.target.checked)}/> Apply available credit ({new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(available)}) to this charge if billable</label>}
  <label>{mode==='expense'?'Description':'Notes'}<textarea name="notes" required={mode==='expense'} maxLength={5000}/></label></fieldset>
  {error&&<p role="alert">{error}</p>}<footer className="payment-actions payment-dialog-footer"><button type="button" disabled={busy||categoryBusy} onClick={()=>close()}>Cancel</button><button className="payment-primary" disabled={busy||categoryBusy||addingCategory||(mode==='expense'&&!category)}>{busy?'Saving…':'Save'}</button></footer></form></section></div>
 }
