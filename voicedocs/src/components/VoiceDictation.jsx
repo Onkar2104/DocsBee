@@ -31,6 +31,8 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
   const [muted, setMuted] = useState(false)
   const mutedRef = useRef(false)
   const recognitionRunningRef = useRef(false)
+  const stopTimerRef = useRef(null)
+  const startRecognitionRef = useRef(null)
   const [isTranscribing, setIsTranscribing] = useState(false)
   const [, setPreview] = useState('')
   const [error, setError] = useState('')
@@ -106,6 +108,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
 
   useEffect(() => () => {
     stoppingRef.current = true
+    if (stopTimerRef.current) clearTimeout(stopTimerRef.current)
     try { recognitionRef.current?.abort() } catch { /* browser may already have stopped */ }
     if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
     if (recognitionRestartTimerRef.current) clearTimeout(recognitionRestartTimerRef.current)
@@ -117,6 +120,12 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
   }
 
   async function finishRecording(selectedMode, recorder, stream) {
+    if (stopTimerRef.current) clearTimeout(stopTimerRef.current)
+    stoppingRef.current = true
+    if (recognitionRestartTimerRef.current) clearTimeout(recognitionRestartTimerRef.current)
+    const recognition = recognitionRef.current
+    recognitionRef.current = null
+    try { recognition?.abort() } catch { /* already ended */ }
     setIsRecording(false)
     setIndicatorTarget(null)
     mutedRef.current = false
@@ -206,14 +215,14 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
       recorder.ondataavailable = (event) => { if (event.data?.size) chunksRef.current.push(event.data) }
       recorder.onstop = () => { void finishRecording(selectedMode, recorder, stream) }
 
-      {
+      startRecognitionRef.current = () => {
         const recognition = new SpeechRecognition()
         recognition.lang = languageRef.current === 'en' ? englishLocaleRef.current : (SPEECH_LOCALES[languageRef.current] || languageRef.current)
         recognition.continuous = true
         recognition.interimResults = true
-        recognition.onstart = () => { recognitionRunningRef.current = true; if (mutedRef.current || stoppingRef.current) recognition.abort() }
+        recognition.onstart = () => { if (recognitionRef.current !== recognition || mutedRef.current || stoppingRef.current) { recognition.abort(); return } recognitionRunningRef.current = true }
         recognition.onresult = (event) => {
-          if (mutedRef.current) return
+          if (recognitionRef.current !== recognition || mutedRef.current) return
           let interim = ''
           recognitionRestartCountRef.current = 0
           for (let index = event.resultIndex; index < event.results.length; index += 1) {
@@ -251,8 +260,8 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
           }
         }
         recognition.onend = () => {
+          if (recognitionRef.current !== recognition) return
           recognitionRunningRef.current = false
-          interimTranscriptRef.current = ''
           if (stoppingRef.current) {
             if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
             return
@@ -264,8 +273,9 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
             recognitionRestartCountRef.current += 1
             recognitionRestartTimerRef.current = setTimeout(() => {
               if (!stoppingRef.current && !mutedRef.current && recorderRef.current?.state === 'recording') {
-                try { recognitionRunningRef.current = true; recognition.start() } catch (restartError) {
+                try { startRecognitionRef.current?.() } catch (restartError) {
                   setError(getApiErrorMessage(restartError, { fallback: 'Could not resume voice recognition. Please stop and start again.' }))
+                  recognitionRunningRef.current = false
                 }
               }
             }, 300)
@@ -276,14 +286,15 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
           }
         }
         recognitionRef.current = recognition
+        recognitionRunningRef.current = true
+        try { recognition.start() } catch (error) { recognitionRunningRef.current = false; throw error }
       }
 
-      setIndicatorTarget(editorRef?.current?.view?.dom?.parentElement ?? null)
+      setIndicatorTarget(editorRef?.current?.view?.dom?.closest('.tiptap-canvas') ?? null)
       recorder.start(1000)
       setIsRecording(true)
       setIsTranscribing(false)
-      recognitionRunningRef.current = true
-      recognitionRef.current.start()
+      startRecognitionRef.current()
     } catch (requestError) {
       stoppingRef.current = true
       if (recognitionRestartTimerRef.current) clearTimeout(recognitionRestartTimerRef.current)
@@ -313,14 +324,15 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
     if (next) {
       interimTranscriptRef.current = ''
       if (recorderRef.current.state === 'recording') recorderRef.current.pause()
-      if (recognitionRunningRef.current) {
-        try { recognitionRef.current?.abort() } catch { recognitionRunningRef.current = false }
-      }
+      const recognition = recognitionRef.current
+      recognitionRef.current = null
+      recognitionRunningRef.current = false
+      try { recognition?.abort() } catch { /* already ended */ }
     } else {
       if (recorderRef.current.state === 'paused') recorderRef.current.resume()
       recognitionRestartCountRef.current = 0
-      if (!recognitionRunningRef.current && recognitionRef.current) {
-        try { recognitionRunningRef.current = true; recognitionRef.current.start() }
+      if (!recognitionRunningRef.current) {
+        try { startRecognitionRef.current?.() }
         catch { recognitionRunningRef.current = false; setError('Could not resume dictation. Please stop and start again.') }
       }
     }
@@ -330,7 +342,13 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
     stoppingRef.current = true
     if (recognitionRestartTimerRef.current) clearTimeout(recognitionRestartTimerRef.current)
     if (recognitionRef.current && recognitionRunningRef.current && !mutedRef.current) {
-      try { recognitionRef.current.stop(); return } catch { /* finalize below */ }
+      try {
+        recognitionRef.current.stop()
+        stopTimerRef.current = setTimeout(() => {
+          if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
+        }, 800)
+        return
+      } catch { /* finalize below */ }
     }
     if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
   }
@@ -378,7 +396,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
 
 
 
-  const indicator = isRecording && <button ref={indicatorRef} type="button" className={`voice-reactive-mic${muted ? ' is-muted' : ''}`} onMouseDown={event => event.preventDefault()} onClick={toggleMute} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}><span className="voice-reactive-wave" aria-hidden="true"/><span className="voice-reactive-wave" aria-hidden="true"/>{muted ? <MicOff size={28} aria-hidden="true"/> : <Mic size={28} aria-hidden="true"/>}</button>
+  const indicator = isRecording && <button ref={indicatorRef} type="button" className={`voice-reactive-mic${muted ? ' is-muted' : ''}`} onMouseDown={event => event.preventDefault()} onClick={event => { event.stopPropagation(); toggleMute() }} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}><span className="voice-reactive-wave" aria-hidden="true"/><span className="voice-reactive-wave" aria-hidden="true"/>{muted ? <MicOff size={28} aria-hidden="true"/> : <Mic size={28} aria-hidden="true"/>}</button>
 
   return (
     <section className="voice-dictation" aria-label="Voice to text">
@@ -417,7 +435,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
             <input ref={uploadInputRef} className="voice-file-input" type="file" accept="audio/*,.webm,.wav,.mp3,.m4a,.mp4,.ogg,.aac,.flac" onChange={handleAudioUpload} disabled={disabled || isTranscribing} aria-label="Choose an audio file to transcribe" />
           </div>
         ) : (
-          <><button type="button" className="voice-action-button voice-stop-button" onClick={stopRecording}><Square size={14}/> Stop recording</button>{indicatorTarget ? createPortal(indicator, indicatorTarget) : indicator}</>
+          <><button type="button" className="voice-action-button voice-stop-button" onClick={event => { event.stopPropagation(); stopRecording() }}><Square size={14}/> Stop recording</button>{indicatorTarget ? createPortal(indicator, indicatorTarget) : indicator}</>
         )}
       </div>
       {isTranscribing && (
