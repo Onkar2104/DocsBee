@@ -202,3 +202,6 @@
 .vc-workspace .case-draft-active .de-header {padding-inline-end:14px;flex-wrap:wrap;}
 .vc-workspace .case-draft-active .de-body {position:relative;min-width:0;}
 @media(max-width:1100px){.vc-workspace .case-draft-active .de-body>.de-panel:not([hidden]){position:absolute;inset:0 0 0 auto;width:min(282px,90%);height:100%;z-index:20;}}
+
+/* Compact save action in case creation additional details. */
+.v5-extra-dialog > button.primary-button{display:block;width:auto;min-width:120px;max-width:100%;min-height:36px;height:36px;padding:0 16px;margin-left:auto;margin-right:0;box-sizing:border-box}
