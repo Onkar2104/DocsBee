@@ -10,7 +10,7 @@ export default function PaymentTargets({clientId,caseId,user,admin,revision,chan
  const [txPage,setTxPage]=useState(1),[transactions,setTransactions]=useState(null)
  const kind=fixedKind||selectedKind
  const key=JSON.stringify([clientId,caseId,kind,page,revision,retry])
- useEffect(()=>{let live=true;(async()=>{const first=await paymentTargets({clientId,caseId,kind,page});if(!adjustmentsOnly)return first;const items=[...first.items];let next=first;let current=page;while(live&&next.pagination.has_next){next=await paymentTargets({clientId,caseId,kind,page:++current});items.push(...next.items)}return {...first,items,pagination:{...first.pagination,has_next:false}}})().then(data=>{if(live)setResult({key,data})}).catch(e=>{if(live)setResult({key,error:getApiErrorMessage(e)})});return()=>{live=false}},[clientId,caseId,kind,page,key,adjustmentsOnly])
+ useEffect(()=>{let live=true;paymentTargets({clientId,caseId,kind,page,allFees:adjustmentsOnly}).then(data=>{if(live)setResult({key,data})}).catch(e=>{if(live)setResult({key,error:getApiErrorMessage(e)})});return()=>{live=false}},[clientId,caseId,kind,page,key,adjustmentsOnly])
  const credit=action?.mode==='credit'
  const adjusting=action?.mode==='adjust', discount=action?.adjustment==='discount'
  const delta=adjusting&&action.adjustment&&Number.isFinite(Number(adjustAmount))&&Number(adjustAmount)>0&&(!discount||Number(adjustAmount)<=Number(action.row.outstanding))?Number(adjustAmount)*(discount?-1:1):0
