@@ -222,7 +222,6 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
         </div>
       )}
       <EditorContent className="tiptap-canvas" editor={editor} />
-      <div className="voice-indicator-overlay" />
       {(editable || workspace) && <div className="rich-text-status"><span>{counts.words} words</span><span>{counts.characters} characters</span>{workspace && <div className="de-zoom">{theme==='dark'&&<button type="button" className="db-paper-toggle" aria-label={paperTheme==='dark'?'Switch to white paper':'Switch to dark paper'} title={paperTheme==='dark'?'Switch to white paper':'Switch to dark paper'} onClick={()=>setPaperTheme(paperTheme==='dark'?'light':'dark')}>{paperTheme==='dark'?'White paper':'Dark paper'}</button>}<button type="button" aria-label="Decrease zoom" disabled={zoom<=70} onClick={()=>setZoom(v=>Math.max(70,v-10))}>−</button><span>{zoom}%</span><button type="button" aria-label="Increase zoom" disabled={zoom>=140} onClick={()=>setZoom(v=>Math.min(140,v+10))}>+</button></div>}</div>}
     </div>
   )
