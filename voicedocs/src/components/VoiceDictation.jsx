@@ -47,20 +47,39 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
   const streamRef = useRef(null)
   const indicatorRef = useRef(null)
   useEffect(() => {
+    if (!isRecording || !indicatorTarget) return
+    const position = () => {
+      const rect = indicatorTarget.getBoundingClientRect()
+      const indicator = indicatorRef.current
+      if (!indicator) return
+      indicator.style.left = `${rect.left + indicatorTarget.clientWidth / 2}px`
+      indicator.style.top = `${Math.min(rect.bottom, window.innerHeight) - 20}px`
+    }
+    position()
+    const observer = new ResizeObserver(position)
+    observer.observe(indicatorTarget)
+    window.addEventListener('resize', position)
+    window.addEventListener('scroll', position, true)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', position)
+      window.removeEventListener('scroll', position, true)
+    }
+  }, [isRecording, indicatorTarget])
+  useEffect(() => {
     if (!isRecording || muted || !streamRef.current) return
     const AudioContext = window.AudioContext || window.webkitAudioContext
     if (!AudioContext) return
     let context, source, analyser, frame
     let disposed = false
     let level = 0
-    const indicator = indicatorRef.current
     function cleanup() {
       disposed = true
       if (frame != null) cancelAnimationFrame(frame)
       source?.disconnect()
       analyser?.disconnect()
       if (context && context.state !== 'closed') void context.close().catch(() => {})
-      indicator?.style.setProperty('--voice-level', '0')
+      indicatorRef.current?.style.setProperty('--voice-level', '0')
     }
     try {
       context = new AudioContext()
@@ -75,16 +94,20 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
         let sum = 0
         for (const sample of samples) sum += sample * sample
         const rms = Math.sqrt(sum / samples.length)
-        const target = Math.min(1, Math.max(0, (rms - 0.012) * 8))
+        const target = Math.min(1, Math.max(0, (rms - 0.003) * 22))
         level += (target - level) * (target > level ? 0.35 : 0.14)
         if (level < 0.005) level = 0
+        const indicator = indicatorRef.current
         indicator?.style.setProperty('--voice-level', level.toFixed(3))
+        indicator?.style.setProperty('--voice-scale', (0.85 + level * 0.85).toFixed(3))
+        indicator?.style.setProperty('--voice-rotation', `${level * 90}deg`)
+        indicator?.style.setProperty('--voice-opacity', level.toFixed(3))
         frame = requestAnimationFrame(measure)
       }
       void context.resume().then(() => { if (!disposed) measure() }).catch(cleanup)
     } catch { cleanup() }
     return cleanup
-  }, [isRecording, muted])
+  }, [isRecording, muted, indicatorTarget])
   const chunksRef = useRef([])
   const pendingLiveRef = useRef('')
   const finalTranscriptRef = useRef('')
@@ -290,7 +313,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
         try { recognition.start() } catch (error) { recognitionRunningRef.current = false; throw error }
       }
 
-      setIndicatorTarget(editorRef?.current?.view?.dom?.closest('.rich-text-editor')?.querySelector('.voice-indicator-overlay') ?? null)
+      setIndicatorTarget(editorRef?.current?.view?.dom?.closest('.tiptap-canvas') ?? null)
       recorder.start(1000)
       setIsRecording(true)
       setIsTranscribing(false)
@@ -396,7 +419,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
 
 
 
-  const indicator = isRecording && <button ref={indicatorRef} type="button" className={`voice-reactive-mic${muted ? ' is-muted' : ''}`} onMouseDown={event => event.preventDefault()} onClick={event => { event.stopPropagation(); toggleMute() }} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}><span className="voice-reactive-wave" aria-hidden="true"/><span className="voice-reactive-wave" aria-hidden="true"/>{muted ? <MicOff size={28} aria-hidden="true"/> : <Mic size={28} aria-hidden="true"/>}</button>
+  const indicator = isRecording && <button ref={indicatorRef} type="button" className={`voice-reactive-mic${indicatorTarget ? ' voice-viewport-mic' : ''}${muted ? ' is-muted' : ''}`} onMouseDown={event => event.preventDefault()} onClick={event => { event.stopPropagation(); toggleMute() }} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}><span className="voice-reactive-wave" aria-hidden="true"/><span className="voice-reactive-wave" aria-hidden="true"/>{muted ? <MicOff size={28} aria-hidden="true"/> : <Mic size={28} aria-hidden="true"/>}</button>
 
   return (
     <section className="voice-dictation" aria-label="Voice to text">
@@ -435,7 +458,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
             <input ref={uploadInputRef} className="voice-file-input" type="file" accept="audio/*,.webm,.wav,.mp3,.m4a,.mp4,.ogg,.aac,.flac" onChange={handleAudioUpload} disabled={disabled || isTranscribing} aria-label="Choose an audio file to transcribe" />
           </div>
         ) : (
-          <><button type="button" className="voice-action-button voice-stop-button" onClick={event => { event.stopPropagation(); stopRecording() }}><Square size={14}/> Stop recording</button>{indicatorTarget ? createPortal(indicator, indicatorTarget) : indicator}</>
+          <><button type="button" className="voice-action-button voice-stop-button" onClick={event => { event.stopPropagation(); stopRecording() }}><Square size={14}/> Stop recording</button>{indicatorTarget ? createPortal(indicator, document.body) : indicator}</>
         )}
       </div>
       {isTranscribing && (
