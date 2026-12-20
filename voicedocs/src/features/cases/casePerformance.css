@@ -1,0 +1,15 @@
+.cp-panel{border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:12px;padding:18px;margin:16px 0;color:inherit}
+.cp-panel h2,.cp-outcome h2{margin:0;font-size:1.1rem}
+.cp-panel p,.cp-outcome p{margin:6px 0 12px;font-size:.875rem}
+.cp-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cp-metric{border:1px solid color-mix(in srgb,currentColor 12%,transparent);border-radius:10px;padding:14px;display:grid;gap:6px}
+.cp-metric span{font-size:.85rem}.cp-metric strong{font-size:1.65rem}
+.cp-metric[data-tone=won] strong{color:#16846a}.cp-metric[data-tone=lost] strong{color:#d34b4b}
+.cp-badge{display:inline-flex;align-items:center;width:fit-content;padding:3px 9px;border-radius:6px;font-size:.75rem;font-weight:600;background:#64748b20;color:inherit}
+.cp-badge[data-outcome=won]{background:#16846a20;color:#16846a}.cp-badge[data-outcome=lost]{background:#d34b4b20;color:#d34b4b}
+.cp-outcome{margin-top:16px}.cp-outcome header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cp-outcome form,.cp-outcome label{display:grid;gap:8px}.cp-outcome form{gap:14px}
+.cp-outcome input,.cp-outcome select,.cp-outcome textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:7px;background:transparent;color:inherit;font:inherit}
+.cp-outcome button{justify-self:start}.cp-outcome button:disabled{opacity:.55;cursor:not-allowed}
+.cp-note{opacity:.75}.cp-outcome dd{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:720px){.cp-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}

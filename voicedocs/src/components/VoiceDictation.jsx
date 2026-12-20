@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom'
 import { AudioLines, Mic, MicOff, Square, Upload, LoaderCircle } from 'lucide-react'
 import { transcribeUploadedAudioWithSpeechRecognition } from '../features/documents/browserTranscription'
 import { SUPPORTED_LANGUAGES } from '../features/current-user/languages'
-
 import './voiceIndicator.css'
 
 const SPEECH_LOCALES = {
@@ -78,7 +77,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
       if (frame != null) cancelAnimationFrame(frame)
       source?.disconnect()
       analyser?.disconnect()
-      if (context && context.state !== 'closed') void context.close().catch(() => {})
+      if (context && context.state !== 'closed') void context.close().catch(() => { })
       indicatorRef.current?.style.setProperty('--voice-level', '0')
     }
     try {
@@ -109,7 +108,6 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
     return cleanup
   }, [isRecording, muted, indicatorTarget])
   const chunksRef = useRef([])
-  const pendingLiveRef = useRef('')
   const finalTranscriptRef = useRef('')
   const interimTranscriptRef = useRef('')
   const startedAtRef = useRef(0)
@@ -163,8 +161,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
 
       // Both microphone modes use the browser's Web Speech API. Keep the
       // captured audio with the draft so it can be backed up when the document is saved.
-      const transcript = finalTranscriptRef.current.trim() || interimTranscriptRef.current.trim()
-      const remaining = selectedMode === 'live' ? (finalTranscriptRef.current.trim() ? pendingLiveRef.current.trim() : transcript) : transcript
+      const transcript = finalTranscriptRef.current.trim()
       setPreview(transcript)
       if (transcript) {
         const mimeType = recorder.mimeType || blob.type || 'audio/webm'
@@ -179,7 +176,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
           duration,
           language: languageRef.current,
           transcript,
-        } : null, { alreadyInserted: selectedMode === 'live' && !remaining, remainingTranscript: remaining })
+        } : null, { alreadyInserted: selectedMode === 'live' })
       } else {
         setError('No speech was recognized in this recording.')
       }
@@ -200,7 +197,6 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
     setMode(selectedMode)
     modeRef.current = selectedMode
     chunksRef.current = []
-    pendingLiveRef.current = ''
     finalTranscriptRef.current = ''
     interimTranscriptRef.current = ''
     stoppingRef.current = false
@@ -264,12 +260,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
               .map((result) => result[0]?.transcript?.trim())
               .filter(Boolean)
               .join(' ')
-            if (latestFinal) {
-              pendingLiveRef.current = [pendingLiveRef.current, latestFinal].filter(Boolean).join(' ')
-              try {
-                if (onLiveTranscript?.(pendingLiveRef.current) === true) pendingLiveRef.current = ''
-              } catch { /* Retry uninserted text when recording finishes. */ }
-            }
+            if (latestFinal) onLiveTranscript?.(latestFinal)
           }
           setPreview(currentTranscript())
         }
@@ -419,7 +410,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
 
 
 
-  const indicator = isRecording && <button ref={indicatorRef} type="button" className={`voice-reactive-mic${indicatorTarget ? ' voice-viewport-mic' : ''}${muted ? ' is-muted' : ''}`} onMouseDown={event => event.preventDefault()} onClick={event => { event.stopPropagation(); toggleMute() }} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}><span className="voice-reactive-wave" aria-hidden="true"/><span className="voice-reactive-wave" aria-hidden="true"/>{muted ? <MicOff size={28} aria-hidden="true"/> : <Mic size={28} aria-hidden="true"/>}</button>
+  const indicator = isRecording && <button ref={indicatorRef} type="button" className={`voice-reactive-mic${indicatorTarget ? ' voice-viewport-mic' : ''}${muted ? ' is-muted' : ''}`} onMouseDown={event => event.preventDefault()} onClick={event => { event.stopPropagation(); toggleMute() }} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}><span className="voice-reactive-wave" aria-hidden="true" /><span className="voice-reactive-wave" aria-hidden="true" />{muted ? <MicOff size={28} aria-hidden="true" /> : <Mic size={28} aria-hidden="true" />}</button>
 
   return (
     <section className="voice-dictation" aria-label="Voice to text">
@@ -458,7 +449,21 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
             <input ref={uploadInputRef} className="voice-file-input" type="file" accept="audio/*,.webm,.wav,.mp3,.m4a,.mp4,.ogg,.aac,.flac" onChange={handleAudioUpload} disabled={disabled || isTranscribing} aria-label="Choose an audio file to transcribe" />
           </div>
         ) : (
-          <><button type="button" className="voice-action-button voice-stop-button" onClick={event => { event.stopPropagation(); stopRecording() }}><Square size={14}/> Stop recording</button>{indicatorTarget ? createPortal(indicator, document.body) : indicator}</>
+          <>
+            <button
+              type="button"
+              className="voice-action-button voice-stop-button"
+              onClick={event => {
+                event.stopPropagation()
+                stopRecording()
+              }}
+            >
+              <Square size={14} /> Stop recording
+            </button>
+            {indicatorTarget
+              ? createPortal(indicator, document.body)
+              : indicator}
+          </>
         )}
       </div>
       {isTranscribing && (

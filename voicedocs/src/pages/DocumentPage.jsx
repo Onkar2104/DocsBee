@@ -269,7 +269,7 @@ export default function DocumentPage() {
   function handleTranscriptInsert(transcript, recording = null, options = {}) {
     const editor = contentTextareaRef.current
     if (!editor) return
-    if (!options.alreadyInserted && (options.remainingTranscript ?? transcript)?.trim()) editor.chain().focus().insertContent({type:'text',text:(options.remainingTranscript ?? transcript).trim()+' '}).run()
+    if (!options.alreadyInserted && transcript?.trim()) editor.chain().focus().insertContent(transcript.trim()).run()
     if (recording?.blob?.size) {
       setPendingRecordings((current) => [...current, recording])
       setNotice('Transcription inserted. Audio will be saved to Google Drive when you create or save this document.')
@@ -280,8 +280,8 @@ export default function DocumentPage() {
 
   function handleLiveTranscriptInsert(phrase) {
     const editor = contentTextareaRef.current
-    if (!editor?.isEditable || !phrase?.trim()) return false
-    return editor.chain().focus().insertContent({type:'text',text:`${phrase.trim()} `}).run()
+    if (!editor || !phrase?.trim()) return
+    editor.chain().focus().insertContent(`${phrase.trim()} `).run()
   }
 
   async function savePendingRecordings(savedDocumentId) {
