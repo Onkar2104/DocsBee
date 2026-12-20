@@ -1,10 +1,8 @@
 import { getApiErrorMessage } from '../lib/api'
 import { useEffect, useRef, useState } from 'react'
-import { AudioLines, Mic, Upload, LoaderCircle } from 'lucide-react'
+import { AudioLines, Mic, Square, Upload, LoaderCircle } from 'lucide-react'
 import { transcribeUploadedAudioWithSpeechRecognition } from '../features/documents/browserTranscription'
 import { SUPPORTED_LANGUAGES } from '../features/current-user/languages'
-
-import './voiceIndicator.css'
 
 const SPEECH_LOCALES = {
   en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN', bn: 'bn-IN', gu: 'gu-IN',
@@ -38,48 +36,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
   const recognitionRef = useRef(null)
   const uploadInputRef = useRef(null)
   const streamRef = useRef(null)
-  const indicatorRef = useRef(null)
-  useEffect(() => {
-    if (!isRecording || !streamRef.current) return
-    const AudioContext = window.AudioContext || window.webkitAudioContext
-    if (!AudioContext) return
-    let context, source, analyser, frame
-    let disposed = false
-    let level = 0
-    const indicator = indicatorRef.current
-    function cleanup() {
-      disposed = true
-      if (frame != null) cancelAnimationFrame(frame)
-      source?.disconnect()
-      analyser?.disconnect()
-      if (context && context.state !== 'closed') void context.close().catch(() => {})
-      indicator?.style.setProperty('--voice-level', '0')
-    }
-    try {
-      context = new AudioContext()
-      source = context.createMediaStreamSource(streamRef.current)
-      analyser = context.createAnalyser()
-      analyser.fftSize = 512
-      source.connect(analyser)
-      const samples = new Float32Array(analyser.fftSize)
-      function measure() {
-        if (disposed) return
-        analyser.getFloatTimeDomainData(samples)
-        let sum = 0
-        for (const sample of samples) sum += sample * sample
-        const rms = Math.sqrt(sum / samples.length)
-        const target = Math.min(1, Math.max(0, (rms - 0.012) * 8))
-        level += (target - level) * (target > level ? 0.35 : 0.14)
-        if (level < 0.005) level = 0
-        indicator?.style.setProperty('--voice-level', level.toFixed(3))
-        frame = requestAnimationFrame(measure)
-      }
-      void context.resume().then(() => { if (!disposed) measure() }).catch(cleanup)
-    } catch { cleanup() }
-    return cleanup
-  }, [isRecording])
   const chunksRef = useRef([])
-  const pendingLiveRef = useRef('')
   const finalTranscriptRef = useRef('')
   const interimTranscriptRef = useRef('')
   const startedAtRef = useRef(0)
@@ -123,8 +80,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
 
       // Both microphone modes use the browser's Web Speech API. Keep the
       // captured audio with the draft so it can be backed up when the document is saved.
-      const transcript = finalTranscriptRef.current.trim() || interimTranscriptRef.current.trim()
-      const remaining = selectedMode === 'live' ? (finalTranscriptRef.current.trim() ? pendingLiveRef.current.trim() : transcript) : transcript
+      const transcript = finalTranscriptRef.current.trim()
       setPreview(transcript)
       if (transcript) {
         const mimeType = recorder.mimeType || blob.type || 'audio/webm'
@@ -139,7 +95,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
           duration,
           language: languageRef.current,
           transcript,
-        } : null, { alreadyInserted: selectedMode === 'live' && !remaining, remainingTranscript: remaining })
+        } : null, { alreadyInserted: selectedMode === 'live' })
       } else {
         setError('No speech was recognized in this recording.')
       }
@@ -160,7 +116,6 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
     setMode(selectedMode)
     modeRef.current = selectedMode
     chunksRef.current = []
-    pendingLiveRef.current = ''
     finalTranscriptRef.current = ''
     interimTranscriptRef.current = ''
     stoppingRef.current = false
@@ -219,12 +174,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
               .map((result) => result[0]?.transcript?.trim())
               .filter(Boolean)
               .join(' ')
-            if (latestFinal) {
-              pendingLiveRef.current = [pendingLiveRef.current, latestFinal].filter(Boolean).join(' ')
-              try {
-                if (onLiveTranscript?.(pendingLiveRef.current) === true) pendingLiveRef.current = ''
-              } catch { /* Retry uninserted text when recording finishes. */ }
-            }
+            if (latestFinal) onLiveTranscript?.(latestFinal)
           }
           setPreview(currentTranscript())
         }
@@ -371,7 +321,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
             <input ref={uploadInputRef} className="voice-file-input" type="file" accept="audio/*,.webm,.wav,.mp3,.m4a,.mp4,.ogg,.aac,.flac" onChange={handleAudioUpload} disabled={disabled || isTranscribing} aria-label="Choose an audio file to transcribe" />
           </div>
         ) : (
-          <button ref={indicatorRef} type="button" className="voice-reactive-mic" onClick={stopRecording} aria-label="Stop recording" title="Stop recording"><span className="voice-reactive-wave" aria-hidden="true"/><span className="voice-reactive-wave" aria-hidden="true"/><Mic size={20} aria-hidden="true"/></button>
+          <button type="button" className="voice-action-button voice-stop-button" onClick={stopRecording}><Square size={14} /> Stop recording</button>
         )}
       </div>
       {isTranscribing && (
