@@ -27,6 +27,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
   const [previousDefaultLanguage, setPreviousDefaultLanguage] = useState(defaultLanguage)
   const [mode, setMode] = useState('live')
   const [isRecording, setIsRecording] = useState(false)
+  const [indicatorTarget, setIndicatorTarget] = useState(null)
   const [muted, setMuted] = useState(false)
   const mutedRef = useRef(false)
   const recognitionRunningRef = useRef(false)
@@ -117,6 +118,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
 
   async function finishRecording(selectedMode, recorder, stream) {
     setIsRecording(false)
+    setIndicatorTarget(null)
     mutedRef.current = false
     setMuted(false)
     stream.getTracks().forEach((track) => track.stop())
@@ -276,6 +278,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
         recognitionRef.current = recognition
       }
 
+      setIndicatorTarget(editorRef?.current?.view?.dom?.parentElement ?? null)
       recorder.start(1000)
       setIsRecording(true)
       setIsTranscribing(false)
@@ -291,6 +294,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
       recorderRef.current = null
       recognitionRef.current = null
       setIsRecording(false)
+      setIndicatorTarget(null)
       setIsTranscribing(false)
       setActivity(false)
       setError(requestError.name === 'NotAllowedError'
@@ -373,7 +377,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
   }
 
 
-  const indicatorTarget = isRecording ? editorRef?.current?.view?.dom?.parentElement : null
+
   const indicator = isRecording && <button ref={indicatorRef} type="button" className={`voice-reactive-mic${muted ? ' is-muted' : ''}`} onMouseDown={event => event.preventDefault()} onClick={toggleMute} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}><span className="voice-reactive-wave" aria-hidden="true"/><span className="voice-reactive-wave" aria-hidden="true"/>{muted ? <MicOff size={28} aria-hidden="true"/> : <Mic size={28} aria-hidden="true"/>}</button>
 
   return (
