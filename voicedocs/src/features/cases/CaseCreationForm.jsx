@@ -47,7 +47,7 @@ export default function CaseCreationForm({user,close,saved,initialClient=null,fu
  const draftEditor=useRef(null)
  const [draftPanel,setDraftPanel]=useState('details')
  const [voiceActive,setVoiceActive]=useState(false)
- function insertDraftTranscript(phrase){if(phrase?.trim())draftEditor.current?.chain().focus().insertContent({type:'text',text:phrase.trim()+' '}).run()}
+ function insertDraftTranscript(phrase){if(!phrase?.trim()||!draftEditor.current?.isEditable)return false;return draftEditor.current.chain().focus().insertContent({type:'text',text:phrase.trim()+' '}).run()}
  const [documentOption,setDocumentOption]=useState('none')
  const [formattedDraft,setFormattedDraft]=useState(''),[verifiedDraft,setVerifiedDraft]=useState(''),[draftTab,setDraftTab]=useState('original'),[formattingDraft,setFormattingDraft]=useState(false)
  const formattingPending=useRef(false),allowNavigation=useRef(false)
