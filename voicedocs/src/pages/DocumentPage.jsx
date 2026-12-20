@@ -280,8 +280,8 @@ export default function DocumentPage() {
 
   function handleLiveTranscriptInsert(phrase) {
     const editor = contentTextareaRef.current
-    if (!editor || !phrase?.trim()) return
-    editor.chain().focus().insertContent(`${phrase.trim()} `).run()
+    if (!editor?.isEditable || !phrase?.trim()) return false
+    return editor.chain().focus().insertContent({type:'text',text:`${phrase.trim()} `}).run()
   }
 
   async function savePendingRecordings(savedDocumentId) {
