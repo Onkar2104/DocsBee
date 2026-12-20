@@ -130,8 +130,8 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
   const editorRef=useRef(null)
   function insertTranscript(text){
     const editor=editorRef.current
-    if(!editable||pending.current||!editor?.isEditable||!text?.trim())return
-    editor.chain().focus().insertContent({type:'text',text:text.trim()+' '}).run()
+    if(!editable||pending.current||!editor?.isEditable||!text?.trim())return false
+    return editor.chain().focus().insertContent({type:'text',text:text.trim()+' '}).run()
   }
   function handleTranscript(transcript, _recording, options={}){
     if(!options.alreadyInserted)insertTranscript(transcript)
