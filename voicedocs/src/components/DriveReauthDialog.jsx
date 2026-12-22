@@ -41,7 +41,7 @@ export default function DriveReauthDialog() {
         child.close()
         if (result !== 'connected') throw new Error('Google Drive reconnection failed.')
         if (session.current !== getReadSessionKey()) throw new Error('Your session changed. Please try again.')
-        const status = await fetchGoogleDriveStatus({ fresh: true })
+        const status = await fetchGoogleDriveStatus({ fresh: true, verify: true })
         if (!status.connected) throw new Error('Google Drive is not connected.')
         window.dispatchEvent(new Event('docsbee:drive-reconnected'))
         dialog.current?.close()
