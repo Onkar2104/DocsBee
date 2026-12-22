@@ -10,7 +10,7 @@ const http = (status, data, method = 'get') => ({
 test('gateway and server failures never display technical bodies', () => {
   for (const status of [500, 502, 503]) {
     const error = http(status, { detail: 'Traceback: database credentials' }, 'post')
-    assert.match(getApiErrorMessage(error), /temporarily unavailable/)
+    assert.match(getApiErrorMessage(error), /Something went wrong/)
     assert.match(getApiErrorMessage(error), /whether your changes were saved/)
     assert.doesNotMatch(getApiErrorMessage(error), /Traceback|502|credentials/)
   }
@@ -77,17 +77,40 @@ test('new error arrays and legacy detail arrays both render field messages', () 
   assert.equal(getApiErrorMessage(http(422, {detail: [issue]})), 'Amount is required.')
 })
 
-test('request references are accepted only as UUIDs and displayed for server failures', () => {
+test('request references are accepted only as UUIDs and displayed on request', () => {
   const id = '12345678-1234-4234-8234-123456789abc'
   const e = http(502, {request_id: id, message: 'Traceback: secret'}, 'post')
   assert.equal(getApiErrorReference(e), id)
-  assert.match(getApiErrorMessage(e), new RegExp(id))
+  assert.doesNotMatch(getApiErrorMessage(e), new RegExp(id))
+  assert.match(getApiErrorMessage(e, {includeReference:true}), new RegExp(id))
   assert.match(getApiErrorMessage(e), /whether your changes were saved/)
   assert.doesNotMatch(getApiErrorMessage(e), /Traceback|secret/)
   assert.equal(getApiErrorReference(http(500, {request_id: '<script>secret</script>'})), '')
   const fromHeader = http(503, '<html>Bad Gateway</html>')
   fromHeader.response.headers = {'x-request-id': id}
   assert.equal(getApiErrorReference(fromHeader), id)
-  assert.match(getApiErrorMessage(fromHeader), new RegExp(id))
+  assert.match(getApiErrorMessage(fromHeader, {includeReference:true}), new RegExp(id))
   assert.equal(getApiErrorReference(null), '')
+})
+
+test('AI errors describe the operation without misleading save warnings', () => {
+  for (const [url, expected] of [
+    ['/templates/abc/format', /format your template/],
+    ['/documents/abc/format', /format your document/],
+    ['/clients/abc/cases/template-prepare?method=ai', /identify template fields/],
+    ['/cases/abc/supporting-documents/prepare', /identify template fields/],
+  ]) {
+    for (const status of [503, 504, 429]) {
+      const error = http(status, {detail:'Traceback: secret'}, 'post')
+      error.config.url = url
+      const message = getApiErrorMessage(error)
+      assert.match(message, expected)
+      assert.doesNotMatch(message, /whether your changes were saved|Traceback|secret/)
+    }
+  }
+})
+test('actual save requests retain uncertain write guidance', () => {
+  const error = http(503, {}, 'put')
+  error.config.url = '/templates/abc/workspace'
+  assert.match(getApiErrorMessage(error), /whether your changes were saved/)
 })
