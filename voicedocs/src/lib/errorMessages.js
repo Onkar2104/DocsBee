@@ -30,11 +30,19 @@ export function getApiErrorReference(error) {
   return candidates.find(value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) || ''
 }
 
-function withReference(message, error) {
-  const reference = getApiErrorReference(error)
-  return reference ? message + ' Reference ID: ' + reference + '.' : message
+// Match known non-persisting AI operations, not every POST request.
+function aiOperation(error) {
+  const path = String(error?.config?.url || '').split(/[?#]/)[0]
+  if (/\/templates\/[^/]+\/format\/?$/.test(path)) return 'template'
+  if (/\/documents\/[^/]+\/format\/?$/.test(path)) return 'document'
+  if (/\/(template-prepare|supporting-documents\/prepare)\/?$/.test(path)) return 'fields'
+  return ''
 }
 
+function withReference(message, error, includeReference) {
+  const reference = getApiErrorReference(error)
+  return reference && includeReference ? message + ' Reference ID: ' + reference + '.' : message
+}
 
 function cleanDetail(value) {
   if (typeof value !== 'string') return ''
@@ -67,22 +75,26 @@ function validationMessage(issue) {
   return 'Check ' + label.toLowerCase() + '.'
 }
 
-export function getApiErrorMessage(error, { fallback = generic, auth = false } = {}) {
+export function getApiErrorMessage(error, { fallback = generic, auth = false, includeReference = false } = {}) {
   const status = Number(error?.response?.status)
   const data = error?.response?.data
   const detail = data?.detail
   const method = error?.config?.method?.toLowerCase()
-  const write = !auth && Boolean(method && !['get', 'head', 'options'].includes(method))
+  const operation = auth ? '' : aiOperation(error)
+  const write = !auth && !operation && Boolean(method && !['get', 'head', 'options'].includes(method))
   const retry = write ? ' Check whether your changes were saved before trying again.' : ' Please try again in a few moments.'
-  const unavailable = auth ? 'The account service is temporarily unavailable.' : 'DocsBee is temporarily unavailable.'
+  const unavailable = auth ? 'The account service is temporarily unavailable.' : operation ? 'AI is temporarily unavailable.' : 'Something went wrong.'
+  const aiFailure = operation === 'fields' ? 'Could not identify template fields.' : operation ? 'Could not format your ' + operation + '.' : ''
+  const friendly = message => withReference((aiFailure ? aiFailure + ' ' : '') + message, error, includeReference)
 
   if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT' || status === 408 || status === 504) {
-    return withReference((auth ? 'The account service took too long to respond.' : 'The request took too long to complete.') + retry, error)
+    return friendly((auth ? 'The account service took too long to respond.' : 'The request took too long to complete.') + retry)
   }
-  if (status >= 500) return withReference(unavailable + retry, error)
+  if (status >= 500) return friendly(unavailable + retry)
+  if (operation && status === 429) return friendly('The AI service is busy or has reached its usage limit. Please try again later.')
   if (error?.code === 'ERR_CANCELED') return 'The request was cancelled.'
   if (!error?.response && (error?.isAxiosError || error?.code === 'ERR_NETWORK')) {
-    return 'Could not connect to DocsBee. Check your connection.' + retry
+    return friendly('Could not connect to DocsBee. Check your connection.' + retry)
   }
   const issues = Array.isArray(data?.errors) && data.errors.length ? data.errors : detail
   if (Array.isArray(issues)) return [...new Set(issues.map(validationMessage))].join(' ') || invalid
