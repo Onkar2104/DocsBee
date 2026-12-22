@@ -66,6 +66,7 @@ test('standardized business codes are actionable and legacy clients still work',
   assert.match(getApiErrorMessage(http(401, {success: false, code: 'INVALID_CREDENTIALS'})), /sign in again/)
   assert.match(getApiErrorMessage(http(409, {success: false, code: 'PAYMENT_ALREADY_RECORDED'})), /already been recorded/)
   assert.match(getApiErrorMessage(http(409, {success: false, code: 'DRIVE_NOT_CONNECTED'})), /Google Drive/)
+  assert.match(getApiErrorMessage(http(409, {success: false, code: 'GOOGLE_DRIVE_REAUTH_REQUIRED'})), /reconnect Google Drive/)
   assert.equal(getApiErrorMessage(http(422, {success: false, code: 'INVALID_PAYMENT_AMOUNT', detail: 'Allocation exceeds remaining fee.'})), 'Allocation exceeds remaining fee.')
   assert.match(getApiErrorMessage(http(400, {success: false, code: 'constructor'})), /check the entered details/)
 })
