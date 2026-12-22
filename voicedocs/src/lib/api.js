@@ -57,6 +57,13 @@ function invalidateReadCache(){readGeneration++;readCache.clear()}
 const isWrite=config=>!['get','head','options'].includes((config?.method||'get').toLowerCase())
 api.interceptors.request.use(config=>{if(isWrite(config))invalidateReadCache();return config})
 api.interceptors.response.use(response=>{if(isWrite(response.config))invalidateReadCache();return response},error=>{if(error.config&&isWrite(error.config))invalidateReadCache();return Promise.reject(error)})
+api.interceptors.response.use(response => response, error => {
+  if (error.response?.data?.code === 'GOOGLE_DRIVE_REAUTH_REQUIRED' && typeof window !== 'undefined') {
+    invalidateReadCache()
+    window.dispatchEvent(new Event('docsbee:drive-reauth'))
+  }
+  return Promise.reject(error)
+})
 // Opt in only for ordinary JSON reads, not downloads or side-effecting GETs.
 export function readJson(path,params,{ttl=0,signal}={}){
  const session=getReadSessionKey()
