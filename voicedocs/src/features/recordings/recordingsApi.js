@@ -1,7 +1,7 @@
 import { api, readJson, getReadSessionKey } from '../../lib/api'
 
-export async function connectGoogleDrive() {
-  const response = await api.get('/google-drive/connect')
+export async function connectGoogleDrive({ recovery = false } = {}) {
+  const response = await api.get('/google-drive/connect', { params: { recovery } })
   return response.data
 }
 
