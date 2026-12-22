@@ -1,12 +1,12 @@
 import { api, readJson, getReadSessionKey } from '../../lib/api'
 
-export async function connectGoogleDrive() {
-  const response = await api.get('/google-drive/connect')
+export async function connectGoogleDrive({ recovery = false } = {}) {
+  const response = await api.get('/google-drive/connect', { params: { recovery } })
   return response.data
 }
 
-export async function fetchGoogleDriveStatus({ fresh = false } = {}) {
-  return readJson('/google-drive/status', undefined, { ttl: fresh ? 0 : 30000 })
+export async function fetchGoogleDriveStatus({ fresh = false, verify = false } = {}) {
+  return readJson('/google-drive/status', verify ? { verify: true } : undefined, { ttl: fresh || verify ? 0 : 30000 })
 }
 
 export async function disconnectGoogleDrive() {

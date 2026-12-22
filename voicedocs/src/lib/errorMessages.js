@@ -13,6 +13,7 @@ const codedMessages = Object.freeze({
   OTP_COOLDOWN_ACTIVE: 'Please wait before requesting another verification code.',
   SESSION_EXPIRED: 'Your session may have expired. Please sign in again.',
   INCORRECT_CURRENT_PASSWORD: 'Current password is incorrect.',
+  GOOGLE_DRIVE_REAUTH_REQUIRED: 'Your Google Drive authorization has expired. Please reconnect Google Drive.',
   DRIVE_NOT_CONNECTED: 'Connect or reconnect Google Drive and try again.',
   DOCUMENT_CONTENT_EXPIRED: 'The document content has expired.',
   CASE_ALREADY_ARCHIVED: 'Restore the case before making changes.',

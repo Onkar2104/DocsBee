@@ -4,6 +4,7 @@ import { createBrowserRouter, createRoutesFromElements, RouterProvider, Outlet, 
 import { AuthProvider } from './context/AuthContext.jsx'
 import ProtectedRoute from './components/ProtectedRoute'
 import BackgroundDraftNotification from './components/BackgroundDraftNotification'
+import DriveReauthDialog from './components/DriveReauthDialog'
 import './App.css'
 
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'))
@@ -37,6 +38,7 @@ function AppLayout() {
   return (
       <AuthProvider>
         <BackgroundDraftNotification />
+        <DriveReauthDialog />
         <Suspense fallback={<RouteLoading />}>
           <Outlet />
         </Suspense>
@@ -83,6 +85,12 @@ const router = createBrowserRouter(createRoutesFromElements(
 ))
 
 function App() {
+  // The backend redirects recovery requests to a dedicated completion path.
+  // Do not mount auth or Drive page effects in this callback window.
+  const result = new URLSearchParams(window.location.search).get('google_drive')
+  if (window.location.pathname === '/drive/reauth-complete' && ['connected', 'error'].includes(result)) {
+    return <main role="status" style={{padding:32}}>{result === 'connected' ? 'Google Drive connected. Return to your DocsBee workspace.' : 'Google Drive authorization failed. Return to DocsBee and try again.'}</main>
+  }
   return <RouterProvider router={router} />
 }
 
