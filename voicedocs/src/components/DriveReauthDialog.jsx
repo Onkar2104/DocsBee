@@ -61,7 +61,7 @@ export default function DriveReauthDialog() {
     dialog.current?.close()
   }
   async function reconnect() {
-    const child = window.open('about:blank', '_blank', 'popup,width=520,height=720')
+    const child = window.open('about:blank', 'docsbee-drive-reauth', 'popup,width=520,height=720')
     if (!child) {
       setError('Allow popups for DocsBee and try again.')
       return
