@@ -4,6 +4,7 @@ import { createBrowserRouter, createRoutesFromElements, RouterProvider, Outlet, 
 import { AuthProvider } from './context/AuthContext.jsx'
 import ProtectedRoute from './components/ProtectedRoute'
 import BackgroundDraftNotification from './components/BackgroundDraftNotification'
+import DriveReauthDialog from './components/DriveReauthDialog'
 import './App.css'
 
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'))
@@ -37,6 +38,7 @@ function AppLayout() {
   return (
       <AuthProvider>
         <BackgroundDraftNotification />
+        <DriveReauthDialog />
         <Suspense fallback={<RouteLoading />}>
           <Outlet />
         </Suspense>
