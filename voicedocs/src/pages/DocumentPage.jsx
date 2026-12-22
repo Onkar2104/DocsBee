@@ -37,7 +37,15 @@ function formatDate(value) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 }
 
+const documentFormattingJobs = new Map()
+
 export default function DocumentPage() {
+  const { documentId } = useParams()
+  const { user } = useAuth()
+  return <DocumentWorkspace key={JSON.stringify([user?.account_id,user?.id,documentId])}/>
+}
+
+function DocumentWorkspace() {
   const { documentId } = useParams()
   // /documents/new is currently matched by a static route, so documentId can be undefined.
   const isNewDocument = !documentId || documentId === 'new'
@@ -50,6 +58,9 @@ export default function DocumentPage() {
   const autoFormatRef = useRef(null)
   const saveInFlightRef = useRef(false)
   const { user } = useAuth()
+  const jobKey = JSON.stringify([user?.account_id,user?.id,documentId])
+  const mounted = useRef(false)
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[])
   const [association, setAssociation] = useState(() => {
     const params = new URLSearchParams(window.location.search)
     return { client_id: params.get('client_id'), case_id: params.get('case_id') }
@@ -383,6 +394,8 @@ export default function DocumentPage() {
   }
 
   async function generateLegalDraft(legalDraftDetails = {}, sourceDocument = document) {
+    const job = {status:'processing'}
+    documentFormattingJobs.set(jobKey,job)
     draftFinishedEventRef.current = false
     window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-started', {
       detail: { documentId: sourceDocument.id, title: title.trim() || sourceDocument.title || 'Preparing legal document', progress: 60, message: 'Starting legal draft preparation…' },
@@ -395,7 +408,9 @@ export default function DocumentPage() {
         document_mode: isTemplateDocument ? 'format' : documentMode,
         legal_draft_details: isTemplateDocument ? {} : legalDraftDetails,
       })
+      job.status='completed';job.content=result.content_html || ''
       publishDraftProgress(90, 'Applying document formatting…')
+      if(mounted.current&&!job.discarded){
       setVerifiedContent(null)
       setRequiresVerification(true)
       setFormattedContent(result.content_html || '')
@@ -406,12 +421,16 @@ export default function DocumentPage() {
       setIsDocumentTypePanelOpen(false)
       setNotice('Review, verify and save the formatted document.')
       publishDraftProgress(100, 'Your document is ready for review.')
+      if(documentFormattingJobs.get(jobKey)===job)documentFormattingJobs.delete(jobKey)
+      }
       const backupPending = false
       draftFinishedEventRef.current = true
       window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
         detail: { documentId: sourceDocument.id, title: title.trim() || sourceDocument.title, status: 'ready', backupPending },
       }))
     } catch (draftError) {
+      job.status='failed';job.error=getApiErrorMessage(draftError)
+      if(mounted.current&&documentFormattingJobs.get(jobKey)===job)documentFormattingJobs.delete(jobKey)
       draftFinishedEventRef.current = true
       window.dispatchEvent(new CustomEvent('voicedocs:legal-draft-finished', {
         detail: { documentId: sourceDocument.id, title: title.trim() || sourceDocument.title, status: 'failed' },
@@ -420,8 +439,28 @@ export default function DocumentPage() {
     }
   }
 
+  useEffect(()=>{
+    if(isLoading||!canEdit)return
+    const job=documentFormattingJobs.get(jobKey)
+    if(!job)return
+    const restore=()=>{
+      if(job.status==='processing'){setIsFormatting(true);return}
+      setIsFormatting(false)
+      if(job.status==='completed'&&!job.discarded){
+        setVerifiedContent(null);setRequiresVerification(true)
+        setFormattedContent(job.content);setIsFormattedContentDirty(true)
+        setSelectedVersionId(null);setActiveTab('formatted')
+      }else if(job.status==='failed')setFormatErrorMessage(job.error)
+      if(documentFormattingJobs.get(jobKey)===job)documentFormattingJobs.delete(jobKey)
+    }
+    restore()
+    if(job.status!=='processing')return
+    const timer=window.setInterval(()=>{if(job.status!=='processing'){window.clearInterval(timer);restore()}},300)
+    return()=>window.clearInterval(timer)
+  },[jobKey,isLoading,canEdit])
+
   async function handleFormatDocument() {
-    if (!canEdit || saveInFlightRef.current || editorBusy || voiceActive || !title.trim() || (!isNewDocument && !document?.id)) return
+    if (!canEdit || saveInFlightRef.current || editorBusy || voiceActive || documentFormattingJobs.has(jobKey) || !title.trim() || (!isNewDocument && !document?.id)) return
     if (isFormattedContentDirty && !window.confirm('Generate a new formatted version and discard unsaved changes in the selected draft?')) return
     let sourceDocument = document
     if (originalDirty) {
@@ -748,7 +787,7 @@ export default function DocumentPage() {
   }
 
   return (
-    <main className={'document-page-shell workspace-with-sidebar de-shell vd-sidebar-theme '+(navExpanded?'de-nav-expanded':'vd-collapsed')}>{blocker.state==='blocked'&&<UnsavedChangesDialog busy={editorBusy} saveDisabled={isNewDocument} onSave={saveAndLeave} onStay={()=>blocker.reset()} onDiscard={()=>blocker.proceed()}/>} 
+    <main className={'document-page-shell workspace-with-sidebar de-shell vd-sidebar-theme '+(navExpanded?'de-nav-expanded':'vd-collapsed')}>{blocker.state==='blocked'&&<UnsavedChangesDialog busy={editorBusy&&!isFormatting&&!isContinuingLegalDraft} saveDisabled={isNewDocument||isFormatting||isContinuingLegalDraft||voiceActive} onSave={saveAndLeave} onStay={()=>blocker.reset()} onDiscard={()=>{const job=documentFormattingJobs.get(jobKey);if(job){job.discarded=true;documentFormattingJobs.delete(jobKey)}blocker.proceed()}}/>} 
       <WorkspaceSidebar dashboard/>
 
       <section className="document-page-content">
