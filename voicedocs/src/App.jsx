@@ -85,10 +85,10 @@ const router = createBrowserRouter(createRoutesFromElements(
 ))
 
 function App() {
-  // The recovery window has a name assigned by the initiating workspace.
+  // The backend redirects recovery requests to a dedicated completion path.
   // Do not mount auth or Drive page effects in this callback window.
   const result = new URLSearchParams(window.location.search).get('google_drive')
-  if (window.name === 'docsbee-drive-reauth' && ['connected', 'error'].includes(result)) {
+  if (window.location.pathname === '/drive/reauth-complete' && ['connected', 'error'].includes(result)) {
     return <main role="status" style={{padding:32}}>{result === 'connected' ? 'Google Drive connected. Return to your DocsBee workspace.' : 'Google Drive authorization failed. Return to DocsBee and try again.'}</main>
   }
   return <RouterProvider router={router} />
