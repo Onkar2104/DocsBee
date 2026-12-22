@@ -114,18 +114,18 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
   const dirty=editable&&snapshot!==baseline
   useEffect(()=>{
     onDirtyChange(dirty)
-    onBusyChange(busy||dictating)
+    onBusyChange((busy&&!formatting)||dictating)
     return ()=>{onDirtyChange(false);onBusyChange(false)}
-  },[dirty,busy,dictating,onDirtyChange,onBusyChange])
+  },[dirty,busy,formatting,dictating,onDirtyChange,onBusyChange])
   useEffect(()=>{
     if(!dirty&&!busy&&!dictating)return
     const warn=event=>{event.preventDefault();event.returnValue=''}
-    const backGuard = event => event.preventDefault()
+    const backGuard = event => {if(dirty||(busy&&!formatting)||dictating)event.preventDefault()}
     window.addEventListener('docsbee:page-back', backGuard)
     window.addEventListener('beforeunload', warn)
-    return ()=>window.removeEventListener('beforeunload',warn)
+    return ()=>{window.removeEventListener('beforeunload',warn);window.removeEventListener('docsbee:page-back',backGuard)}
   },[dirty,busy,dictating,formatting])
-  const blocker=useBlocker(({currentLocation,nextLocation})=>editable&&(dirty||busy||dictating)&&(currentLocation.pathname!==nextLocation.pathname||currentLocation.search!==nextLocation.search))
+  const blocker=useBlocker(({currentLocation,nextLocation})=>editable&&(dirty||(busy&&!formatting)||dictating)&&(currentLocation.pathname!==nextLocation.pathname||currentLocation.search!==nextLocation.search))
   const pending=useRef(false)
   const editorRef=useRef(null)
   function insertTranscript(text){
@@ -152,15 +152,15 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
       const result=await formatTemplateWorkspace(template.id,content)
       if(!result.formatted_content_html)throw new Error('No formatted content returned.')
       job.status='completed';job.formatted=result.formatted_content_html
-      if(mounted.current){setVerifiedContent(null);setRequiresVerification(true);setFormatted(job.formatted);setFormattedFrom(content);setActiveVariant('formatted')}
-      emit('notification',{type:'success',title:'Template formatting completed',message:'Return to the template to review and save the formatted version.',category:'general',templateId:template.id})
+      if(mounted.current&&!job.discarded){setVerifiedContent(null);setRequiresVerification(true);setFormatted(job.formatted);setFormattedFrom(content);setActiveVariant('formatted')}
+      if(!job.discarded)emit('notification',{type:'success',title:'Template formatting completed',message:'Return to the template to review and save the formatted version.',category:'general',templateId:template.id})
     }catch(err){
       job.status='failed';job.error=getApiErrorMessage(err)
       if(mounted.current)setError(job.error)
       emit('notification',{type:'error',title:'Template formatting failed',message:'Return to the template to retry.',templateId:template.id})
     }finally{
       emit('activity-finished',{id})
-      if(mounted.current){templateFormattingJobs.delete(jobKey);pending.current=false;setBusy(false);setFormatting(false)}
+      if(mounted.current){if(templateFormattingJobs.get(jobKey)===job)templateFormattingJobs.delete(jobKey);pending.current=false;setBusy(false);setFormatting(false)}
     }
   }
   useEffect(()=>{
@@ -211,7 +211,7 @@ function CustomWorkspace({template,version,editable,refresh,onDirtyChange,onBusy
     return()=>observer?.disconnect()
   },[])
   return <div ref={workspaceRef} className="document-editor-card legal-word-workspace vt-custom-editor vt-editor-main">
-    {blocker.state==='blocked'&&<UnsavedChangesDialog kind="template" busy={busy} saveDisabled={dictating} onSave={async()=>{if(await save())blocker.proceed()}} onStay={()=>blocker.reset()} onDiscard={()=>blocker.proceed()}/>} 
+    {blocker.state==='blocked'&&<UnsavedChangesDialog kind="template" busy={busy&&!formatting} saveDisabled={dictating||formatting} onSave={async()=>{if(await save())blocker.proceed()}} onStay={()=>blocker.reset()} onDiscard={()=>{const job=templateFormattingJobs.get(jobKey);if(job){job.discarded=true;templateFormattingJobs.delete(jobKey)}blocker.proceed()}}/>} 
     <div ref={toolbarRef} className="editor-toolbar">
       <div><h3>{editable?'Template editor':'Document preview'}</h3><span className="vt-editor-caption">{!editable&&<Lock size={13}/>} {template.status==='archived'?'Archived':version.activated_at?'Active':version.published_at?'Published':'Draft'}{dirty?' · Unsaved changes':''}{!editable?' · Read-only version':''}</span></div>
       <div className="document-toolbar-actions">
