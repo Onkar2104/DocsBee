@@ -137,3 +137,6 @@
 .vc-workspace .vp-profile .vp-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:15px 0 0;color:var(--vp-muted);font-size:12px}
 .vc-workspace .vp-profile .vp-pagination>.cm-pager{margin:0;padding:0;justify-content:flex-end}
 @media(max-width:480px){.vc-workspace .vp-profile .vp-pagination{justify-content:center}.vc-workspace .vp-profile .vp-pagination>.cm-pager{justify-content:center}.vc-workspace .vp-profile .vp-off-label{font-size:11px}}
+
+.vc-workspace .vp-profile .vp-case-filters .vp-search{flex:0 1 360px;max-width:100%}
+@media(max-width:480px){.vc-workspace .vp-profile .vp-case-filters .vp-search{flex:1 1 100%}}
