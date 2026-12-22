@@ -141,6 +141,6 @@
 .vc-workspace .vp-profile .vp-case-filters .vp-search{flex:0 1 360px;max-width:100%}
 @media(max-width:480px){.vc-workspace .vp-profile .vp-case-filters .vp-search{flex:1 1 100%}}
 
-.vc-workspace .vp-profile .vp-case-filters{justify-content:flex-start}
+.vc-workspace .vp-profile .vp-case-filters{justify-content:flex-end}
 .vc-workspace .vp-profile .vp-case-filters select{flex:0 0 auto;width:auto;margin-inline:0}
 .vc-workspace .vp-profile .vp-case-filters .vp-search{margin-inline:0}
