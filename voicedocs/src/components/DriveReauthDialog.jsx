@@ -34,7 +34,7 @@ export default function DriveReauthDialog() {
       }
       try {
         const url = new URL(child.location.href)
-        if (url.origin !== window.location.origin) return
+        if (url.origin !== window.location.origin || url.pathname !== '/drive/reauth-complete') return
         const result = url.searchParams.get('google_drive')
         if (!result) return
         popup.current = null
@@ -61,7 +61,7 @@ export default function DriveReauthDialog() {
     dialog.current?.close()
   }
   async function reconnect() {
-    const child = window.open('about:blank', 'docsbee-drive-reauth', 'popup,width=520,height=720')
+    const child = window.open('about:blank', '_blank', 'popup,width=520,height=720')
     if (!child) {
       setError('Allow popups for DocsBee and try again.')
       return
@@ -70,7 +70,7 @@ export default function DriveReauthDialog() {
     setBusy(true)
     setError('')
     try {
-      const result = await connectGoogleDrive()
+      const result = await connectGoogleDrive({ recovery: true })
       if (popup.current !== child || child.closed) return
       const url = new URL(result.authorization_url)
       if (url.origin !== 'https://accounts.google.com') throw new Error('Unexpected authorization URL')
