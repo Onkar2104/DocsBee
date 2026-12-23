@@ -26,7 +26,26 @@ export default function ChargeForm({mode,clientId,caseId,admin,archived,revision
    const name=await post('/payments/expense-categories',{name:categoryName.trim()})
    setCategories(old=>[...new Set([...(old||[]),name])].sort((a,b)=>a.localeCompare(b)))
    setCategory(name);setCategoryName('');setAddingCategory(false)
-  }catch(e){setCategoryError(getApiErrorMessage(e))}finally{setCategoryBusy(false)}
+   try {
+    const fresh=await get('/payments/expense-categories')
+    setCategories([...new Set([...fresh,name])].sort((a,b)=>a.localeCompare(b)))
+   } catch {
+    // The confirmed category remains selectable if refreshing fails.
+   }
+  }catch(e){
+   if(e.response?.status===409){
+    try{
+     const fresh=await get('/payments/expense-categories')
+     const normalize=value=>value.trim().replace(/\s+/g,' ').toLowerCase()
+     const existing=fresh.find(value=>normalize(value)===normalize(categoryName))
+     setCategories(fresh)
+     if(existing){setCategory(existing);setCategoryName('');setAddingCategory(false);return}
+    }catch{
+     // Preserve the original creation error if recovery fails.
+    }
+   }
+   setCategoryError(getApiErrorMessage(e))
+  }finally{setCategoryBusy(false)}
  }
  const [chargesRaised,setChargesRaised]=useState('client')
  const [credit,setCredit]=useState(null),[applyCredit,setApplyCredit]=useState(true)
