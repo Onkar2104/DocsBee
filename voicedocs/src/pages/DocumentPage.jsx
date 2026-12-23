@@ -67,6 +67,8 @@ function DocumentWorkspace() {
   })
   const [document, setDocument] = useState(null)
   const [title, setTitle] = useState('')
+  const [titleError, setTitleError] = useState(false)
+  const titleInputRef = useRef(null)
   const [content, setContent] = useState('')
   const [formattedContent, setFormattedContent] = useState('')
   const [verifiedContent, setVerifiedContent] = useState(null)
@@ -323,7 +325,12 @@ function DocumentWorkspace() {
       return
     }
     if (!title.trim()) {
-      setError('Document title cannot be empty.')
+      if (isNewDocument) {
+        setTitleError(true)
+        titleInputRef.current?.focus()
+      } else {
+        setError('Document title cannot be empty.')
+      }
       return
     }
     if (!legalSelectionIsValid) {
@@ -804,7 +811,7 @@ function DocumentWorkspace() {
               <button className="icon-button de-nav-toggle" type="button" onClick={()=>setNavExpanded(v=>!v)} aria-expanded={navExpanded} aria-label={navExpanded?'Collapse sidebar':'Expand sidebar'}><PanelLeft size={19}/></button>
               <PageBackButton fallback={document.case_id?`/cases/${document.case_id}`:"/documents"}/>
               <div className="de-title">
-                {canEdit?<form id="document-editor-form" onSubmit={handleSave}><input id="edit-document-title" aria-label="Document title (required)" value={title} onChange={event=>setTitle(event.target.value)} maxLength={255} required placeholder="Enter document title" disabled={editorBusy}/></form>:<h1>{document.title}</h1>}
+                {canEdit?<form id="document-editor-form" onSubmit={handleSave} noValidate={isNewDocument}><input ref={titleInputRef} id="edit-document-title" aria-label="Document title (required)" aria-invalid={titleError} aria-describedby={titleError?"document-title-error":undefined} value={title} onChange={event=>{setTitle(event.target.value);if(event.target.value.trim())setTitleError(false)}} maxLength={255} required placeholder="Enter document title" disabled={editorBusy} style={titleError?{borderColor:"#dc2626",outline:"1px solid #dc2626"}:undefined}/>{titleError&&<p id="document-title-error" role="alert" style={{color:"#dc2626",fontSize:12,margin:"4px 0 0"}}>Document title is required.</p>}</form>:<h1>{document.title}</h1>}
                 <div className="de-save-state" role="status">{!canEdit?<><FileText size={13}/> View only</>:isSaving?<><LoaderCircle className="app-loading-spinner" size={13}/> Saving…</>:dirty?<><Clock3 size={13}/> {isNewDocument?'Not yet created':'Unsaved changes'}</>:<><CheckCircle size={13}/> Saved</>}<span>· {document.is_primary_case_document?'Primary case document · Protected':isTemplateDocument?'Template document':'Document'}</span></div>
               </div>
             </div>
@@ -816,7 +823,7 @@ function DocumentWorkspace() {
                 <button className="de-action de-format" type="button" onClick={handleFormatDocument} disabled={editorBusy||voiceActive||!title.trim()||!content.trim()||!legalSelectionIsValid}><Sparkles size={17}/>{isTemplateDocument?'Improve document':formattingMode==='legal'?'Draft legal document':'Format document'}</button>
               )}
               {canEdit && (
-                <button className="de-action de-save" type="submit" form="document-editor-form" disabled={editorBusy||voiceActive||!title.trim()||!legalSelectionIsValid||(activeTab==='formatted'&&(!isFormattedContentDirty))}><Save size={17}/>{isSaving?'Saving…':isNewDocument?'Create document':activeTab==='formatted'?'Save formatted document':'Save document'}</button>
+                <button className="de-action de-save" type="submit" form="document-editor-form" disabled={editorBusy||voiceActive||(!isNewDocument&&!title.trim())||(!legalSelectionIsValid&&(!isNewDocument||Boolean(title.trim())))||(activeTab==='formatted'&&(!isFormattedContentDirty))}><Save size={17}/>{isSaving?'Saving…':isNewDocument?'Create document':activeTab==='formatted'?'Save formatted document':'Save document'}</button>
               )}
               <div className="document-download-wrap">
                 <button
