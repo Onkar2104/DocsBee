@@ -1,0 +1,4 @@
+.reminder-info { position: relative; display: inline-flex; vertical-align: middle; margin-inline-start: 4px; }
+.reminder-info .reminder-info-trigger { display: inline-flex; align-items: center; justify-content: center; padding: 2px; border: 0; background: transparent; color: inherit; cursor: help; }
+.reminder-info-tooltip { display: none; position: absolute; bottom: calc(100% + 6px); left: 0; width: 240px; max-width: 65vw; padding: 10px 12px; border-radius: 8px; background: #243047; color: #fff; font-size: 12px; font-weight: 400; line-height: 1.5; z-index: 20; box-shadow: 0 4px 12px #0002; }
+.reminder-info:hover .reminder-info-tooltip, .reminder-info:focus-within .reminder-info-tooltip { display: block; }
