@@ -410,7 +410,7 @@ export default function VoiceDictation({ onTranscript, onLiveTranscript, onActiv
 
 
 
-  const indicator = isRecording && <button ref={indicatorRef} type="button" className={`voice-reactive-mic${indicatorTarget ? ' voice-viewport-mic' : ''}${muted ? ' is-muted' : ''}`} onMouseDown={event => event.preventDefault()} onClick={event => { event.stopPropagation(); toggleMute() }} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}><span className="voice-reactive-wave" aria-hidden="true" /><span className="voice-reactive-wave" aria-hidden="true" />{muted ? <MicOff size={28} aria-hidden="true" /> : <Mic size={28} aria-hidden="true" />}</button>
+  const indicator = isRecording && <button ref={indicatorRef} type="button" className={`voice-reactive-mic${indicatorTarget ? ' voice-viewport-mic' : ''}${muted ? ' is-muted' : ''}`} onMouseDown={event => event.preventDefault()} onClick={event => { event.stopPropagation(); toggleMute() }} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'} aria-pressed={muted}><span className="voice-reactive-wave" aria-hidden="true" /><span className="voice-reactive-wave" aria-hidden="true" />{muted ? <MicOff size={28} aria-hidden="true" /> : <Mic size={28} aria-hidden="true" />}<span className="voice-mic-status" aria-hidden="true">{muted ? 'Muted' : 'Unmuted'}</span></button>
 
   return (
     <section className="voice-dictation" aria-label="Voice to text">
