@@ -41,7 +41,7 @@ export default function ReceiptActions({transaction,disabled=false}){
    const {data:issued}=await api.post('/payments/transactions/'+transaction.id+'/receipt')
    setReceipt(issued)
    if(mode==='email'){
-    setConfirmed(false);setResend(false);setNotice('')
+    setNotice('')
     await loadHistory(issued.id);setDetails(null)
    }else if(mode==='view'){
     const {data}=await api.get('/payments/receipts/'+issued.id+'/download',{responseType:'blob'})
