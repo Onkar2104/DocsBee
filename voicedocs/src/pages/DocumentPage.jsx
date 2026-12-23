@@ -818,11 +818,6 @@ function DocumentWorkspace() {
               {canEdit && (
                 <button className="de-action de-save" type="submit" form="document-editor-form" disabled={editorBusy||voiceActive||!title.trim()||!legalSelectionIsValid||(activeTab==='formatted'&&(!isFormattedContentDirty))}><Save size={17}/>{isSaving?'Saving…':isNewDocument?'Create document':activeTab==='formatted'?'Save formatted document':'Save document'}</button>
               )}
-              {!isNewDocument && canManage && getStorageStatus(document)!=='expired' && (needsBackup(document) || document.audio_backup_status === 'not_backed_up') && (
-                <button className="icon-button" type="button" onClick={handleBackup} disabled={editorBusy||voiceActive||dirty} title={dirty?'Save changes before backing up':isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'} aria-label={isBackingUp ? 'Backing up to Google Drive' : 'Back up to Google Drive'}>
-                  <Save size={17} />
-                </button>
-              )}
               <div className="document-download-wrap">
                 <button
                   className="secondary-button document-download-button"
