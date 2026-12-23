@@ -33,10 +33,21 @@ export function getApiErrorReference(error) {
 // Match known non-persisting AI operations, not every POST request.
 function aiOperation(error) {
   const path = String(error?.config?.url || '').split(/[?#]/)[0]
+  if (/\/clients\/[^/]+\/cases\/draft-format\/?$/.test(path)) return 'draft'
   if (/\/templates\/[^/]+\/format\/?$/.test(path)) return 'template'
   if (/\/documents\/[^/]+\/format\/?$/.test(path)) return 'document'
   if (/\/(template-prepare|supporting-documents\/prepare)\/?$/.test(path)) return 'fields'
   return ''
+}
+
+function quotaRetryMessage(error) {
+  const headers = error?.response?.headers
+  const value = typeof headers?.get === 'function' ? headers.get('retry-after') : headers?.['retry-after'] ?? headers?.['Retry-After']
+  if (typeof value !== 'string' || !/^[1-9][0-9]{0,9}$/.test(value)) return ''
+  const seconds = Number(value)
+  return seconds < 60
+    ? ` Wait at least ${seconds} second${seconds === 1 ? '' : 's'} before retrying.`
+    : ` Wait at least ${Math.ceil(seconds / 60)} minute${seconds === 60 ? '' : 's'} before retrying.`
 }
 
 function withReference(message, error, includeReference) {
@@ -75,7 +86,7 @@ function validationMessage(issue) {
   return 'Check ' + label.toLowerCase() + '.'
 }
 
-export function getApiErrorMessage(error, { fallback = generic, auth = false, includeReference = false } = {}) {
+export function getApiErrorMessage(error, { fallback = generic, auth = false, includeReference = false, draftPreserved = false } = {}) {
   const status = Number(error?.response?.status)
   const data = error?.response?.data
   const detail = data?.detail
@@ -86,6 +97,13 @@ export function getApiErrorMessage(error, { fallback = generic, auth = false, in
   const unavailable = auth ? 'The account service is temporarily unavailable.' : operation ? 'AI is temporarily unavailable.' : 'Something went wrong.'
   const aiFailure = operation === 'fields' ? 'Could not identify template fields.' : operation ? 'Could not format your ' + operation + '.' : ''
   const friendly = message => withReference((aiFailure ? aiFailure + ' ' : '') + message, error, includeReference)
+
+  if (operation && status === 429 && data?.code === 'AI_QUOTA_EXHAUSTED') {
+    const message = operation === 'draft' && draftPreserved
+      ? 'AI formatting is temporarily unavailable due to high usage. Your draft is still available. You can continue editing or try formatting again later.'
+      : 'AI is temporarily unavailable due to high usage. Please try again later.'
+    return withReference(message + quotaRetryMessage(error), error, includeReference)
+  }
 
   if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT' || status === 408 || status === 504) {
     return friendly((auth ? 'The account service took too long to respond.' : 'The request took too long to complete.') + retry)

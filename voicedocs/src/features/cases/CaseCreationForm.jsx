@@ -14,6 +14,7 @@ import { post, notify } from '../clients/clientsApi'
 import { fetchLegalDocumentCatalog } from '../documents/documentsApi'
 import { fetchUserPreferences } from '../current-user/preferencesApi'
 import { createCaseWithTemplate, formatCaseDraft } from '../templates/templatesApi'
+import { runCaseDraftFormatting } from './caseDraftFormatting'
 import { useBlocker } from 'react-router-dom'
 import AIContentWarning from '../../components/formatting/AIContentWarning'
 import VoiceDictation from '../../components/VoiceDictation'
@@ -51,6 +52,7 @@ export default function CaseCreationForm({user,close,saved,initialClient=null,fu
  const [documentOption,setDocumentOption]=useState('none')
  const [formattedDraft,setFormattedDraft]=useState(''),[verifiedDraft,setVerifiedDraft]=useState(''),[draftTab,setDraftTab]=useState('original'),[formattingDraft,setFormattingDraft]=useState(false)
  const formattingPending=useRef(false),allowNavigation=useRef(false)
+ const draftSource=useRef('')
  const [draftTitle,setDraftTitle]=useState(null),[draftContent,setDraftContent]=useState('')
  const [templateListOpen,setTemplateListOpen]=useState(false)
  const templateRequest=useRef(0)
@@ -82,8 +84,8 @@ export default function CaseCreationForm({user,close,saved,initialClient=null,fu
  const draftVerified=!formattedDraft||(verifiedDraft===formattedDraft&&formattedDraft.length<=300000&&hasDraftText(formattedDraft))
  const draftDirty=Boolean(draftTitle||hasDraftText(draftContent)||formattedDraft)
  const draftLocked=busy||formattingDraft||voiceActive
- function clearDraft(){setDraftTitle(null);setDraftContent('');setFormattedDraft('');setVerifiedDraft('');setDraftTab('original')}
- function changeDraftContent(html){setDraftContent(html);setFormattedDraft('');setVerifiedDraft('')}
+ function clearDraft(){draftSource.current='';setDraftTitle(null);setDraftContent('');setFormattedDraft('');setVerifiedDraft('');setDraftTab('original')}
+ function changeDraftContent(html){draftSource.current=html;setDraftContent(html);setFormattedDraft('');setVerifiedDraft('')}
  function chooseDocumentOption(option){
    if(documentOption===option)return
    if(documentOption==='draft'&&draftDirty&&!window.confirm('Discard the unsaved case draft and switch document options?'))return
@@ -91,15 +93,14 @@ export default function CaseCreationForm({user,close,saved,initialClient=null,fu
    openTemplateList(false);setDocumentOption(option);setError('')
  }
  async function formatDraft(){
-   if(!draftValid||formattingPending.current||draftLocked)return
+   if(!draftValid||formattingPending.current||pending.current||draftLocked)return
    if(!window.confirm('Format this draft using AI? Its text will be sent to the external AI processing service. Nothing will be saved yet.'))return
-   formattingPending.current=true;setFormattingDraft(true);setError('')
-   try{
-     const result=await formatCaseDraft(client.id,{title:draftName.trim(),content:draftContent})
-     if(!result.content_html||!hasDraftText(result.content_html))throw new Error('Empty formatting result')
-     setFormattedDraft(result.content_html);setVerifiedDraft('');setDraftTab('formatted')
-   }catch(err){setError(getApiErrorMessage(err))}
-   finally{formattingPending.current=false;setFormattingDraft(false)}
+   await runCaseDraftFormatting({
+     pending:formattingPending,source:draftContent,getCurrentSource:()=>draftSource.current,
+     request:()=>formatCaseDraft(client.id,{title:draftName.trim(),content:draftContent}),
+     hasText:hasDraftText,setFormatting:setFormattingDraft,setError,
+     applyFormatted:html=>{setFormattedDraft(html);setVerifiedDraft('');setDraftTab('formatted')},
+   })
  }
  function validateDraft(){
    if(!draftValid){setError('Enter a document title and content (up to 300,000 HTML characters).');return false}
