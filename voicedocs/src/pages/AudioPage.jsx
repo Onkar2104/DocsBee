@@ -20,7 +20,7 @@ function formatBytes(value) {
   return `${(value / (1024 ** index)).toFixed(index ? 1 : 0)} ${units[index]}`
 }
 
-function RecordingTranscript({ item }) {
+function RecordingTranscript({ item }) { 
   const [open, setOpen] = useState(false)
   const [remote, setRemote] = useState(null)
   const [loading, setLoading] = useState(false)

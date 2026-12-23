@@ -205,3 +205,21 @@
 
 /* Compact save action in case creation additional details. */
 .v5-extra-dialog > button.primary-button{display:block;width:auto;min-width:120px;max-width:100%;min-height:36px;height:36px;padding:0 16px;margin-left:auto;margin-right:0;box-sizing:border-box}
+
+.case-client-contact {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.case-client-contact > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.case-client-contact svg {
+  flex-shrink: 0;
+}
