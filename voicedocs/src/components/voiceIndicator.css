@@ -8,3 +8,5 @@
 @media print{.voice-reactive-mic{display:none!important}}
 
 .voice-reactive-mic.voice-viewport-mic{position:fixed!important;bottom:auto!important;right:auto!important;transform:translate(-50%,-100%);z-index:1000;pointer-events:auto;margin:0}
+
+.voice-reactive-mic .voice-mic-status{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:11px;font-weight:500;line-height:14px;white-space:nowrap;color:inherit;pointer-events:none}
