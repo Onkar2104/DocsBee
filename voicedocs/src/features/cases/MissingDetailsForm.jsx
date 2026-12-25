@@ -13,7 +13,7 @@ function RepeaterInput({field,value,change}){
     {item.field_type==='textarea'||item.field_type==='address'?<textarea value={row[item.key]??''} onChange={e=>update(index,item.key,e.target.value)}/>
     :item.field_type==='boolean'?<select value={row[item.key]==null?'':String(row[item.key])} onChange={e=>update(index,item.key,e.target.value===''?null:e.target.value==='true')}><option value="">Not provided</option><option value="true">Yes</option><option value="false">No</option></select>
     :item.field_type==='select'?<select value={row[item.key]??''} onChange={e=>update(index,item.key,e.target.value)}><option value="">Not provided</option>{item.options.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>
-    :<input type={item.field_type==='date'?'date':item.field_type==='integer'||item.field_type==='decimal'?'number':'text'} value={row[item.key]??''} onChange={e=>update(index,item.key,e.target.value)}/>}
+    :<input type={item.field_type==='date'?'date':item.field_type==='integer'||item.field_type==='decimal'?'number':'text'} step={item.field_type==='integer'?1:item.field_type==='decimal'?'any':undefined} value={row[item.key]??''} onChange={e=>update(index,item.key,e.target.value)}/>}
    </label>)}
    <button type="button" onClick={()=>remove(index)} disabled={rows.length<=field.min_items}>Remove</button>
   </fieldset>)}
