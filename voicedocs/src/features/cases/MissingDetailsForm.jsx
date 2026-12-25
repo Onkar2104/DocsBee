@@ -19,7 +19,7 @@ export default function MissingDetailsForm({schema,preview,details,caseValues,ca
  const fields=schema.fields.filter(f=>missing.has(f.key)||Object.hasOwn(details,f.key))
  const currentValues={...(preview.values||{}),...Object.fromEntries(Object.entries(caseValues||{}).map(([key,value])=>['case.'+key,value])),...activeDraft}
  const isEmpty=value=>value==null||value===''||(Array.isArray(value)&&value.length===0)
- const conditionMatches=rule=>{const value=currentValues[rule.field];if(rule.operator==='is_empty')return isEmpty(value);if(rule.operator==='is_not_empty')return !isEmpty(value);if(rule.operator==='equals')return value===rule.value;if(rule.operator==='not_equals')return value!==rule.value;return false}
+ const conditionMatches=rule=>{const value=currentValues[rule.field];if(rule.operator==='is_empty')return isEmpty(value);if(rule.operator==='is_not_empty')return !isEmpty(value);const equal=typeof value==='boolean'?value===rule.value:String(value)===String(rule.value);if(rule.operator==='equals')return equal;if(rule.operator==='not_equals')return !equal;return false}
  const isRequired=f=>Boolean(f.required||(f.required_when||[]).some(conditionMatches))
  const editable=f=>!f.sensitive&&(f.key.startsWith('details.')||caseKeys.has(f.key)||(canUpdateClient&&profileKeys.has(f.key)))
  function apply(){
