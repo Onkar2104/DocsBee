@@ -9,8 +9,26 @@ import CaseTemplatePreview from './CaseTemplatePreview'
 function DetailInput({field,value,change}){
  if(field.field_type==='boolean')return <select value={value==null?'':String(value)} onChange={e=>change(e.target.value===''?null:e.target.value==='true')}><option value="">Not provided</option><option value="true">Yes</option><option value="false">No</option></select>
  if(field.field_type==='select')return <select value={value??''} onChange={e=>change(e.target.value)}><option value="">Not provided</option>{field.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
+ if(field.field_type==='multiselect')return <select multiple value={Array.isArray(value)?value:[]} onChange={e=>change(Array.from(e.target.selectedOptions,o=>o.value))}>{field.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
  if(['textarea','address'].includes(field.field_type))return <textarea value={value??''} maxLength={field.field_type==='textarea'?20000:2000} onChange={e=>change(e.target.value)}/>
  return <input value={value??''} type={field.field_type==='date'?'date':field.field_type==='integer'?'number':'text'} step={field.field_type==='integer'?1:undefined} maxLength={2000} onChange={e=>change(field.field_type==='integer'?(e.target.value===''?null:Number(e.target.value)):e.target.value)}/>
+}
+
+function conditionMatches(condition,values){
+ const value=values[condition.field]
+ if(condition.operator==='is_empty')return value==null||value===''||(Array.isArray(value)&&value.length===0)
+ if(condition.operator==='is_not_empty')return !(value==null||value===''||(Array.isArray(value)&&value.length===0))
+ if(condition.operator==='equals')return value===condition.value
+ if(condition.operator==='not_equals')return value!==condition.value
+ return false
+}
+
+function displayFieldValue(field,value){
+ if(value==null||value==='')return 'Not provided — update source record'
+ if(field.field_type==='boolean')return value?'Yes':'No'
+ if(field.field_type==='select')return field.options.find(o=>o.value===value)?.label??String(value)
+ if(field.field_type==='multiselect')return Array.isArray(value)?value.map(v=>field.options.find(o=>o.value===v)?.label??v).join(', '):String(value)
+ return String(value)
 }
 
 export default function CaseDocumentCreator({item,close}){
@@ -58,7 +76,7 @@ export default function CaseDocumentCreator({item,close}){
  <label>Search templates<input value={search} maxLength={255} onChange={e=>{setSearch(e.target.value);setPage(1);resetSelection()}}/></label>
  {!current?<Loading/>:current.error?<p role="alert">{current.error} <button type="button" onClick={()=>retry(v=>v+1)}>Retry</button></p>:<><label>Supporting template<select value={template?.id||''} onChange={e=>{const t=current.data.items.find(x=>x.id===e.target.value);resetSelection();setTemplate(t||null);if(t)setTitle(t.name)}}><option value="">Select template</option>{current.data.items.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>{!current.data.items.length&&<p>No published supporting templates for this language.</p>}<Pager page={page} pagination={current.data.pagination} change={v=>{setPage(v);resetSelection()}}/></>}
  {template&&(!available?<Loading/>:available.error?<p role="alert">{available.error} <button type="button" onClick={()=>retry(v=>v+1)}>Retry</button></p>:<><label>Approved version<select value={version?.id||''} onChange={e=>{setVersion(available.data.items.find(v=>v.id===e.target.value)||null);setValues({});setResult(null)}}><option value="">Select version</option>{available.data.items.map(v=><option key={v.id} value={v.id}>Version {v.version_number}</option>)}</select></label><Pager page={versionPage} pagination={available.data.pagination} change={v=>{setVersionPage(v);setVersion(null);setValues({})}}/></>)}
- {version&&<><h3>Document information</h3>{preview.status==='ready'&&<CompletionProgress data={preview.data}/>}{preview.status==='loading'&&preview.preparing&&<p role="status">Identifying template fields…</p>}{(preview.status==='ready'?(preview.data.field_schema??version.field_schema):version.field_schema)?.fields?.filter(f=>!f.sensitive).map(f=>{const editable=f.key.startsWith('details.')&&(Object.hasOwn(values,f.key)||missing.has(f.key));return <div key={f.key} className={f.required&&missing.has(f.key)?'legal-required-field':undefined}><label>{f.label}{f.required?' *':''}{editable?<DetailInput field={f} value={values[f.key]} change={v=>setValues(old=>({...old,[f.key]:v}))}/>:<span> {preview.status==='ready'?String(preview.data.values[f.key]??'Not provided — update source record'):'Loading information…'}</span>}</label></div>})}</>}
+ {version&&<><h3>Document information</h3>{preview.status==='ready'&&<CompletionProgress data={preview.data}/>}{preview.status==='loading'&&preview.preparing&&<p role="status">Identifying template fields…</p>}{(preview.status==='ready'?(preview.data.field_schema??version.field_schema):version.field_schema)?.fields?.filter(f=>!f.sensitive).map(f=>{const currentValues={...(preview.status==='ready'?preview.data.values:{}),...values};const conditionRequired=(f.required_when||[]).some(rule=>conditionMatches(rule,currentValues));const required=f.required||conditionRequired;const editable=f.key.startsWith('details.')&&(Object.hasOwn(values,f.key)||missing.has(f.key));return <div key={f.key} className={required&&missing.has(f.key)?'legal-required-field':undefined}><label>{f.label}{required?' *':''}{editable?<DetailInput field={f} value={values[f.key]??(preview.status==='ready'?preview.data.values[f.key]:undefined)} change={v=>setValues(old=>({...old,[f.key]:v}))}/>:<span> {preview.status==='ready'?displayFieldValue(f,preview.data.values[f.key]):'Loading information…'}</span>}</label></div>})}</>}
  </>}
  {error&&<p role="alert">{error}</p>}
  {busy&&<Loading/>}
