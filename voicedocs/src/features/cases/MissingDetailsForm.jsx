@@ -48,12 +48,16 @@ export default function MissingDetailsForm({schema,preview,details,caseValues,ca
      if(!Object.hasOwn(activeDraft,f.key))continue
      const v=activeDraft[f.key]
      if(f.field_type==='integer'&&v!=null&&!Number.isSafeInteger(v)){setError('Enter a valid integer for '+f.label);return}
-     if(f.field_type==='repeater'&&Array.isArray(v)){
-       if(v.length<f.min_items||v.length>f.max_items){setError('Check the number of entries for '+f.label);return}
-       for(let index=0;index<v.length;index++)for(const item of f.item_fields){
-         const itemValue=v[index][item.key]
+     if(f.field_type==='repeater'){
+       const rows=Array.isArray(v)?v:[]
+       if(rows.length<f.min_items||rows.length>f.max_items){setError('Check the number of entries for '+f.label);return}
+       for(let index=0;index<rows.length;index++)for(const item of f.item_fields){
+         const itemValue=rows[index][item.key]
          if(item.required&&(itemValue==null||itemValue==='')){setError(item.label+' is required in '+f.label+' entry '+(index+1));return}
        }
+       if(rows.length)next[f.key]=rows
+       else delete next[f.key]
+       continue
      }
      if(f.field_type==='decimal'&&v!=null&&v!==''&&!/^-?\d+(\.\d{1,6})?$/.test(String(v))){setError('Enter a valid decimal for '+f.label);return}
      if(f.key.startsWith('case.'))caseUpdates[f.key.slice(5)]=v??''
