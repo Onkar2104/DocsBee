@@ -18,8 +18,9 @@ function conditionMatches(condition,values){
  const value=values[condition.field]
  if(condition.operator==='is_empty')return value==null||value===''||(Array.isArray(value)&&value.length===0)
  if(condition.operator==='is_not_empty')return !(value==null||value===''||(Array.isArray(value)&&value.length===0))
- if(condition.operator==='equals')return value===condition.value
- if(condition.operator==='not_equals')return value!==condition.value
+ const equal=typeof value==='boolean'?value===condition.value:String(value)===String(condition.value)
+ if(condition.operator==='equals')return equal
+ if(condition.operator==='not_equals')return !equal
  return false
 }
 
