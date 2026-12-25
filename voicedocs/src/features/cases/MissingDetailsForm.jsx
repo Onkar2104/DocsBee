@@ -2,7 +2,27 @@ import { useState } from 'react'
 
 const profileKeys=new Set(['client.address','client.date_of_birth','client.occupation'])
 const caseKeys=new Set(['case.case_title','case.case_number','case.court_name','case.filing_date','case.next_hearing_date'])
+function RepeaterInput({field,value,change}){
+ const rows=Array.isArray(value)?value:[]
+ const add=()=>{if(rows.length>=field.max_items)return;change([...rows,Object.fromEntries(field.item_fields.map(item=>[item.key,'']))])}
+ const update=(index,key,next)=>change(rows.map((row,i)=>i===index?{...row,[key]:next}:row))
+ const remove=index=>change(rows.filter((_,i)=>i!==index))
+ return <div className="legal-repeater-field">
+  {rows.map((row,index)=><fieldset key={index}><legend>{field.label} #{index+1}</legend>
+   {field.item_fields.map(item=><label key={item.key}>{item.label}{item.required?' *':''}
+    {item.field_type==='textarea'||item.field_type==='address'?<textarea value={row[item.key]??''} onChange={e=>update(index,item.key,e.target.value)}/>
+    :item.field_type==='boolean'?<select value={row[item.key]==null?'':String(row[item.key])} onChange={e=>update(index,item.key,e.target.value===''?null:e.target.value==='true')}><option value="">Not provided</option><option value="true">Yes</option><option value="false">No</option></select>
+    :item.field_type==='select'?<select value={row[item.key]??''} onChange={e=>update(index,item.key,e.target.value)}><option value="">Not provided</option>{item.options.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>
+    :<input type={item.field_type==='date'?'date':item.field_type==='integer'||item.field_type==='decimal'?'number':'text'} value={row[item.key]??''} onChange={e=>update(index,item.key,e.target.value)}/>}
+   </label>)}
+   <button type="button" onClick={()=>remove(index)} disabled={rows.length<=field.min_items}>Remove</button>
+  </fieldset>)}
+  <button type="button" onClick={add} disabled={rows.length>=field.max_items}>Add {field.label}</button>
+  <small>{rows.length} of {field.max_items} entries (minimum {field.min_items})</small>
+ </div>
+}
 function FieldInput({field,value,change}){
+ if(field.field_type==='repeater')return <RepeaterInput field={field} value={value} change={change}/>
  const common={value:value??'',onChange:e=>change(e.target.value)}
  if(field.field_type==='boolean')return <select value={value==null?'':String(value)} onChange={e=>change(e.target.value===''?null:e.target.value==='true')}><option value="">Not provided</option><option value="true">Yes</option><option value="false">No</option></select>
  if(field.field_type==='select')return <select {...common}><option value="">Not provided</option>{field.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
@@ -28,9 +48,16 @@ export default function MissingDetailsForm({schema,preview,details,caseValues,ca
      if(!Object.hasOwn(activeDraft,f.key))continue
      const v=activeDraft[f.key]
      if(f.field_type==='integer'&&v!=null&&!Number.isSafeInteger(v)){setError('Enter a valid integer for '+f.label);return}
+     if(f.field_type==='repeater'&&Array.isArray(v)){
+       if(v.length<f.min_items||v.length>f.max_items){setError('Check the number of entries for '+f.label);return}
+       for(let index=0;index<v.length;index++)for(const item of f.item_fields){
+         const itemValue=v[index][item.key]
+         if(item.required&&(itemValue==null||itemValue==='')){setError(item.label+' is required in '+f.label+' entry '+(index+1));return}
+       }
+     }
      if(f.field_type==='decimal'&&v!=null&&v!==''&&!/^-?\d+(\.\d{1,6})?$/.test(String(v))){setError('Enter a valid decimal for '+f.label);return}
      if(f.key.startsWith('case.'))caseUpdates[f.key.slice(5)]=v??''
-     else if(v==null||v===''||(Array.isArray(v)&&v.length===0))delete next[f.key]
+     else if(v==null||v===''||(Array.isArray(v)&&v.length===0&&f.field_type!=='repeater'))delete next[f.key]
      else next[f.key]=v
    }
    onApply(next,caseUpdates);setDraft(null);setError('')
