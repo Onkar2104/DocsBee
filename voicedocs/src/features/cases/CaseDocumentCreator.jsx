@@ -6,7 +6,27 @@ import { getApiErrorMessage } from '../../lib/api'
 import { fetchSupportingTemplates, fetchTemplateVersions, prepareSupportingTemplate, previewSupportingDocument, createSupportingDocument, createBlankCaseDocument } from '../templates/templatesApi'
 import CaseTemplatePreview from './CaseTemplatePreview'
 
+function RepeaterInput({field,value,change}){
+ const rows=Array.isArray(value)?value:[]
+ const update=(index,key,next)=>change(rows.map((row,i)=>i===index?{...row,[key]:next}:row))
+ const add=()=>{if(rows.length<field.max_items)change([...rows,Object.fromEntries(field.item_fields.map(item=>[item.key,'']))])}
+ const remove=index=>change(rows.filter((_,i)=>i!==index))
+ return <div className="legal-repeater-field">
+  {rows.map((row,index)=><fieldset key={index}><legend>{field.label} #{index+1}</legend>
+   {field.item_fields.map(item=><label key={item.key}>{item.label}{item.required?' *':''}
+    {item.field_type==='textarea'||item.field_type==='address'?<textarea value={row[item.key]??''} onChange={e=>update(index,item.key,e.target.value)}/>
+    :item.field_type==='boolean'?<select value={row[item.key]==null?'':String(row[item.key])} onChange={e=>update(index,item.key,e.target.value===''?null:e.target.value==='true')}><option value="">Not provided</option><option value="true">Yes</option><option value="false">No</option></select>
+    :item.field_type==='select'?<select value={row[item.key]??''} onChange={e=>update(index,item.key,e.target.value)}><option value="">Not provided</option>{item.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
+    :<input type={item.field_type==='date'?'date':item.field_type==='integer'||item.field_type==='decimal'?'number':'text'} value={row[item.key]??''} onChange={e=>update(index,item.key,e.target.value)}/>}
+   </label>)}
+   <button type="button" onClick={()=>remove(index)} disabled={rows.length<=field.min_items}>Remove</button>
+  </fieldset>)}
+  <button type="button" onClick={add} disabled={rows.length>=field.max_items}>Add {field.label}</button>
+  <small>{rows.length} of {field.max_items} entries (minimum {field.min_items})</small>
+ </div>
+}
 function DetailInput({field,value,change}){
+ if(field.field_type==='repeater')return <RepeaterInput field={field} value={value} change={change}/>
  if(field.field_type==='boolean')return <select value={value==null?'':String(value)} onChange={e=>change(e.target.value===''?null:e.target.value==='true')}><option value="">Not provided</option><option value="true">Yes</option><option value="false">No</option></select>
  if(field.field_type==='select')return <select value={value??''} onChange={e=>change(e.target.value)}><option value="">Not provided</option>{field.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
  if(field.field_type==='multiselect')return <select multiple value={Array.isArray(value)?value:[]} onChange={e=>change(Array.from(e.target.selectedOptions,o=>o.value))}>{field.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
