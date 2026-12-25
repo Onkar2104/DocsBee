@@ -49,6 +49,7 @@ function displayFieldValue(field,value){
  if(field.field_type==='boolean')return value?'Yes':'No'
  if(field.field_type==='select')return field.options.find(o=>o.value===value)?.label??String(value)
  if(field.field_type==='multiselect')return Array.isArray(value)?value.map(v=>field.options.find(o=>o.value===v)?.label??v).join(', '):String(value)
+ if(field.field_type==='repeater')return Array.isArray(value)?value.map((row,index)=>`${field.label} ${index+1}: ${field.item_fields.map(item=>{const itemValue=row?.[item.key];const readable=item.field_type==='boolean'?(itemValue==null?'Not provided':itemValue?'Yes':'No'):item.field_type==='select'?(item.options.find(option=>option.value===itemValue)?.label??itemValue??'Not provided'):itemValue==null||itemValue===''?'Not provided':String(itemValue);return `${item.label}: ${readable}`}).join('; ')}`).join(' | '):'Not provided'
  return String(value)
 }
 
