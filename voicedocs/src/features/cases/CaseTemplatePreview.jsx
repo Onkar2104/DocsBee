@@ -1,17 +1,8 @@
-import { createElement, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { FileText, Minus, Plus, Maximize2, Minimize2 } from 'lucide-react'
 import { Loading } from '../clients/ClientControls'
+import { renderLegalPreviewNode } from '../../components/legalDocumentMarkup'
 
-const allowed=new Set(['h1','h2','h3','p','strong','em','ol','ul','li','br','u','s','blockquote'])
-function renderNode(node,key){
- if(node.nodeType===3)return node.textContent.split(/(\[(?:Required|Not provided): [^\]\n]+\])/g).map((part,i)=>part.startsWith('[Required: ')?createElement('mark',{key:i,className:'legal-placeholder-required'},part):part.startsWith('[Not provided: ')?createElement('span',{key:i,className:'legal-placeholder-optional'},part):part)
- if(node.nodeType!==1)return null
- const tag=node.localName
- if(!allowed.has(tag)||node.namespaceURI!=='http://www.w3.org/1999/xhtml')return null
- const align=node.style?.textAlign
- const props={key,...(['left','right','center','justify'].includes(align)?{style:{textAlign:align}}:{}),...(tag==='ol'&&/^[1-9][0-9]{0,5}$/.test(node.getAttribute('start')||'')?{start:Number(node.getAttribute('start'))}:{})}
- return createElement(tag,props,...Array.from(node.childNodes,(child,i)=>renderNode(child,i)))
-}
 export default function CaseTemplatePreview({preview,language,disabled}){
  const [zoom,setZoom]=useState(100)
  const [expanded,setExpanded]=useState(false)
@@ -19,7 +10,7 @@ export default function CaseTemplatePreview({preview,language,disabled}){
  const content=useMemo(()=>{
    if(typeof html!=='string'||html.length>2000000)return null
    const doc=new DOMParser().parseFromString(html,'text/html')
-   return Array.from(doc.body.childNodes,(node,i)=>renderNode(node,i))
+   return Array.from(doc.body.childNodes,renderLegalPreviewNode)
  },[html])
  return <div className={`case-template-preview ${expanded?'legal-preview-expanded':''}`}>
    <header className="legal-preview-header"><h3><FileText size={18} aria-hidden="true"/> Live preview</h3>{preview.status==='ready'&&<span className="legal-auto-label">Live</span>}<button type="button" className="legal-icon-control" aria-label={expanded?'Close expanded preview':'Expand preview'} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button></header>

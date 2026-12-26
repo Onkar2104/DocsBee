@@ -68,7 +68,8 @@ export default function TemplateList({ admin }) {
       <button type="button" onClick={() => setRevision(v => v + 1)}>Retry</button></div> : <>
       {current.data.items.length ? <div className={'cm-grid legal-library-grid vt-records vt-'+layout}>
         {current.data.items.map(template => <TemplateCard key={template.id} template={template}
-          admin={admin} busy={busy} onArchive={setDeleteTarget} librarySearch={params.toString()?'?'+params.toString():''} />)}
+          admin={admin} busy={busy} onArchive={setDeleteTarget} languageFilter={filters.language_code.trim().toLowerCase()}
+          librarySearch={params.toString()?'?'+params.toString():''} />)}
       </div> : <div className="cm-panel template-empty"><h2>No templates available</h2>
         <p>{filtered ? 'No templates match your filters. Try clearing or changing them.' : scope === 'system' ? 'Published system templates will appear here after legal review.' :
           scope === 'custom' ? (admin ? 'Create a custom template to get started.' : 'No published custom templates are available.') : 'No templates are available for this account yet.'}</p>

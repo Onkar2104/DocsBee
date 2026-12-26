@@ -8,6 +8,9 @@ import { Link, useBlocker } from 'react-router-dom'
 import { FileText, Pencil, Lock, CheckCircle } from 'lucide-react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
+import TextAlign from '@tiptap/extension-text-align'
+import { legalElementAttributes, legalTableTags } from '../../components/legalDocumentMarkup'
+import { legalTableExtensions } from '../../components/legalTableExtensions'
 import { fetchTemplate, fetchTemplateVersions, fetchTemplateVersion, updateTemplateVersion } from './templatesApi'
 import { getApiErrorMessage } from '../../lib/api'
 import { Loading, Pager } from '../clients/ClientControls'
@@ -38,7 +41,11 @@ function DraftEditor({template,version,editable,admin,editMode,refresh,informati
   const [workflowBusy,setWorkflowBusy]=useState(false)
   const locked=busy||workflowBusy
   const editor=useEditor({
-    extensions:[StarterKit.configure({heading:{levels:[1,2,3]},link:false,underline:false,strike:false,code:false,codeBlock:false,blockquote:false,horizontalRule:false,trailingNode:false})],
+    extensions:[
+      StarterKit.configure({heading:{levels:[1,2,3]},link:false,underline:false,strike:false,code:false,codeBlock:false,blockquote:false,horizontalRule:false,trailingNode:false}),
+      TextAlign.configure({types:['heading','paragraph']}),
+      ...legalTableExtensions,
+    ],
     content:version.content_html,editable,
     editorProps:{attributes:{class:'rich-text-content legal-document-content','aria-label':'Template document'}},
   })
@@ -47,9 +54,13 @@ function DraftEditor({template,version,editable,admin,editMode,refresh,informati
     if(!editor||!editable||locked||pending.current)return
     const html=editor.getHTML()
     const parsed=new DOMParser().parseFromString(html,'text/html')
-    const allowed=new Set(['H1','H2','H3','P','STRONG','EM','OL','UL','LI','BR'])
-    if([...parsed.body.querySelectorAll('*')].some(el=>!allowed.has(el.tagName)||el.attributes.length)){
-      setError('Unsupported formatting. Use paragraphs, headings, bold, italic and standard lists only.');return
+    const allowed=new Set(['h1','h2','h3','p','strong','em','ol','ul','li','br',...legalTableTags])
+    if([...parsed.body.querySelectorAll('*')].some(el=>{
+      const safe=legalElementAttributes(el.localName,name=>el.getAttribute(name))
+      return !allowed.has(el.localName)||el.namespaceURI!=='http://www.w3.org/1999/xhtml'||
+        [...el.attributes].some(attr=>!Object.hasOwn(safe, attr.name))
+    })){
+      setError('Unsupported formatting. Use standard text, lists and safe table formatting.');return
     }
     const found=new Set()
     const walker=parsed.createTreeWalker(parsed.body,NodeFilter.SHOW_TEXT)
