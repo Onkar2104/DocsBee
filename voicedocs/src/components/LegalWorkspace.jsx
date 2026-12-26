@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CheckCircle, ChevronRight, Circle } from 'lucide-react'
+import { formatTemplateValue, summarizeRepeater } from '../features/cases/templateFieldValues'
 import './legal-workspace.css'
 
 export function WorkspaceSteps({ basicReady, templateReady, previewReady }) {
@@ -24,7 +25,14 @@ export function PopulatedFields({ data }) {
       if (!fields.length) return null
       return <section className="legal-field-card" key={prefix}>
         <h4>{title}<CheckCircle size={17} aria-hidden="true"/></h4>
-        <dl>{fields.map(f => <div key={f.key}><dt>{f.label}</dt><dd>{String(data.values[f.key] ?? '')}</dd></div>)}</dl>
+        <dl>{fields.map(f => {
+          const value = data.values[f.key]
+          const rows = f.field_type === 'repeater' ? summarizeRepeater(f, value) : null
+          return <div key={f.key}><dt>{f.label}</dt>
+            <dd>{rows?.length ? <ol>{rows.map((row, index) => <li key={index}>{row || 'No details provided'}</li>)}</ol>
+              : formatTemplateValue(f, value)}</dd>
+          </div>
+        })}</dl>
         <small className="legal-auto-label">{prefix === 'client.' ? 'Filled from client profile' : prefix === 'case.' ? 'Filled from case information' : 'Information provided'}</small>
       </section>
     })}

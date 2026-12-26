@@ -1,11 +1,13 @@
 import { useTheme } from '../theme/themeContext'
 import { useEffect, useRef, useState } from 'react'
-import { Node, mergeAttributes } from '@tiptap/core'
+import { Node } from '@tiptap/core'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import TextAlign from '@tiptap/extension-text-align'
 import Placeholder from '@tiptap/extension-placeholder'
 import Link from '@tiptap/extension-link'
+import { safeUploadedImageSource } from './legalDocumentMarkup'
+import { legalTableExtensions } from './legalTableExtensions'
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Heading1, Heading2,
   Italic, List, ListOrdered, Redo2, Strikethrough, Underline as UnderlineIcon,
@@ -39,10 +41,12 @@ const UploadedImage = Node.create({
     }
   },
   parseHTML() {
-    return [{ tag: 'img[src]' }]
+    return [{ tag: 'img[src]', getAttrs: element => safeUploadedImageSource(element.getAttribute('src')) ? null : false }]
   },
-  renderHTML({ HTMLAttributes }) {
-    return ['img', mergeAttributes(HTMLAttributes, { class: 'rich-text-image', loading: 'lazy' })]
+  renderHTML({ HTMLAttributes: { src, alt, title } }) {
+    return safeUploadedImageSource(src)
+      ? ['img', { src, alt, title, class: 'rich-text-image', loading: 'lazy' }]
+      : ['span']
   },
 })
 
@@ -126,6 +130,7 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
     extensions: [
       StarterKit.configure(templateMode ? { link: false, code: false, codeBlock: false, horizontalRule: false, heading: { levels: [1, 2, 3] }, trailingNode: false } : { link: false }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
+      ...legalTableExtensions,
       Placeholder.configure({ placeholder }),
       ...(!templateMode ? [Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true, HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer nofollow' } }), UploadedImage] : []),
     ],
