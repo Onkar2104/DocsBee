@@ -64,6 +64,27 @@ function validationMessage(issue) {
   const parts = Array.isArray(issue?.loc) ? issue.loc.filter(part => typeof part === 'string' && !['body', 'query', 'path', 'header', 'cookie'].includes(part)) : []
   const field = parts.at(-1)
   const label = fieldNames[field] || (field && /^[a-z][a-z0-9_]{0,60}$/i.test(field) ? field.replace(/_/g, ' ').replace(/^./, char => char.toUpperCase()) : 'This field')
+  if (issue?.type === 'blank_required' || (issue?.type === 'missing' && !['otp','password','new_password','current_password','confirm_password','contact','phone_number','phone'].includes(field))) return label + ' is required.'
+  const rules = {
+    date_order: 'Next hearing date cannot precede filing date.',
+    template_category_required: 'Legal category is required for template-based creation.',
+    template_or_draft: 'Select either a template or a draft, not both.',
+    template_id_required: 'Select a template before selecting a version.',
+    duplicate_lawyers: 'Duplicate lawyer assignments are not allowed.',
+    draft_verification_required: 'Verify the formatted draft before creating the case.',
+    draft_verification_without_content: 'No formatted draft content was provided.',
+    outcome_date_required: 'Decision date is required for non-pending outcomes only.',
+    outcome_future_date: 'Decision date cannot be in the future.',
+    payment_target: 'Select exactly one fee or expense.',
+    payment_details_required: 'Enter legal fees or an initial payment.',
+    draft_content_invalid: 'Draft content is empty or invalid.',
+    decimal_max_places: 'Enter an amount with no more than two decimal places.',
+    decimal_max_digits: 'Amount is too large.',
+    uuid_parsing: 'Select a valid record.',
+    uuid_type: 'Select a valid record.',
+    literal_error: 'Select a supported value.',
+  }
+  if (Object.hasOwn(rules, issue?.type)) return rules[issue.type]
   if (field === 'otp') return 'Enter a valid six-digit verification code.'
   if (field && /password/i.test(field)) return 'Check your password requirements.'
   if (['contact', 'phone_number', 'phone'].includes(field)) return parts.includes('admin') ? 'Enter a valid administrator contact number.' : 'Please enter a valid phone number.'
@@ -71,8 +92,29 @@ function validationMessage(issue) {
   if (field === 'email') return 'Enter a valid email address.'
   if (issue?.type === 'string_too_short' && Number.isInteger(issue.ctx?.min_length)) return label + ' must contain at least ' + issue.ctx.min_length + ' characters.'
   if (issue?.type === 'string_too_long' && Number.isInteger(issue.ctx?.max_length)) return label + ' must contain no more than ' + issue.ctx.max_length + ' characters.'
+  if (issue?.type === 'string_too_short') return label + ' is too short.'
+  if (issue?.type === 'string_too_long') return label + ' is too long.'
+  if (['greater_than','greater_than_equal','less_than','less_than_equal'].includes(issue?.type)) return label + ' is outside the allowed range.'
   if (/^date|^datetime/.test(issue?.type || '')) return 'Enter a valid ' + label.toLowerCase() + '.'
   return 'Check ' + label.toLowerCase() + '.'
+}
+
+// Keep nested locations intact; do not read raw validation messages or inputs.
+export function getApiFieldErrors(error) {
+  if (![400, 409, 422].includes(Number(error?.response?.status))) return {}
+  const data = error.response.data
+  const issues = Array.isArray(data?.errors) && data.errors.length ? data.errors : data?.detail
+  if (!Array.isArray(issues)) return {}
+  const entries = new Map()
+  for (const issue of issues) {
+    const loc = issue?.loc
+    if (!Array.isArray(loc) || !['body','path','query','header','cookie'].includes(loc[0])) continue
+    const parts = loc.slice(1)
+    if (!parts.length || !parts.every(part => Number.isSafeInteger(part) && part >= 0 || typeof part === 'string' && /^[a-zA-Z_][a-zA-Z0-9_.-]{0,79}$/.test(part) && !['__proto__','constructor','prototype'].includes(part))) continue
+    const path = parts.join('.')
+    if (!entries.has(path)) entries.set(path, validationMessage(issue))
+  }
+  return Object.fromEntries(entries)
 }
 
 export function getApiErrorMessage(error, { fallback = generic, auth = false, includeReference = false } = {}) {
@@ -144,3 +186,4 @@ export function getApiErrorMessage(error, { fallback = generic, auth = false, in
   if (localMessages.has(error?.message)) return error.message
   return fallback
 }
+

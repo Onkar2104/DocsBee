@@ -30,7 +30,7 @@ export default function InitialPaymentFields({caseLevel=false,alwaysOpen=false,d
  {(enabled||alwaysOpen)&&<>
  {alwaysOpen&&(<section className="payment-initial-preview" aria-label="Estimated payment summary"><h3>Payment summary</h3><div className="payment-initial-totals">{[[schedule==='hearing_additional'?'Base fee':'Agreed fees',total,''],['Initial payment',paid,'payment-positive'],['Estimated outstanding',Math.max(0,total-paid),'payment-unpaid'],['Available credit',Math.max(0,paid-total),'']].map(([label,value,cls])=><div key={label}><span>{label}</span><strong className={cls}>{money(value)}</strong></div>)}</div>{total>0&&<div className="payment-progress" role="progressbar" aria-label="Estimated fee coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100,paid/total*100))}><div style={{width:Math.min(100,paid/total*100)+'%'}}/></div>}<p className="payment-muted">{schedule==='hearing_additional'?'Estimate excludes future hearing charges. ':['hearing_fixed','completion'].includes(schedule)?'This is an estimate against agreed fees, not the currently due amount. ':''}Final amounts are verified when the record is saved.</p></section>)}
  <section className="payment-initial-section"><header><h3>Fee agreement</h3><p>Set the agreed fees and payment arrangement.</p></header><div className="payment-initial-grid">
- <label className="payment-initial-full">Fee title<input name="initial_title" required={!alwaysOpen} maxLength={255} defaultValue="Legal fees"/></label>
+ <label className="payment-initial-full">Fee title<input name="initial_title" required={!alwaysOpen} maxLength={255} defaultValue="Legal fees" aria-invalid={Boolean(errors.title)} onChange={()=>clearError("title")}/>{errors.title&&<small className="wizard-field-error" role="alert">{errors.title}</small>}</label>
  <label>{schedule==='hearing_additional'?'Base fee (₹)':'Total agreed fees (₹)'}<CompactAmountInput name="initial_amount" min="0" max="999999999999.99" step="0.01" required={!alwaysOpen} value={amount} placeholder="0.00" aria-invalid={Boolean(errors.amount)} onChange={e=>{setAmount(e.target.value);clearError('amount')}}/>{errors.amount&&<small className="wizard-field-error" role="alert">{errors.amount}</small>}</label>
  <label>Payment schedule<select name="initial_schedule" value={schedule} onChange={e=>setSchedule(e.target.value)}>{Object.entries(schedules).filter(([k])=>caseLevel||!['hearing_fixed','hearing_additional','completion'].includes(k)).map(([k,[label]])=><option key={k} value={k}>{label}</option>)}</select></label>
  <p className="payment-initial-help payment-initial-full">{schedules[schedule][1]}</p>
@@ -47,3 +47,4 @@ export default function InitialPaymentFields({caseLevel=false,alwaysOpen=false,d
  </>}
  </fieldset>
 }
+

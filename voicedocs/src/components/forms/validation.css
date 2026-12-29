@@ -1,0 +1,9 @@
+[aria-invalid="true"][data-validation-field], [aria-invalid="true"][data-case-field] {
+  border-color: #b91c1c !important;
+}
+.validation-field-error {
+  color: #b91c1c;
+  display: block;
+  font-size: .8rem;
+  margin-top: .25rem;
+}
