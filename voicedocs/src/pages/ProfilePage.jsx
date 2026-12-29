@@ -1,3 +1,6 @@
+import { getApiFieldErrors } from '../lib/errorMessages'
+import ValidatedControl from '../components/forms/ValidatedControl'
+import { ValidatedForm } from '../components/forms/ValidatedForm'
 import { getApiErrorMessage } from '../lib/api'
 import VerifyEmailDialog from '../components/VerifyEmailDialog'
 import AppearanceSettings from '../components/AppearanceSettings'
@@ -22,6 +25,7 @@ function Detail({ label, value }) {
 
 export default function ProfilePage() {
   const { user, refreshUser } = useAuth()
+  const [serverErrors,setServerErrors]=useState({})
   const [verifyEmailOpen, setVerifyEmailOpen] = useState(false)
   const [verificationNotice, setVerificationNotice] = useState('')
   const [organizationName, setOrganizationName] = useState(user?.account?.name || '')
@@ -77,7 +81,7 @@ export default function ProfilePage() {
       setLanguage(updated.default_language || updated.transcription_language || language)
       setJurisdictionCountry(updated.jurisdiction_country || jurisdictionCountry)
       setPreferencesNotice('Your default language and legal jurisdiction country have been saved.')
-    } catch (requestError) {
+    } catch(requestError){setServerErrors(getApiFieldErrors(requestError));
       setPreferencesError(getApiErrorMessage(requestError, { fallback: 'Could not save your default language.' }))
     } finally {
       setIsSavingPreferences(false)
@@ -94,7 +98,7 @@ export default function ProfilePage() {
       const updated = await updateUserPreferences({ automatic_backup_enabled: automaticBackup })
       setAutomaticBackup(updated.automatic_backup_enabled !== false)
       setBackupNotice('Your Google Drive backup preference has been saved.')
-    } catch (requestError) {
+    } catch(requestError){setServerErrors(getApiFieldErrors(requestError));
       setBackupError(getApiErrorMessage(requestError, { fallback: 'Could not save your Google Drive backup preference.' }))
     } finally {
       setIsSavingBackup(false)
@@ -149,7 +153,7 @@ export default function ProfilePage() {
       setAccountUser(fresh)
       setOrganizationName(fresh?.account?.name || normalized.name)
       setOrganizationNameNotice('Organization name updated.')
-    } catch (requestError) {
+    } catch(requestError){setServerErrors(getApiFieldErrors(requestError));
       setOrganizationNameError(getApiErrorMessage(requestError, { fallback: 'Could not update organization name.' }))
     } finally {
       setSavingOrganizationName(false)
@@ -179,29 +183,29 @@ export default function ProfilePage() {
               <Detail label="Contact verification" value={profileUser?.is_contact_verified ? 'Verified' : 'Not verified'} />
             </div></section>
             <section className="mg-card mg-organization-card"><header><span className="mg-symbol"><Building2 size={21}/></span><h2>Organization details</h2></header><div className="profile-details-grid mg-organization-details">
-              {canRenameOrganization ? <form className="mg-organization-form" onSubmit={handleRenameOrganization}>
+              {canRenameOrganization ? <ValidatedForm serverErrors={serverErrors} className="mg-organization-form" onSubmit={handleRenameOrganization}>
                 <label htmlFor="organization-name">Organization name</label>
-                <input id="organization-name" value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required minLength={3} maxLength={150} autoComplete="organization" />
+                <ValidatedControl><input id="organization-name" value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} required minLength={3} maxLength={150} autoComplete="organization" /></ValidatedControl>
                 <p className="da-note" role="status" aria-live="polite">{organizationNameStatus.message}</p>
                 {organizationNameError && <p className="alert alert-error" role="alert">{organizationNameError}</p>}
                 {organizationNameNotice && <p className="alert alert-success" role="status">{organizationNameNotice}</p>}
                 <div className="settings-actions"><button className="primary-button save-button" type="submit" disabled={savingOrganizationName || organizationNameStatus.status !== 'available' || organizationNameStatus.name !== normalizeOrganizationDisplayName(organizationName).name}><Save size={16}/>{savingOrganizationName ? 'Saving…' : 'Save organization name'}</button></div>
-              </form> : <Detail label="Organization" value={account.name} />}
+              </ValidatedForm> : <Detail label="Organization" value={account.name} />}
               <Detail label="Address" value={account.address} />
             </div></section></div>
           </>
         ) : (
           <>
             <div className="mg-settings-grid"><AppearanceSettings/>
-            <form className="settings-card profile-language-settings" onSubmit={handleSaveLanguage}>
+            <ValidatedForm serverErrors={serverErrors} className="settings-card profile-language-settings" onSubmit={handleSaveLanguage}>
               <div className="speech-settings-intro">
                 <span className="speech-settings-icon"><Mic size={21} /></span>
                 <div><h3>Speech and dictation</h3><p>Choose the language DocsBee should select automatically whenever you create or open a document.</p></div>
               </div>
               <label htmlFor="profile-default-transcription-language">Your default language</label>
-              <select id="profile-default-transcription-language" value={language} onChange={(event) => setLanguage(event.target.value)} disabled={isLoadingPreferences || isSavingPreferences}>
+              <ValidatedControl><select id="profile-default-transcription-language" value={language} onChange={(event) => setLanguage(event.target.value)} disabled={isLoadingPreferences || isSavingPreferences}>
                 {SUPPORTED_LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
+              </select></ValidatedControl>
               <div className="speech-settings-note"><strong>Good to know</strong><span>You can change the language at any time inside a document. That temporary choice will not overwrite your saved default.</span></div>
               {preferencesError && <p className="alert alert-error" role="alert">{preferencesError}</p>}
               {preferencesNotice && <p className="alert alert-success" role="status">{preferencesNotice}</p>}
@@ -210,11 +214,11 @@ export default function ProfilePage() {
                   <Save size={16} /> {isSavingPreferences ? 'Saving preferences…' : 'Save preferences'}
                 </button>
               </div>
-            </form>
-            <form className="settings-card profile-language-settings" onSubmit={handleSaveLanguage}>
+            </ValidatedForm>
+            <ValidatedForm serverErrors={serverErrors} className="settings-card profile-language-settings" onSubmit={handleSaveLanguage}>
               <div className="speech-settings-intro"><span className="speech-settings-icon"><Globe size={21} /></span><div><h3>Legal document jurisdiction</h3><p>Choose the country whose jurisdiction should be selected by default when creating a legal document.</p></div></div>
               <label htmlFor="profile-jurisdiction-country">Country</label>
-              <select id="profile-jurisdiction-country" value={jurisdictionCountry} onChange={(event) => setJurisdictionCountry(event.target.value)} disabled={isLoadingPreferences || isSavingPreferences}>
+              <ValidatedControl><select id="profile-jurisdiction-country" value={jurisdictionCountry} onChange={(event) => setJurisdictionCountry(event.target.value)} disabled={isLoadingPreferences || isSavingPreferences}>
                   <option value="AD">{new Intl.DisplayNames(['en'], { type: 'region' }).of('AD')}</option>
                   <option value="AE">{new Intl.DisplayNames(['en'], { type: 'region' }).of('AE')}</option>
                   <option value="AF">{new Intl.DisplayNames(['en'], { type: 'region' }).of('AF')}</option>
@@ -464,11 +468,11 @@ export default function ProfilePage() {
                   <option value="ZA">{new Intl.DisplayNames(['en'], { type: 'region' }).of('ZA')}</option>
                   <option value="ZM">{new Intl.DisplayNames(['en'], { type: 'region' }).of('ZM')}</option>
                   <option value="ZW">{new Intl.DisplayNames(['en'], { type: 'region' }).of('ZW')}</option>
-              </select>
+              </select></ValidatedControl>
               {jurisdictionCountry !== 'IN' && <p className="settings-warning">India is currently the only country with a complete legal document catalogue in DocsBee. Other countries can be saved as your preference, but legal drafting templates for them are not available yet.</p>}
               <div className="settings-actions"><button className="primary-button save-button" type="submit" disabled={isLoadingPreferences || isSavingPreferences}><Save size={16} /> {isSavingPreferences ? 'Saving preferences…' : 'Save country'}</button></div>
-            </form>
-            <form className="settings-card profile-language-settings" onSubmit={handleSaveBackup}>
+            </ValidatedForm>
+            <ValidatedForm serverErrors={serverErrors} className="settings-card profile-language-settings" onSubmit={handleSaveBackup}>
               <div className="speech-settings-intro"><span className="speech-settings-icon"><CloudUpload size={21} /></span><div><h3>Google Drive &amp; backup</h3><p>Keep your documents and audio backed up to your connected Google Drive.</p></div></div>
               <div className="speech-backup-option">
                 <div><strong>Automatic Google Drive backup</strong><span>When enabled, pending files retry when you connect Drive, reopen DocsBee or return online. When disabled, you can back up each file manually.</span></div>
@@ -478,7 +482,7 @@ export default function ProfilePage() {
               {backupError && <p className="alert alert-error" role="alert">{backupError}</p>}
               {backupNotice && <p className="alert alert-success" role="status">{backupNotice}</p>}
               <div className="settings-actions"><button className="primary-button save-button" type="submit" disabled={isLoadingPreferences || isSavingBackup}><Save size={16} /> {isSavingBackup ? 'Saving backup setting…' : 'Save backup setting'}</button></div>
-            </form>
+            </ValidatedForm>
               <article className="settings-card"><span className="mg-symbol"><ShieldCheck size={21}/></span><h3>Security &amp; privacy</h3><p>Manage passwords, email 2FA, sessions and account security alerts.</p><Link to="/profile/security">Open security settings <ArrowUpRight size={14}/></Link></article>
             </div><h2 className="mg-section-title">Account settings</h2><div className="mg-settings-grid">
               <article className="settings-card"><span className="mg-symbol"><Cloud size={21}/></span><h3>Connected applications</h3><p>Manage connected services such as Google Drive.</p><Link to="/drive">Open Google Drive <ArrowUpRight size={14}/></Link></article>

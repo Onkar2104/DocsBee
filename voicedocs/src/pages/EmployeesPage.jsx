@@ -1,3 +1,5 @@
+import ValidatedControl from '../components/forms/ValidatedControl'
+import { ValidatedForm } from '../components/forms/ValidatedForm'
 import { getApiErrorMessage } from '../lib/api'
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
@@ -38,13 +40,13 @@ function ChangeRole({employee,user,close,saved}) {
     catch(e){setError(getApiErrorMessage(e, { fallback: 'Unable to change role.' }))}
     finally{setBusy(false)}
   }
-  return <div className="cm-modal mg-modal"><section role="dialog" aria-modal="true" aria-label="Change user role"><header className="mg-modal-head"><h2>Change role</h2><button type="button" className="mg-close" aria-label="Close" disabled={busy} onClick={close}><X size={18}/></button></header><p>{employee.first_name} {employee.last_name} · Current role: {employee.role_name||'Unassigned'}</p><form onSubmit={save}>
+  return <div className="cm-modal mg-modal"><section role="dialog" aria-modal="true" aria-label="Change user role"><header className="mg-modal-head"><h2>Change role</h2><button type="button" className="mg-close" aria-label="Close" disabled={busy} onClick={close}><X size={18}/></button></header><p>{employee.first_name} {employee.last_name} · Current role: {employee.role_name||'Unassigned'}</p><ValidatedForm onSubmit={save}>
     {error&&<p role="alert">{error}</p>}
-    {!roles?<><p>{error?'Roles unavailable.':'Loading roles…'}</p>{error&&<button type="button" onClick={()=>{setError('');setRetry(v=>v+1)}}>Retry</button>}</>:<label>New role<select required disabled={busy} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select role</option>{roles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
+    {!roles?<><p>{error?'Roles unavailable.':'Loading roles…'}</p>{error&&<button type="button" onClick={()=>{setError('');setRetry(v=>v+1)}}>Retry</button>}</>:<label>New role<ValidatedControl><select required disabled={busy} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select role</option>{roles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></ValidatedControl></label>}
     {role&&<><h3>Role permissions</h3>{role.permissions?.length?<ul>{role.permissions.map(p=><li key={p.id||p.code}>{p.name||p.code}</li>)}</ul>:<p>No explicit permissions listed.</p>}{!role.permissions?.some(p=>p.code==='clients.view')||!role.permissions?.some(p=>p.code==='cases.view')?<p>This role may not allow viewing assigned clients or cases.</p>:null}</>}
     <p className="mg-note">Existing assignments remain unchanged. The user must sign in again after a role change.</p><div className="mg-footer">
     <button className="primary-button" disabled={busy||!role||selected===employee.user_role_id}>{busy?'Saving…':'Save role'}</button> <button type="button" disabled={busy} onClick={close}>Cancel</button></div>
-  </form></section></div>
+  </ValidatedForm></section></div>
 }
 function EmployeeDirectory({refreshRevision}) {
   const { user } = useAuth()

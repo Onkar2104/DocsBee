@@ -7,3 +7,11 @@
   font-size: .8rem;
   margin-top: .25rem;
 }
+
+[data-control][aria-invalid="true"],
+.da-input:has(input[aria-invalid="true"]),
+.da-otp:has(input[aria-invalid="true"]) .da-otp-visual span,
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] {
+  border-color: #b91c1c !important;
+  outline: 1px solid #b91c1c;
+}

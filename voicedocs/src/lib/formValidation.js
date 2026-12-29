@@ -1,3 +1,12 @@
+export function normalizeRegistrationContact(value){
+  if(typeof value!=='string'||value.length>40||!/^[+0-9 ()-]+$/.test(value.trim()))return null
+  let number=value.trim().replace(/[ ()-]/g,'')
+  if(/^[1-9][0-9]{9}$/.test(number))number='+91'+number
+  if(!/^\+[1-9][0-9]{7,14}$/.test(number))return null
+  if(number.startsWith('+91')&&!/^\+91[1-9][0-9]{9}$/.test(number))return null
+  return number
+}
+
 // Existing backend constraints for the shared client and case record forms.
 const limits = Object.freeze({case_title:255,case_type:100,case_number:100,court_name:255,description:20000,legal_category:100,first_name:100,last_name:100,phone_number:64,email:255})
 export function validateRecord(values, fields) {
@@ -24,7 +33,8 @@ export function fieldErrorProps(key, errors) {
 }
 export function focusField(form, key) {
   if (!form || !key) return
-  const field = [...form.querySelectorAll('[data-validation-field], [data-case-field], [name]')].find(el => (el.dataset.validationField || el.dataset.caseField || el.name) === key)
+  const field = [...form.querySelectorAll('[data-validation-field], [data-case-field], [name], [aria-invalid="true"]')]
+    .find(el => [el.dataset.validationField, el.dataset.caseField, el.name].includes(key))
   if (!field) return
   const details = field.closest('details')
   if (details) details.open = true
@@ -43,4 +53,51 @@ export function initialPaymentErrors(errors) {
     if (alias) result[alias]=message
   }
   return result
+}
+
+// Keep the browser's type, range, pattern and date constraints in one place.
+// Passwords are compared exactly, including spaces and when visibility changes.
+export function controlError(field) {
+  if (!field.willValidate) return ''
+  const value = field.dataset.password || field.dataset.confirm ? field.value : field.value.trim()
+  if (field.validity.badInput) return field.validationMessage
+  if (field.required && (!value || field.validity.valueMissing)) return 'This field is required.'
+  if (value && field.minLength > 0 && value.length < field.minLength) {
+    return 'Enter at least ' + field.minLength + ' characters.'
+  }
+  if (field.dataset.confirm && value !== field.form.elements.namedItem(field.dataset.confirm)?.value) {
+    return 'Passwords do not match.'
+  }
+  if (field.validationMessage) return field.validationMessage
+  return field.id === 'adminContact' && !normalizeRegistrationContact(value)
+    ? 'Enter a 10-digit Indian number or include an international country code.'
+    : ''
+}
+
+export function allocationErrors(rows, payment, toPaise) {
+  const errors = {}
+  let total = 0
+  rows.forEach((row, index) => {
+    const value = toPaise(row.amount)
+    total += value
+    const key = 'allocations.' + index + '.amount'
+    if (!/^\d+(?:\.\d{1,2})?$/.test(row.amount) || value <= 0) errors[key] = 'Enter a positive amount with up to two decimal places.'
+    else if (value > toPaise(row.outstanding)) errors[key] = 'Allocation exceeds the outstanding balance.'
+  })
+  if (total > toPaise(payment)) errors.allocations = 'Allocations exceed the payment amount.'
+  return errors
+}
+
+export function installmentErrors(rows, amount, toPaise) {
+  const errors = {}
+  let total = 0
+  rows.forEach((row, index) => {
+    const path = 'custom_installments.' + index
+    const value = toPaise(row.amount)
+    if (value <= 0 || value > 99999999999999) errors[path + '.amount'] = 'Enter a positive installment with up to two decimal places.'
+    if (!row.due_date) errors[path + '.due_date'] = 'Enter a valid due date.'
+    total += value
+  })
+  if (total !== toPaise(amount)) errors.custom_installments = 'Installments must add up to the agreed fee.'
+  return errors
 }

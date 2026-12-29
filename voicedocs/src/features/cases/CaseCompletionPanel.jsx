@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { getApiErrorMessage } from '../../lib/api'
+import { getApiErrorMessage, getApiFieldErrors } from '../../lib/api'
 import { can } from '../clients/clientsApi'
 import { fetchCaseTemplateDetails, updateCaseTemplateDetails, refreshCaseTemplateDocument, finalizeTemplateCase } from '../templates/templatesApi'
 import TemplateFieldInput from './TemplateFieldInput'
@@ -10,6 +10,21 @@ const profileKeys = new Set(['client.address','client.date_of_birth','client.occ
 export default function CaseCompletionPanel({document,user,dirty,disabled,onRefresh,onStatus}){
  const [state,setState]=useState(null),[draft,setDraft]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[revision,retry]=useState(0)
  const pending=useRef(false)
+ const group=useRef(null)
+ const [issues,setIssues]=useState({})
+ function validateField(field,value){
+  const message=templateFieldError(field,value)
+  setIssues(old=>({...old,[field.key]:message}))
+ }
+ function showIssues(messages){
+  setIssues(messages)
+  if(!group.current)return
+  requestAnimationFrame(()=>{
+   const first=group.current?.querySelector('[aria-invalid="true"]')
+   first?.focus()
+   first?.scrollIntoView({block:'nearest'})
+  })
+ }
  const caseId=document.case_id
  useEffect(()=>{
   const controller=new AbortController()
@@ -25,7 +40,11 @@ export default function CaseCompletionPanel({document,user,dirty,disabled,onRefr
    const result=await action()
    setState(result);setDraft(null);onStatus(result.template_completion_status)
    return result
-  }catch(e){setError(getApiErrorMessage(e))}
+  }catch(e){
+   const fields=getApiFieldErrors(e)
+   showIssues(Object.fromEntries(Object.entries(fields).filter(([path])=>path.startsWith('values.')).map(([path,msg])=>[path.slice(7),msg])))
+   setError(getApiErrorMessage(e))
+  }
   finally{pending.current=false;setBusy(false)}
  }
  async function refreshSavedDetails(saved){
@@ -39,10 +58,15 @@ export default function CaseCompletionPanel({document,user,dirty,disabled,onRefr
   }catch(e){setError('Case details saved, but the document could not be updated. '+getApiErrorMessage(e));return saved}
  }
  async function saveDetails(){
+  const invalid={}
   for(const [key,value] of Object.entries(draft)){
    const field=fieldsByKey.get(key)
    const validationError=field&&templateFieldError(field,value)
-   if(validationError){setError(validationError);return}
+   if(validationError)invalid[key]=validationError
+  }
+  if(Object.keys(invalid).length){
+   showIssues(invalid)
+   return
   }
   await act(async()=>{
    const saved=await updateCaseTemplateDetails(caseId,draft)
@@ -72,10 +96,10 @@ export default function CaseCompletionPanel({document,user,dirty,disabled,onRefr
   {state.manual_edits_detected&&<p role="status">Manual edits are retained when case fields can be updated safely.</p>}
   {error&&<p role="alert">{error}</p>}
   {missingDetails.length>0&&<details className="case-details-missing"><summary>Information still to be added ({missingDetails.length})</summary>{[true,false].map(groupRequired=>{const group=missingDetails.filter(f=>required(f)===groupRequired);return group.length>0&&<div key={String(groupRequired)}><h4>{groupRequired?'Required details':'Optional details'}</h4><ul>{group.map(f=><li key={f.key}>{f.label}</li>)}</ul></div>})}</details>}
-  {allowed&&draft===null&&fields.some(editable)&&<button type="button" disabled={blocked} onClick={()=>setDraft({})}>Add or update details</button>}
-  {draft!==null&&<fieldset disabled={blocked}><legend>Case information</legend>{fields.map(f=><div key={f.key}>
-    <TemplateFieldInput field={f} value={values[f.key]} required={required(f)} editable={editable(f)}
-      onChange={value=>setDraft(old=>({...old,[f.key]:value}))}
+  {allowed&&draft===null&&fields.some(editable)&&<button type="button" disabled={blocked} onClick={()=>{setIssues({});setDraft({})}}>Add or update details</button>}
+  {draft!==null&&<fieldset ref={group} disabled={blocked}><legend>Case information</legend>{fields.map(f=><div key={f.key} onBlur={()=>validateField(f,values[f.key])}>
+    <TemplateFieldInput error={issues[f.key]} field={f} value={values[f.key]} required={required(f)} editable={editable(f)}
+      onChange={value=>{setDraft(old=>({...old,[f.key]:value}));if(issues[f.key])validateField(f,value)}}
       readOnlyMessage={f.sensitive?'Protected field unavailable.':'Update through the case or client profile.'}/>
     {f.help_text&&<small>{f.help_text}</small>}
     {profileKeys.has(f.key)&&editable(f)&&<small>Saved to the client profile.</small>}

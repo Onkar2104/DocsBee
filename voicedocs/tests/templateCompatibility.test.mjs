@@ -157,7 +157,8 @@ test('wizard and completion save actions reject a partly filled repeater row', a
   const completion = Completion({document: {case_id: 'case', can_complete_case: true}})
   await elements(wizard).find(node => node.props.children === 'Apply details').props.onClick()
   await elements(completion).find(node => node.props.children === 'Save case details').props.onClick()
-  assert.deepEqual(messages, ['Title is required in Events entry 1', 'Title is required in Events entry 1'])
+  assert.equal(messages[0], true)
+  assert.equal(messages[1][repeater.key], 'Title is required in Events entry 1')
 })
 
 test('repeater summaries show labels, dates, zero and select labels after edits', () => {

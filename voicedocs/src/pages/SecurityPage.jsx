@@ -1,3 +1,5 @@
+import { getApiFieldErrors } from '../lib/errorMessages'
+import { ValidatedForm } from '../components/forms/ValidatedForm'
 import { useCallback,useEffect,useRef,useState } from 'react'
 import { Link,useNavigate } from 'react-router-dom'
 import { ShieldCheck,KeyRound,Monitor,History,Bell,LockKeyhole,LogOut,RefreshCw } from 'lucide-react'
@@ -21,12 +23,13 @@ function Pagination({data,busy,change}){
 
 function SensitiveForm({kind,user,onComplete}){
   const two=kind==='two-factor',needsCode=two||user.is_two_factor_authenticated
+  const [serverErrors,setServerErrors]=useState({})
   const [current,setCurrent]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[otp,setOtp]=useState('')
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[until,setUntil]=useState(0),[clock,setClock]=useState(0)
   const lock=useRef(false)
   const remaining=Math.max(0,Math.ceil((until-clock)/1000))
   useEffect(()=>{if(!until)return;const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer)},[until])
-  async function run(action){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await action()}catch(e){setError(authErrorMessage(e))}finally{lock.current=false;setBusy(false)}}
+  async function run(action){if(lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');try{await action()}catch(e){setServerErrors(getApiFieldErrors(e));setError(authErrorMessage(e))}finally{lock.current=false;setBusy(false)}}
   function sendCode(){if(!current||remaining)return;return run(async()=>{const result=await requestSecurityCode(current,two?'two_factor_change':'password_change');const now=Date.now();setClock(now);setUntil(now+1000*result.resend_cooldown_seconds);setOtp('');setNotice('Verification code requested. Check your registered email.')})}
   function submit(e){e.preventDefault();if(!two&&password!==confirm){setError('Passwords do not match.');return}return run(async()=>{
     const result=two?await changeTwoFactor({current_password:current,enabled:!user.is_two_factor_authenticated,otp}):await changePassword({current_password:current,new_password:password,confirm_password:confirm,...(needsCode?{otp}:{})})
@@ -35,13 +38,13 @@ function SensitiveForm({kind,user,onComplete}){
     else setNotice(result.message)
   })}
   return <article className="as-card"><h2>{two?(user.is_two_factor_authenticated?'Disable email 2FA':'Enable email 2FA'):'Update password'}</h2><p>{two?'Confirm your identity before changing additional sign-in verification.':'Choose a unique password. The previous five passwords cannot be reused.'}</p><AuthAlerts error={error} message={notice}/>
-    <form className="da-form" onSubmit={submit}>
-      <PasswordField id={'as-current-'+kind} label="Current password" value={current} onChange={e=>setCurrent(e.target.value)} autoComplete="current-password" required disabled={busy}/>
-      {!two&&<><PasswordField id="as-new" label="New password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy}/><PasswordField id="as-confirm" label="Confirm new password" value={confirm} onChange={e=>setConfirm(e.target.value)} autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy}/><PasswordGuide password={password} confirm={confirm}/></>}
-      {needsCode&&<><p className="as-note">An email code is required. Your registered email address is {user.email}.</p><button className="secondary-button" type="button" disabled={busy||!current||remaining>0||!user.is_email_verified} onClick={sendCode}>{remaining?'Resend in '+remaining+'s':until?'Resend code':'Send verification code'}</button><OtpField id={'as-otp-'+kind} value={otp} onChange={setOtp} disabled={busy}/></>}
+    <ValidatedForm serverErrors={serverErrors} className="da-form" onSubmit={submit}>
+      <PasswordField data-field="current_password" id={'as-current-'+kind} label="Current password" value={current} onChange={e=>setCurrent(e.target.value)} autoComplete="current-password" required disabled={busy}/>
+      {!two&&<><PasswordField id="as-new" label="New password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy}/><PasswordField id="as-confirm" data-confirm="as-new" label="Confirm new password" value={confirm} onChange={e=>setConfirm(e.target.value)} autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy}/><PasswordGuide password={password} confirm={confirm}/></>}
+      {needsCode&&<><p className="as-note">An email code is required. Your registered email address is {user.email}.</p><button className="secondary-button" type="button" disabled={busy||!current||remaining>0||!user.is_email_verified} onClick={sendCode}>{remaining?'Resend in '+remaining+'s':until?'Resend code':'Send verification code'}</button><OtpField data-field="otp" id={'as-otp-'+kind} value={otp} onChange={setOtp} disabled={busy}/></>}
       <p className="as-note">For your security, completing this change signs out all sessions. Save any open work first.</p>
       <button type="submit" className="primary-button as-submit" aria-busy={busy} disabled={busy||!current||(needsCode&&(!until||otp.length!==6))||(!two&&(password.length<8||password!==confirm))}> {busy?'Please wait…':two?(user.is_two_factor_authenticated?'Verify and disable':'Verify and enable'):'Change password'}</button>
-    </form>
+    </ValidatedForm>
   </article>
 }
 

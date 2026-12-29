@@ -1,3 +1,5 @@
+import { getApiFieldErrors } from '../lib/errorMessages'
+import { ValidatedForm } from '../components/forms/ValidatedForm'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, CheckCircle, Mail, Phone } from 'lucide-react'
@@ -19,6 +21,7 @@ function readPendingRegistration(){
 }
 
 export default function RegisterPage(){
+  const [serverErrors,setServerErrors]=useState({})
   const [resume,setResume]=useState(readPendingRegistration)
   const [form,setForm]=useState(()=>({...initialForm,organizationName:resume?.organizationName||'',adminEmail:resume?.adminEmail||''}))
   const [step,setStep]=useState(resume?.accountId&&resume?.adminUserId?2:0)
@@ -90,7 +93,7 @@ export default function RegisterPage(){
   function updateField(event){const {name,value}=event.target;setForm(old=>({...old,[name]:value}))}
   function field(name){return {name,value:form[name],onChange:updateField,disabled:busy}}
   function nextOrganization(event){event.preventDefault();setError('');const normalized=normalizeOrganizationDisplayName(form.organizationName);if(normalized.error){setError(normalized.error);return}if(nameStatus.status!=='available'||nameStatus.name!==normalized.name){setError(nameStatus.status==='unavailable'&&nameStatus.name===normalized.name?'Organization name is already registered.':'Check organization name availability before continuing.');return}setForm(old=>({...old,organizationName:normalized.name}));setStep(1)}
-  async function run(action){if(lock.current)return;lock.current=true;setBusy(true);setError('');setMessage('');try{await action()}catch(requestError){if(requestError.response?.status===410){setReservation(old=>({...old,status:'expired'}));setStep(4);setError('');return}setError(authErrorMessage(requestError))}finally{lock.current=false;setBusy(false)}}
+  async function run(action){if(lock.current)return;lock.current=true;setBusy(true);setError('');setMessage('');try{await action()}catch(requestError){setServerErrors(getApiFieldErrors(requestError));if(requestError.response?.status===410){setReservation(old=>({...old,status:'expired'}));setStep(4);setError('');return}setError(authErrorMessage(requestError))}finally{lock.current=false;setBusy(false)}}
   function handleRegister(event){
     event.preventDefault();if(lock.current)return
     const normalizedName=normalizeOrganizationDisplayName(form.organizationName)
@@ -119,22 +122,22 @@ export default function RegisterPage(){
       <AuthHeading title={heading[step][0]} description={heading[step][1]} eyebrow={step===2?'EMAIL VERIFICATION':'DOCSBEE WORKSPACE'}/>
       {step<2&&<nav className="da-steps" aria-label="Registration progress">{stages.map((label,i)=><div key={label} aria-current={i===step?'step':undefined} className={'da-step '+(i===step?'active':i<step?'done':'')}><strong>{i<step?'✓':i+1}</strong><i/><span>{label}</span></div>)}</nav>}
       <AuthAlerts error={error} message={message}/>
-      {step===0?<form className="da-form" onSubmit={nextOrganization}>
+      {step===0?<ValidatedForm serverErrors={serverErrors} className="da-form" onSubmit={nextOrganization}>
         <AuthField id="organizationName" label="Organization name *" {...field('organizationName')} required minLength={3} maxLength={150} autoComplete="organization" placeholder="Example Legal Associates"/>
         <p className={'da-note org-name-status org-name-'+nameStatus.status} role="status" aria-live="polite">{nameStatus.message||'Enter at least 3 characters.'}</p><AuthSubmit disabled={nameStatus.status!=='available'||nameStatus.name!==normalizeOrganizationDisplayName(form.organizationName).name}>Continue</AuthSubmit>
-      </form>:step===1?<form className="da-form" onSubmit={handleRegister}>
+      </ValidatedForm>:step===1?<ValidatedForm serverErrors={serverErrors} className="da-form" onSubmit={handleRegister}>
         <div className="da-grid"><AuthField id="firstName" label="First name *" {...field('firstName')} required maxLength={100} autoComplete="given-name"/><AuthField id="lastName" label="Last name *" {...field('lastName')} required maxLength={100} autoComplete="family-name"/></div>
         <AuthField id="adminEmail" label="Admin email *" icon={Mail} {...field('adminEmail')} type="email" required maxLength={255} autoComplete="section-admin email" placeholder="admin@example.com"/>
         <AuthField id="adminContact" label="Admin contact number *" icon={Phone} {...field('adminContact')} type="tel" required maxLength={40} autoComplete="section-admin tel" placeholder="+91 98765 43210"/>
-        <PasswordField id="password" label="Create password *" {...field('password')} autoComplete="new-password" minLength={8} maxLength={128} required/><PasswordField id="confirmPassword" label="Confirm password *" {...field('confirmPassword')} autoComplete="new-password" minLength={8} maxLength={128} required/>
+        <PasswordField id="password" label="Create password *" {...field('password')} autoComplete="new-password" minLength={8} maxLength={128} required/><PasswordField id="confirmPassword" data-confirm="password" label="Confirm password *" {...field('confirmPassword')} autoComplete="new-password" minLength={8} maxLength={128} required/>
         <PasswordGuide password={form.password} confirm={form.confirmPassword}/><p className="da-note">Verify the administrator email to activate the organization. The administrator contact number is retained for account security.</p>
         <AuthSubmit busy={busy}>{busy?'Creating account…':'Create organization account'}</AuthSubmit><button type="button" className="da-link" disabled={busy} onClick={()=>{setStep(0);setError('')}}><ArrowLeft size={16}/> Back to organization details</button>
-      </form>:<form className="da-form" onSubmit={handleVerify}>
+      </ValidatedForm>:<ValidatedForm serverErrors={serverErrors} className="da-form" onSubmit={handleVerify}>
         <p className="da-note">Your organization name <strong>{form.organizationName}</strong> is reserved for 24 hours. Verify <strong>{form.adminEmail}</strong> before the reservation expires.</p>
         <p className="da-note" role="status" aria-live="polite">{refreshingStatus?'Checking registration status…':formatReservationRemaining(reservationSeconds)}{reservation.expiresAt&&<> · Expires {new Date(reservation.expiresAt).toLocaleString()}</>}</p>
         <OtpField key={step} id="registrationOtp" value={otp} onChange={setOtp} disabled={busy||reservationExpired||refreshingStatus||reservation.status!=='pending'}/><AuthSubmit busy={busy} disabled={otp.length!==6||reservationExpired||refreshingStatus||reservation.status!=='pending'}>Verify and activate account</AuthSubmit>
         <div className="da-spread"><span className="da-description">Didn’t receive the code?</span><button type="button" className="da-link" disabled={busy||remaining>0||reservationExpired||refreshingStatus||reservation.status!=='pending'} onClick={handleResend}>{remaining>0?'Resend in '+remaining+'s':'Resend code'}</button></div>
-      </form>}
+      </ValidatedForm>}
       {step!==2&&<p className="da-foot">Already have an account? <Link to="/login">Sign in</Link></p>}
     </>}
   </AuthLayout>
