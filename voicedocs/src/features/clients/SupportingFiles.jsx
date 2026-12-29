@@ -2,18 +2,21 @@ import { useEffect, useState } from 'react'
 import { FileText, Plus, Download, Archive, UploadCloud } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ProfileActions from './ProfileActions'
-import { api, getApiErrorMessage } from '../../lib/api'
+import { api, getApiErrorMessage, getApiFieldErrors } from '../../lib/api'
 import { can, get, post, notify } from './clientsApi'
 import { Loading, Pager } from './ClientControls'
 import { useList } from './useList'
 import { useMore } from './useMore'
 import { More } from './More'
+import '../../components/forms/validation.css'
 
 const categories = { identity:'Identity proof', address:'Address proof', certificate:'Certificate', agreement:'Agreement', evidence:'Case evidence', other:'Other' }
 const MAX_SIZE = 25 * 1024 * 1024
+const fileIssue=file=>!file?'Select a file to upload.':!file.size||file.size>MAX_SIZE||!/\.(pdf|jpe?g|png)$/i.test(file.name)?'Select a nonempty PDF, JPEG or PNG file up to 25 MB.':''
 function UploadForm({ client, user, close, saved, fixedCaseId }) {
   const [file,setFile]=useState(null), [category,setCategory]=useState('other'), [caseId,setCaseId]=useState('')
   const [busy,setBusy]=useState(false), [progress,setProgress]=useState(0), [error,setError]=useState('')
+  const [fileError,setFileError]=useState(''),[caseError,setCaseError]=useState('')
   const casePath=!fixedCaseId&&can(user,'cases.view')?'/clients/'+client.id+'/cases':null
   const [caseResult,setCaseResult]=useState(null)
   const cases=caseResult?.path===casePath?caseResult:{items:[],loading:Boolean(casePath),error:''}
@@ -38,9 +41,9 @@ function UploadForm({ client, user, close, saved, fixedCaseId }) {
   },[casePath])
   async function submit(e) {
     e.preventDefault()
-    if (!file || !file.size || file.size>MAX_SIZE || !/\.(pdf|jpe?g|png)$/i.test(file.name)) {
-      setError('Select a nonempty PDF, JPEG or PNG file up to 25 MB.'); return
-    }
+    if(busy)return
+    const issue=fileIssue(file);setFileError(issue);setCaseError('')
+    if(issue)return
     setBusy(true);setProgress(0);setError('')
     const body=new FormData()
     body.append('file',file);body.append('category',category)
@@ -49,18 +52,18 @@ function UploadForm({ client, user, close, saved, fixedCaseId }) {
       const {data}=await api.post('/clients/'+client.id+'/files',body,{headers:{'Content-Type':'multipart/form-data'},timeout:180000,onUploadProgress:e=>{if(e.total)setProgress(Math.min(100,Math.round(e.loaded/e.total*100)))}})
       notify('success','Supporting file saved',data.backup_status==='backed_up'?'Encrypted Drive backup saved.':'Stored securely in database; Drive backup unavailable.')
       saved();close()
-    } catch(e) { const message=getApiErrorMessage(e);setError(message);notify('error','Upload failed',message) }
+    } catch(e) { const message=getApiErrorMessage(e);const fields=getApiFieldErrors(e);if(fields.file||[413,415].includes(e.response?.status))setFileError(fields.file||message);else if(fields.case_id&&!fixedCaseId)setCaseError(fields.case_id);else setError(message);notify('error','Upload failed',message) }
     finally {setBusy(false)}
   }
-  return <div className="cm-modal"><section role="dialog" aria-modal="true" aria-label="Upload supporting file" className="supporting-upload-dialog"><form onSubmit={submit}>
+  return <div className="cm-modal"><section role="dialog" aria-modal="true" aria-label="Upload supporting file" className="supporting-upload-dialog"><form noValidate onSubmit={submit}>
     <h2>Upload supporting file</h2><p className="supporting-upload-hint">PDF, JPEG or PNG · Maximum 25 MB</p>
-    <label className="supporting-file-picker">File<span className="supporting-file-box"><UploadCloud size={24} aria-hidden="true"/><span className="supporting-file-name">{file?file.name:"Select a supporting file"}</span><input aria-label="Choose supporting file" required type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={busy} onChange={e=>{setFile(e.target.files?.[0]||null);setError("")}}/></span></label>
+    <label className="supporting-file-picker">File<span className="supporting-file-box"><UploadCloud size={24} aria-hidden="true"/><span className="supporting-file-name">{file?file.name:"Select a supporting file"}</span><input aria-label="Choose supporting file" required aria-invalid={Boolean(fileError)} aria-describedby={fileError?"supporting-file-error":undefined} type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={busy} onBlur={()=>setFileError(fileIssue(file))} onChange={e=>{const next=e.target.files?.[0]||null;setFile(next);setFileError(fileIssue(next));setError("")}}/></span>{fileError&&<small className="validation-field-error" id="supporting-file-error" role="alert">{fileError}</small>}</label>
     <label>Category<select disabled={busy} value={category} onChange={e=>setCategory(e.target.value)}>{Object.entries(categories).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
     {!fixedCaseId&&can(user,'cases.view')&&<>
-    <label>Case (optional)<select disabled={busy||cases.loading||Boolean(cases.error)} value={caseId} onChange={e=>setCaseId(e.target.value)}><option value="">Client-level file</option>{caseId&&!cases.items.some(c=>c.id===caseId)&&<option value={caseId}>Selected case</option>}{cases.items.map(c=><option key={c.id} value={c.id}>{c.case_title}</option>)}</select></label>
+    <label>Case (optional)<select data-validation-field="case_id" aria-invalid={Boolean(caseError)} aria-describedby={caseError?"supporting-case-error":undefined} disabled={busy||cases.loading||Boolean(cases.error)} value={caseId} onChange={e=>{setCaseId(e.target.value);setCaseError('')}}><option value="">Client-level file</option>{caseId&&!cases.items.some(c=>c.id===caseId)&&<option value={caseId}>Selected case</option>}{cases.items.map(c=><option key={c.id} value={c.id}>{c.case_title}</option>)}</select>{caseError&&<small className="validation-field-error" id="supporting-case-error" role="alert">{caseError}</small>}</label>
     {cases.loading?<Loading/>:cases.error?<p role="alert">{cases.error}</p>:null}</>}
     {busy&&<div role="status"><progress max="100" value={progress}/><p>{progress===100?'Processing encrypted storage and backup…':progress+'% uploaded'}</p></div>}
-    {error&&<p role="alert">{error}</p>}<div className="supporting-upload-actions"><button className="primary-button" disabled={busy||!file}>{busy?'Uploading…':'Upload'}</button><button type="button" disabled={busy} onClick={close}>Cancel</button></div>
+    {error&&<p role="alert">{error}</p>}<div className="supporting-upload-actions"><button className="primary-button" disabled={busy}>{busy?'Uploading…':'Upload'}</button><button type="button" disabled={busy} onClick={close}>Cancel</button></div>
   </form></section></div>
 }
 export default function SupportingFiles({client,user,compact=false,profileLayout=false,caseWorkspace=false,caseId}) {
@@ -131,3 +134,4 @@ export default function SupportingFiles({client,user,compact=false,profileLayout
     {upload&&<UploadForm fixedCaseId={caseId} client={client} user={user} close={()=>setUpload(false)} saved={()=>{setPage(1);refresh(v=>v+1)}}/>}
   </section>
 }
+
