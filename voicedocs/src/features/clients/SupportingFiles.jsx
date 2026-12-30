@@ -134,4 +134,3 @@ export default function SupportingFiles({client,user,compact=false,profileLayout
     {upload&&<UploadForm fixedCaseId={caseId} client={client} user={user} close={()=>setUpload(false)} saved={()=>{setPage(1);refresh(v=>v+1)}}/>}
   </section>
 }
-

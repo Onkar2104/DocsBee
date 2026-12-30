@@ -61,4 +61,3 @@ export default function InitialPaymentFields({caseLevel=false,alwaysOpen=false,d
  </>}
  </fieldset>
 }
-

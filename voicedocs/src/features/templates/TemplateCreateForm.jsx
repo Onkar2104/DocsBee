@@ -102,4 +102,3 @@ export default function TemplateCreateForm({backTo='/templates'}) {
     </form>
   </div>
 }
-

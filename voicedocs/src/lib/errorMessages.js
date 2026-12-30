@@ -246,4 +246,3 @@ export function getApiErrorMessage(error, { fallback = generic, auth = false, in
   if (localMessages.has(error?.message)) return error.message
   return fallback
 }
-

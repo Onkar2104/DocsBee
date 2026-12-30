@@ -118,4 +118,3 @@ export default function ChargeForm({mode,clientId,caseId,admin,archived,revision
  <label>{mode==='expense'?'Description (optional)':'Notes'}<textarea name="notes" {...fieldErrorProps(mode==='fee'?'notes':'description',fieldErrors)} maxLength={5000} onChange={()=>clearField(mode==='fee'?'notes':'description')}/>{feedback(mode==='fee'?'notes':'description')}</label></fieldset>
  {error&&<p role="alert">{error}</p>}<footer className="payment-actions payment-dialog-footer"><button type="button" disabled={busy||categoryBusy} onClick={()=>close()}>Cancel</button><button className="payment-primary" disabled={busy||categoryBusy||addingCategory||(mode==='expense'&&!category)}>{busy?'Saving…':'Save'}</button></footer></form></section></div>
 }
-

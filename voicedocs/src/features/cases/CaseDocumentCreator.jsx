@@ -77,4 +77,3 @@ export default function CaseDocumentCreator({item,close}){
  </div></SplitWorkspace><div className="legal-workspace-footer">{mode==='template'&&preview.status==='ready'&&<p className={preview.data.ready_to_finalize?'legal-auto-label':'legal-missing'}>{preview.data.ready_to_finalize?'Required information complete':(preview.data.missing_required_count??preview.data.missing_required_fields.length)+' required fields remaining'}</p>}{mode==='blank'?<button className="primary-button" type="submit" disabled={!validLanguage||busy}>Create blank document</button>:<><button type="submit" value="draft" disabled={!ready||busy}>Save draft</button> <button className="primary-button" type="submit" value="finalize" disabled={!ready||!preview.data?.ready_to_finalize||busy}>Generate document</button></>}
  </div></fieldset></form></section>
 }
-

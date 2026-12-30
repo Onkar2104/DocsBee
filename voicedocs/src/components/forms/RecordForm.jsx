@@ -76,4 +76,3 @@ export function RecordForm({ fields, initial, submit, close, initialPayments=fal
     </section>
   </div>
 }
-

@@ -65,4 +65,3 @@ export default function RecordPaymentDialog({close,changed,initialClient=null,in
     }))
   }}/></details>}</fieldset>{error&&<p role="alert">{error}</p>}<footer className="payment-actions payment-dialog-footer"><button type="button" disabled={busy} onClick={close}>Cancel</button><button className="payment-primary" disabled={busy}>{busy?'Saving…':'Record payment'}</button></footer></form></section></div>
 }
-
