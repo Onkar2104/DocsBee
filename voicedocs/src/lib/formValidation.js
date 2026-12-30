@@ -15,7 +15,7 @@ export function validateRecord(values, fields) {
     const value = String(values[key] ?? '').trim()
     if (required && !value) errors[key] = label + ' is required.'
     else if (limits[key] && value.length > limits[key]) errors[key] = label + ' cannot exceed ' + limits[key] + ' characters.'
-    else if (key === 'email' && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) errors[key] = 'Enter a valid email address.'
+    else if (key === 'email' && value && !/^[^.\s@]+(?:\.[^.\s@]+)*@[^.\s@]+(?:\.[^.\s@]+)+$/.test(value)) errors[key] = 'Enter a valid email address.'
     else if (key === 'phone_number' && value && !validPhone(value)) errors[key] = 'Enter a valid phone number.'
   }
   if (values.filing_date && values.next_hearing_date && values.next_hearing_date < values.filing_date) errors.next_hearing_date = 'Next hearing date cannot precede filing date.'
@@ -86,6 +86,23 @@ export function allocationErrors(rows, payment, toPaise) {
   })
   if (total > toPaise(payment)) errors.allocations = 'Allocations exceed the payment amount.'
   return errors
+}
+
+// Run native constraints alongside the charge rules so one invalid input cannot
+// prevent feedback for dates, custom installments and the case picker.
+export function chargeControlErrors(elements, mode) {
+  const aliases = {
+    amount: mode === 'fee' ? 'agreed_amount' : 'amount',
+    installment: 'installment_amount',
+    notes: mode === 'fee' ? 'notes' : 'description',
+  }
+  const issues = {}
+  for (const field of elements) {
+    if (!field.willValidate || field.validity.valid) continue
+    const key = field.dataset.validationField || aliases[field.name] || field.name
+    if (key) issues[key] = controlError(field)
+  }
+  return issues
 }
 
 export function installmentErrors(rows, amount, toPaise) {

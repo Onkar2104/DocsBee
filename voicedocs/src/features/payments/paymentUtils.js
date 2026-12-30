@@ -10,18 +10,50 @@ export function hasPaymentInput(form){
  return ['initial_amount','initial_advance_amount','initial_installment','initial_notes','initial_advance_notes'].some(name=>String(data.get(name)||'').trim()!=='')||data.getAll('initial_custom_amount').some(value=>String(value).trim()!=='')
 }
 
-export function validatePaymentFields(form){
- const data=new FormData(form),value=name=>String(data.get('initial_'+name)||'').trim()
- const amount=value('amount'),received=value('advance_amount'),schedule=value('schedule')||'once',installment=value('installment')
- const validMoney=v=>/^\d+(?:\.\d{1,2})?$/.test(v)&&Number.isFinite(Number(v))&&Number(v)>=0&&toPaise(v)<=99999999999999
- if(amount&&!validMoney(amount))return {field:'amount',message:'Enter legal fees as a valid amount with up to two decimal places.'}
- if(received&&(!validMoney(received)||Number(received)<=0))return {field:'advance_amount',message:'Enter the amount received as a positive amount with up to two decimal places.'}
- if(received&&!value('date'))return {field:'date',message:'Enter a valid payment date in DD-MM-YYYY format.'};if(received&&value('date')>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}))return {field:'date',message:'Payment date cannot be in the future.'}
- if(received&&!value('method'))return {field:'method',message:'Select a payment method for the amount received.'}
- if(amount&&['once','monthly'].includes(schedule)&&!value('due'))return {field:'due',message:'Enter the first due date for the fee schedule.'}
- if(['monthly','hearing_fixed','hearing_additional'].includes(schedule)&&amount&&(!installment||!validMoney(installment)||Number(installment)<=0))return {field:'installment',message:'Enter a valid installment amount.'}
- if(schedule==='custom'&&amount){const amounts=data.getAll('initial_custom_amount').map(String);const dates=data.getAll('initial_custom_date').map(String);if(!amounts.length||amounts.some((x,i)=>!validMoney(x)||Number(x)<=0||!dates[i]))return {field:'custom',message:'Complete each custom installment amount and due date.'};if(amounts.reduce((sum,x)=>sum+toPaise(x),0)!==toPaise(amount))return {field:'custom',message:'Custom installments must add up to the agreed legal fees.'}}
- return ''
+export function validatePaymentFields(form) {
+  return initialPaymentErrors(new FormData(form))
+}
+
+export function initialPaymentErrors(data) {
+  const value = key => String(data.get('initial_' + key) || '').trim()
+  const amount = value('amount')
+  const received = value('advance_amount')
+  const schedule = value('schedule') || 'once'
+  const installment = value('installment')
+  const errors = {}
+  const validMoney = v => /^\d+(?:\.\d{1,2})?$/.test(v) && Number.isFinite(Number(v)) && toPaise(v) <= 99999999999999
+
+  if (amount && !validMoney(amount)) errors.amount = 'Enter legal fees as a valid amount with up to two decimal places.'
+  if (received) {
+    if (!validMoney(received) || Number(received) <= 0) errors.advance_amount = 'Enter a positive payment with up to two decimal places.'
+    if (!value('date')) errors.date = 'Enter a valid payment date in DD-MM-YYYY format.'
+    else if (value('date') > new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Kolkata'})) errors.date = 'Payment date cannot be in the future.'
+    if (!value('method')) errors.method = 'Select a payment method for the amount received.'
+  }
+  if (!amount) return errors
+
+  if (['once','monthly'].includes(schedule) && !value('due')) errors.due = 'Enter the first due date for the fee schedule.'
+  if (['monthly','hearing_fixed','hearing_additional'].includes(schedule) && (!validMoney(installment) || Number(installment) <= 0)) {
+    errors.installment = 'Enter a valid installment amount.'
+  }
+  if (schedule === 'custom') {
+    const amounts = data.getAll('initial_custom_amount').map(String)
+    const dates = data.getAll('initial_custom_date').map(String)
+    if (!amounts.length || amounts.some((v,i) => !validMoney(v) || Number(v) <= 0 || !dates[i])) {
+      errors.custom = 'Complete each custom installment amount and due date.'
+    } else if (!errors.amount && amounts.reduce((sum,v) => sum + toPaise(v),0) !== toPaise(amount)) {
+      errors.custom = 'Custom installments must add up to the agreed legal fees.'
+    }
+  }
+  return errors
+}
+
+export function focusPaymentIssue(form) {
+  requestAnimationFrame(() => {
+    const first = form?.querySelector('.payment-initial [aria-invalid="true"]')
+    first?.focus()
+    first?.scrollIntoView({block:'nearest'})
+  })
 }
 
 export function initialPaymentPayload(form,{alwaysOpen=false}={}){

@@ -22,7 +22,7 @@ async function loadComponent(path, name, imports = {}) {
 
 const TemplateFieldInput = await loadComponent('features/cases/TemplateFieldInput.jsx', 'TemplateFieldInput', fieldValues)
 const MissingDetailsForm = await loadComponent('features/cases/MissingDetailsForm.jsx', 'MissingDetailsForm', {
-  useState: React.useState, TemplateFieldInput, ...fieldValues,
+  useState: React.useState, useEffect: React.useEffect, useRef: React.useRef, TemplateFieldInput, ...fieldValues,
 })
 const icon = () => null
 const PopulatedFields = await loadComponent('components/LegalWorkspace.jsx', 'PopulatedFields', {
@@ -68,6 +68,17 @@ test('schema-driven repeaters show every nested control and multiple saved rows'
   assert.match(html, /type="number"[^>]*value="0"/)
   assert.match(html, /<option value="office" selected="">Office<\/option>/)
   assert.match(html, /value="Second event".*29-02-2024/)
+})
+
+test('case creation reveals the server error beside the affected repeater date', () => {
+  const path = repeater.key + '.1.date'
+  const html = renderToStaticMarkup(React.createElement(MissingDetailsForm, {
+    schema: {fields:[repeater]}, preview: {values:{}, missing_required_fields:[], missing_optional_fields:[repeater]}, details: {[repeater.key]: rows}, inline:true,
+    apiErrors: {['template.values.' + path]: 'Review the date.'},
+  }))
+  assert.match(html, /aria-invalid="true" aria-describedby="validation-details.event_log.1.date"/)
+  assert.match(html, /id="validation-details.event_log.1.date" role="alert"/)
+  assert.equal(html.match(/aria-invalid="true"/g).length, 1)
 })
 
 test('repeater add, edit, and remove preserve row objects and submit nested dates as ISO', () => {
@@ -143,7 +154,7 @@ test('wizard and completion save actions reject a partly filled repeater row', a
   }
   const hooksFor = (...values) => initial => [values.length ? values.shift() : initial, value => messages.push(value)]
   const Wizard = await loadComponent('features/cases/MissingDetailsForm.jsx', 'MissingDetailsForm', {
-    useState: hooksFor(draft), TemplateFieldInput, ...fieldValues,
+    useState: hooksFor(draft), useEffect: () => {}, useRef: () => ({current: null}), TemplateFieldInput, ...fieldValues,
   })
   const Completion = await loadComponent('features/cases/CaseCompletionPanel.jsx', 'CaseCompletionPanel', {
     useState: hooksFor(state, draft), useEffect: () => {}, useRef: () => ({current: false}),

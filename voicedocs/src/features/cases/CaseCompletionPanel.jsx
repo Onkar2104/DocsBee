@@ -14,7 +14,10 @@ export default function CaseCompletionPanel({document,user,dirty,disabled,onRefr
  const [issues,setIssues]=useState({})
  function validateField(field,value){
   const message=templateFieldError(field,value)
-  setIssues(old=>({...old,[field.key]:message}))
+  setIssues(old=>{
+   const visible=Object.entries(old).filter(([key])=>!key.startsWith(field.key+'.'))
+   return {...Object.fromEntries(visible),[field.key]:message}
+  })
  }
  function showIssues(messages){
   setIssues(messages)
@@ -98,7 +101,7 @@ export default function CaseCompletionPanel({document,user,dirty,disabled,onRefr
   {missingDetails.length>0&&<details className="case-details-missing"><summary>Information still to be added ({missingDetails.length})</summary>{[true,false].map(groupRequired=>{const group=missingDetails.filter(f=>required(f)===groupRequired);return group.length>0&&<div key={String(groupRequired)}><h4>{groupRequired?'Required details':'Optional details'}</h4><ul>{group.map(f=><li key={f.key}>{f.label}</li>)}</ul></div>})}</details>}
   {allowed&&draft===null&&fields.some(editable)&&<button type="button" disabled={blocked} onClick={()=>{setIssues({});setDraft({})}}>Add or update details</button>}
   {draft!==null&&<fieldset ref={group} disabled={blocked}><legend>Case information</legend>{fields.map(f=><div key={f.key} onBlur={()=>validateField(f,values[f.key])}>
-    <TemplateFieldInput error={issues[f.key]} field={f} value={values[f.key]} required={required(f)} editable={editable(f)}
+    <TemplateFieldInput nested={issues} error={issues[f.key]} field={f} value={values[f.key]} required={required(f)} editable={editable(f)}
       onChange={value=>{setDraft(old=>({...old,[f.key]:value}));if(issues[f.key])validateField(f,value)}}
       readOnlyMessage={f.sensitive?'Protected field unavailable.':'Update through the case or client profile.'}/>
     {f.help_text&&<small>{f.help_text}</small>}

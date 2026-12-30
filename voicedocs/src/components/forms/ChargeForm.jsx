@@ -10,7 +10,7 @@ import { notify } from '../../features/clients/clientsApi'
 import '../../features/payments/payments.css'
 import { toPaise } from '../../features/payments/paymentUtils'
 import { useInvalidFocus } from './useInvalidFocus'
-import { fieldErrorProps, installmentErrors } from '../../lib/formValidation'
+import { chargeControlErrors, fieldErrorProps, installmentErrors } from '../../lib/formValidation'
 import './validation.css'
 const schedules={once:'One-time',monthly:'Monthly',custom:'Custom installments',flexible:'Flexible',hearing_fixed:'Per hearing (fixed total)',hearing_additional:'Per hearing (additional)',completion:'Case completion'}
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})
@@ -18,6 +18,7 @@ export default function ChargeForm({mode,clientId,caseId,admin,archived,revision
  const [busy,setBusy]=useState(false),[error,setError]=useState('')
  const [fieldErrors,setFieldErrors]=useState({})
  const formRef=useRef(null)
+ const saving=useRef(false)
  useInvalidFocus(formRef,fieldErrors,busy)
  function changeInstallments(rows){
   setCustom(rows)
@@ -74,8 +75,8 @@ export default function ChargeForm({mode,clientId,caseId,admin,archived,revision
  async function save(e){
   e.preventDefault();const f=new FormData(e.currentTarget);const val=n=>String(f.get(n)||'').trim()
   const scope={client_id:clientId,case_id:chargeCase||null}
-  if(busy||categoryBusy||addingCategory)return
-  const issues={}
+  if(busy||saving.current||categoryBusy||addingCategory)return
+  const issues=chargeControlErrors(e.currentTarget.elements,mode)
   if(mode!=='payment'&&!chargeCase)issues.case_id='Select a case before saving.'
   if(mode==='fee'&&!val('title'))issues.title='Fee title is required.'
   if(mode==='expense'&&!val('category'))issues.category='Select an expense category.'
@@ -88,19 +89,19 @@ export default function ChargeForm({mode,clientId,caseId,admin,archived,revision
   if(mode==='fee'&&schedule==='custom')Object.assign(issues,installmentErrors(custom,val('amount'),toPaise))
   setFieldErrors(issues);setError('')
   if(Object.keys(issues).length)return
-  setBusy(true);setError('')
+  saving.current=true;setBusy(true);setError('')
   try{
    if(mode==='fee')await createFee({...scope,apply_available_credit:applyCredit&&available>0,title:val('title'),agreed_amount:val('amount'),payment_schedule:schedule,first_due_date:val('due')||null,installment_amount:val('installment')||null,custom_installments:schedule==='custom'?custom:[],notes:val('notes')||null})
    if(mode==='expense')await createExpense({...scope,apply_available_credit:applyCredit&&available>0&&chargesRaised==='client',category:val('category'),description:val('notes'),amount:val('amount'),expense_date:val('date'),due_date:val('due')||null,is_billable:chargesRaised==='client'})
     close();changed();notify('success','Financial record saved','','payment')
-  }catch(err){setFieldErrors(getApiFieldErrors(err));setError(getApiErrorMessage(err))}finally{setBusy(false)}
+  }catch(err){setFieldErrors(getApiFieldErrors(err));setError(getApiErrorMessage(err))}finally{saving.current=false;setBusy(false)}
  }
 
- return <div className="cm-modal payment-modal v8-record-dialog"><section role="dialog" aria-modal="true" aria-label="Financial record"><header className="payment-heading"><div><h2>{mode==='fee'?'Add fee agreement':mode==='expense'?'Add expense':'Record client payment'}</h2><p>{mode==='fee'?'Define the fee and payment schedule.':mode==='expense'?'Record an expense for this client or case.':'Record money received and allocate it if needed.'}</p></div><button type="button" aria-label="Close dialog" disabled={busy||categoryBusy} onClick={()=>close()}>×</button></header><form ref={formRef} onSubmit={save}><fieldset disabled={busy}>
- {!caseId&&mode!=='payment'&&<SearchPicker required path={'/clients/'+clientId+'/cases'} value={selectedCase} change={id=>{setSelectedCase(id);setSchedule('once');clearField("case_id")}} label="Associated case *" title={row=>row.case_title} disabled={busy}/>} {feedback("case_id")}
- {mode==='fee'&&<><label>Fee title *<input name="title" required maxLength={255} {...fieldErrorProps("title",fieldErrors)} onBlur={e=>setFieldErrors(old=>({...old,title:e.target.value.trim()?"":"Fee title is required."}))} onInvalid={()=>setFieldErrors(old=>({...old,title:"Fee title is required."}))} onChange={e=>{if(fieldErrors.title&&e.target.value.trim())clearField("title")}}/>{feedback("title")}</label><label>Payment arrangement *<select value={schedule} {...fieldErrorProps("payment_schedule",fieldErrors)} onChange={e=>{setSchedule(e.target.value);setFieldErrors({})}}>{Object.entries(schedules).filter(([v])=>chargeCase||!['hearing_fixed','hearing_additional','completion'].includes(v)).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>{feedback("payment_schedule")}</label></>}
- {mode==='expense'&&<div className="expense-category-field"><label htmlFor="expense-category">Category *</label><div className="expense-category-row"><select id="expense-category" name="category" {...fieldErrorProps("category",fieldErrors)} onInvalid={()=>setFieldErrors(old=>({...old,category:"Select an expense category."}))} required value={category} disabled={!categories||categoryBusy||addingCategory} onChange={e=>{setCategory(e.target.value);clearField("category")}}><option value="">{categories?'Select category':'Loading categories…'}</option>{categories?.map(name=><option key={name} value={name}>{name}</option>)}</select>{feedback("category")}<button type="button" aria-label="Add category" title="Add category" disabled={!categories||categoryBusy||addingCategory} onClick={()=>{setAddingCategory(true);setCategoryError('')}}><Plus size={20}/></button></div>{addingCategory&&<div className="expense-category-create"><label>New category *<input value={categoryName} maxLength={100} disabled={categoryBusy} onChange={e=>setCategoryName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addCategory()}}}/></label><div className="payment-actions"><button type="button" disabled={categoryBusy} onClick={()=>{setAddingCategory(false);setCategoryName('');setCategoryError('')}}>Cancel</button><button type="button" className="payment-primary" disabled={categoryBusy||!categoryName.trim()} onClick={addCategory}>{categoryBusy?'Saving…':'Add category'}</button></div></div>}{categoryError&&<p role="alert">{categoryError}{!categories&&<button type="button" onClick={()=>{setCategoryError('');setCategoryRetry(v=>v+1)}}>Retry</button>}</p>}</div>}
- <label>Amount (INR) *<AmountInput name="amount" {...fieldErrorProps(mode==='fee'?'agreed_amount':'amount',fieldErrors)} onInvalid={()=>setFieldErrors(old=>({...old,[mode==='fee'?'agreed_amount':'amount']:"Enter a valid amount."}))} onChange={e=>{
+ return <div className="cm-modal payment-modal v8-record-dialog"><section role="dialog" aria-modal="true" aria-label="Financial record"><header className="payment-heading"><div><h2>{mode==='fee'?'Add fee agreement':mode==='expense'?'Add expense':'Record client payment'}</h2><p>{mode==='fee'?'Define the fee and payment schedule.':mode==='expense'?'Record an expense for this client or case.':'Record money received and allocate it if needed.'}</p></div><button type="button" aria-label="Close dialog" disabled={busy||categoryBusy} onClick={()=>close()}>×</button></header><form ref={formRef} noValidate onSubmit={save}><fieldset disabled={busy}>
+ {!caseId&&mode!=='payment'&&<SearchPicker required triggerProps={{...fieldErrorProps('case_id',fieldErrors),'data-validation-field':'case_id'}} path={'/clients/'+clientId+'/cases'} value={selectedCase} change={id=>{setSelectedCase(id);setSchedule('once');clearField("case_id")}} label="Associated case *" title={row=>row.case_title} disabled={busy}/>} {feedback("case_id")}
+ {mode==='fee'&&<><label>Fee title *<input name="title" required maxLength={255} {...fieldErrorProps("title",fieldErrors)} onBlur={e=>setFieldErrors(old=>({...old,title:e.target.value.trim()?"":"Fee title is required."}))} onChange={e=>{if(fieldErrors.title&&e.target.value.trim())clearField("title")}}/>{feedback("title")}</label><label>Payment arrangement *<select value={schedule} {...fieldErrorProps("payment_schedule",fieldErrors)} onChange={e=>{setSchedule(e.target.value);setFieldErrors({})}}>{Object.entries(schedules).filter(([v])=>chargeCase||!['hearing_fixed','hearing_additional','completion'].includes(v)).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>{feedback("payment_schedule")}</label></>}
+ {mode==='expense'&&<div className="expense-category-field"><label htmlFor="expense-category">Category *</label><div className="expense-category-row"><select id="expense-category" name="category" {...fieldErrorProps("category",fieldErrors)} required value={category} disabled={!categories||categoryBusy||addingCategory} onChange={e=>{setCategory(e.target.value);clearField("category")}}><option value="">{categories?'Select category':'Loading categories…'}</option>{categories?.map(name=><option key={name} value={name}>{name}</option>)}</select>{feedback("category")}<button type="button" aria-label="Add category" title="Add category" disabled={!categories||categoryBusy||addingCategory} onClick={()=>{setAddingCategory(true);setCategoryError('')}}><Plus size={20}/></button></div>{addingCategory&&<div className="expense-category-create"><label>New category *<input value={categoryName} maxLength={100} disabled={categoryBusy} onChange={e=>setCategoryName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addCategory()}}}/></label><div className="payment-actions"><button type="button" disabled={categoryBusy} onClick={()=>{setAddingCategory(false);setCategoryName('');setCategoryError('')}}>Cancel</button><button type="button" className="payment-primary" disabled={categoryBusy||!categoryName.trim()} onClick={addCategory}>{categoryBusy?'Saving…':'Add category'}</button></div></div>}{categoryError&&<p role="alert">{categoryError}{!categories&&<button type="button" onClick={()=>{setCategoryError('');setCategoryRetry(v=>v+1)}}>Retry</button>}</p>}</div>}
+ <label>Amount (INR) *<AmountInput name="amount" {...fieldErrorProps(mode==='fee'?'agreed_amount':'amount',fieldErrors)} onChange={e=>{
   clearField(mode==='fee'?'agreed_amount':'amount')
   if(mode==='fee'&&schedule==='custom'&&fieldErrors.custom_installments){
    const message=installmentErrors(custom,e.target.value,toPaise).custom_installments

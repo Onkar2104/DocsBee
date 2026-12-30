@@ -1,11 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import TemplateFieldInput from './TemplateFieldInput'
 import { isEmptyTemplateValue, isTemplateFieldRequired, templateFieldError } from './templateFieldValues'
 
 const profileKeys=new Set(['client.address','client.date_of_birth','client.occupation'])
 const caseKeys=new Set(['case.case_title','case.case_number','case.court_name','case.filing_date','case.next_hearing_date'])
 export default function MissingDetailsForm({schema,preview,apiErrors={},details,caseValues,canUpdateClient,onApply,disabled,inline=false}){
+ const form=useRef(null)
  const [draft,setDraft]=useState(null)
+ useEffect(()=>{
+   if(!apiErrors||!Object.keys(apiErrors).some(key=>key.startsWith('template.values.')))return
+   const first=form.current?.querySelector('[aria-invalid="true"]')
+   const group=first?.closest('details')
+   if(group)group.open=true
+   first?.focus()
+ },[apiErrors])
  const [checked,setChecked]=useState(false)
  const [touched,setTouched]=useState({})
  const activeDraft=draft??details
@@ -20,7 +28,7 @@ export default function MissingDetailsForm({schema,preview,apiErrors={},details,
  const editable=f=>!f.sensitive&&(f.key.startsWith('details.')||caseKeys.has(f.key)||(canUpdateClient&&profileKeys.has(f.key)))
  function issue(field){
    const key=field.key
-   if(!touched[key]&&apiErrors['template.values.'+key])return apiErrors['template.values.'+key]
+   if(!Object.hasOwn(draft??{},key)&&apiErrors['template.values.'+key])return apiErrors['template.values.'+key]
    if(!checked&&!touched[key]&&!preview.errors?.[key])return ''
    return templateFieldError(field,values[key])
  }
@@ -52,7 +60,7 @@ export default function MissingDetailsForm({schema,preview,apiErrors={},details,
    onApply(next,caseUpdates);reset(null)
  }
  if(!draft&&!inline)return fields.length>0?<button type="button" disabled={disabled} onClick={()=>{reset({...details})}}>Fill missing information</button>:null
- return <fieldset disabled={disabled}><legend>{inline?'Required details':'Missing information'}</legend>{inline&&<p role="status">{requiredFields.filter(f=>!isEmptyTemplateValue(values[f.key])&&!templateFieldError(f,values[f.key])).length} / {requiredFields.length} required fields completed</p>}
+ return <fieldset ref={form} disabled={disabled}><legend>{inline?'Required details':'Missing information'}</legend>{inline&&<p role="status">{requiredFields.filter(f=>!isEmptyTemplateValue(values[f.key])&&!templateFieldError(f,values[f.key])).length} / {requiredFields.length} required fields completed</p>}
  <p>Required fields are needed for finalization, but may remain empty in a draft.</p>
  {[true,false].map(groupRequired=>{
    const group=fields.filter(f=>required(f)===groupRequired)
@@ -60,7 +68,7 @@ export default function MissingDetailsForm({schema,preview,apiErrors={},details,
    return <details key={String(groupRequired)} open={groupRequired}>
      <summary>{groupRequired?'Required information':'Optional information'} ({group.length})</summary>
      {group.map(f=><div key={f.key} data-template-key={f.key} onBlur={()=>setTouched(old=>({...old,[f.key]:true}))} className={groupRequired&&isEmptyTemplateValue(values[f.key])?'legal-required-field':undefined}>
-       <TemplateFieldInput error={issue(f)} field={f} required={groupRequired} value={values[f.key]} editable={editable(f)}
+       <TemplateFieldInput nested={Object.hasOwn(draft??{},f.key)?{}:apiErrors} error={issue(f)} field={f} required={groupRequired} value={values[f.key]} editable={editable(f)}
          onChange={value=>setDraft(old=>({...(old??details),[f.key]:value}))}
          readOnlyMessage={f.sensitive?'Protected field unavailable.':'Update the client profile with appropriate permissions.'}/>
        {f.help_text&&<small>{f.help_text}</small>}

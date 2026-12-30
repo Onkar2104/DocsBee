@@ -20,6 +20,7 @@ export default function RecordPaymentDialog({close,changed,initialClient=null,in
  const [caseId,setCaseId]=useState(initialCaseId)
  const [fieldErrors,setFieldErrors]=useState({})
  const formRef=useRef(null)
+ const saving=useRef(false)
  useInvalidFocus(formRef,fieldErrors,busy)
  const clearField=key=>setFieldErrors(old=>({...old,[key]:undefined}))
  const feedback=key=>fieldErrors[key]&&<small className="validation-field-error" id={"validation-"+key} role="alert">{fieldErrors[key]}</small>
@@ -33,7 +34,7 @@ export default function RecordPaymentDialog({close,changed,initialClient=null,in
   return !c.is_archived&&(!normalizedQuery||[name,c.email,c.contact,c.phone].some(v=>String(v||'').toLocaleLowerCase().includes(normalizedQuery)))
  })
  async function save(e){
-  e.preventDefault();if(busy)return
+  e.preventDefault();if(busy||saving.current)return
   const f=new FormData(e.currentTarget), issues={}
   if(!client)issues.client_id='Select a client.'
   if(automatic&&!caseId)issues.auto_allocate_case_id='Select a case.'
@@ -43,9 +44,9 @@ export default function RecordPaymentDialog({close,changed,initialClient=null,in
   Object.assign(issues, allocationErrors(allocations,amount,toPaise))
   setFieldErrors(issues);setError('')
   if(Object.keys(issues).length)return
-  setBusy(true);setError('')
+  saving.current=true;setBusy(true);setError('')
   try{await recordPayment({client_id:client.id,amount,payment_method:f.get('method'),payment_date:f.get('date'),transaction_reference:String(f.get('reference')||'').trim()||null,notes:String(f.get('notes')||'').trim()||null,idempotency_key:key,...(automatic?{auto_allocate_case_id:caseId}:{}),allocations:allocations.map(x=>({[x.kind==='fee'?'fee_agreement_id':'expense_id']:x.id,amount:x.amount}))});changed();close();notify('success','Payment recorded','','payment')}
-  catch(e){setFieldErrors(getApiFieldErrors(e));setError(getApiErrorMessage(e))}finally{setBusy(false)}
+  catch(e){setFieldErrors(getApiFieldErrors(e));setError(getApiErrorMessage(e))}finally{saving.current=false;setBusy(false)}
  }
  return <div className="cm-modal payment-modal pv-record-dialog v8-record-dialog"><section role="dialog" aria-modal="true" aria-label="Record payment"><header className="payment-heading"><div><h2>Record payment</h2><p>Record money received and choose where to apply it.</p></div><button type="button" aria-label="Close dialog" disabled={busy} onClick={close}><X size={19}/></button></header><form ref={formRef} noValidate onSubmit={save}><fieldset disabled={busy}>
  <div className="payment-client-picker">{client?<div className="pv-selected-client"><span className="pv-client-avatar" aria-hidden="true">{[client.first_name,client.last_name].filter(Boolean).map(n=>n[0]?.toUpperCase()).join('')||'C'}</span><div><strong>{client.first_name} {client.last_name}</strong><small>Selected client</small></div> {!initialClient&&<button type="button" onClick={()=>{setClient(null);setCaseId(null);setSearch('');setPage(1);setAllocations([]);setAmount('')}}>Change</button>}</div>:<><label>Client *<input data-validation-field="client_id" {...fieldErrorProps("client_id",fieldErrors)} aria-label="Search client name, email or contact" placeholder="Search by name, email or contact" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/></label>{!query?null:clients.loading?<p role="status">Loading clients…</p>:clients.error?<p role="alert">{clients.error}</p>:<><div className="payment-client-options">{activeClients.map(c=><button type="button" key={c.id} onClick={()=>{setClient(c);clearField("client_id")}}>{c.first_name} {c.last_name}</button>)}{!activeClients.length&&<p>No matching clients found.</p>}</div>{(page>1||clients.pagination.has_next)&&<div className="cm-pager"><button type="button" disabled={page===1} onClick={()=>setPage(v=>v-1)}>Previous</button><span>Page {page}</span><button type="button" disabled={!clients.pagination.has_next} onClick={()=>setPage(v=>v+1)}>Next</button></div>}</>}</>}{feedback("client_id")}</div>

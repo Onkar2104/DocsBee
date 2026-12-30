@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { toPaise } from '../src/features/payments/paymentUtils.js'
-import { allocationErrors, installmentErrors, controlError, validateRecord, initialPaymentErrors } from '../src/lib/formValidation.js'
+import { toPaise, initialPaymentErrors as paymentErrors } from '../src/features/payments/paymentUtils.js'
+import { chargeControlErrors, allocationErrors, installmentErrors, controlError, validateRecord, initialPaymentErrors } from '../src/lib/formValidation.js'
 import { getApiFieldErrors } from '../src/lib/errorMessages.js'
 
 const fields=[['case_title','Case title','text',true],['case_type','Case type','text',true],['court_name','Court name']]
@@ -75,4 +75,60 @@ test('map template, upload and array errors while ignoring hostile paths and ser
   assert.doesNotMatch(JSON.stringify(fields),/secret/)
   assert.match(getApiFieldErrors({response:{status:415,data:{errors:[{loc:['body','file'],type:'file_format'}]}}}).file,/PDF/)
   assert.deepEqual(getApiFieldErrors({response:{status:403,data:{errors}}}),{})
+})
+
+test('optional initial payments and simultaneous fee and advance errors', () => {
+  const data = new FormData()
+  assert.deepEqual(paymentErrors(data), {})
+  data.set('initial_amount', '12.345')
+  data.set('initial_advance_amount', '-1')
+  data.set('initial_date', '2999-01-01')
+  assert.deepEqual(Object.keys(paymentErrors(data)).sort(), ['advance_amount','amount','date','due','method'])
+  data.set('initial_amount', '0')
+  data.set('initial_due', '2025-01-01')
+  data.delete('initial_advance_amount')
+  assert.deepEqual(paymentErrors(data), {})
+})
+
+test('custom initial rows need dates and exact totals after correction', () => {
+  const data = new FormData()
+  data.set('initial_amount','4.10')
+  data.set('initial_schedule','custom')
+  data.append('initial_custom_amount','4.09')
+  assert.ok(paymentErrors(data).custom)
+  data.append('initial_custom_date','2025-01-01')
+  assert.ok(paymentErrors(data).custom)
+  data.set('initial_custom_amount','4.10')
+  assert.deepEqual(paymentErrors(data), {})
+})
+
+test('client email and duplicate phone errors stay on the affected field', () => {
+  const fields = [['email','Email'],['phone_number','Phone']]
+  for (const email of ['a@b..invalid','a..b@example.invalid','a@.invalid']) {
+    assert.ok(validateRecord({email},fields).email)
+  }
+  assert.deepEqual(validateRecord({email:'  '},fields),{})
+  const errors = [{loc:['body','phone_number'], type:'phone_conflict', msg:'private'}]
+  assert.match(getApiFieldErrors({response:{status:409,data:{errors}}}).phone_number,/already/)
+})
+
+test('template errors retain the longest supported schema key, row and item', () => {
+  const key = 'details.' + 'a'.repeat(80)
+  const errors = [{loc:['body','template','values',key,0,'day'],type:'template_invalid'}]
+  const result = getApiFieldErrors({response:{status:422,data:{errors}}})
+  assert.deepEqual(Object.keys(result), ['template.values.' + key + '.0.day'])
+})
+
+test('charge submit collects native errors for the full schedule and accepts corrections', () => {
+  const invalid = name => ({
+    name, dataset:{}, value:'', required:true, willValidate:true, validity:{valid:false, valueMissing:true},
+  })
+  const date = {...invalid(''), dataset:{validationField:'custom_installments.0.due_date'}}
+  const fields = [invalid('title'), invalid('amount'), invalid('installment'), date]
+  assert.deepEqual(Object.keys(chargeControlErrors(fields,'fee')), [
+    'title', 'agreed_amount', 'installment_amount', 'custom_installments.0.due_date',
+  ])
+  const zero = {...invalid('installment'), value:'0', validity:{valid:false}, validationMessage:'Minimum 0.01'}
+  assert.equal(chargeControlErrors([zero],'fee').installment_amount, 'Minimum 0.01')
+  assert.deepEqual(chargeControlErrors([{...zero,validity:{valid:true},value:'0.01'}],'fee'), {})
 })

@@ -66,6 +66,17 @@ function validationMessage(issue) {
   const label = (Object.hasOwn(fieldNames, field) && fieldNames[field]) || (field && /^[a-z][a-z0-9_]{0,60}$/i.test(field) ? field.replace(/_/g, ' ').replace(/^./, char => char.toUpperCase()) : 'This field')
   if (issue?.type === 'blank_required' || (issue?.type === 'missing' && !['otp','password','new_password','current_password','confirm_password','contact','phone_number','phone'].includes(field))) return label + ' is required.'
   const rules = {
+    phone_conflict: 'A client with this phone number already exists in your organization.',
+    employee_assignment_exists: 'This user is already assigned to this client.',
+    file_header: 'The file contents do not match the file type.',
+    audio_header: 'The audio content does not match the recording format.',
+    audio_provider: 'Check the transcription provider configuration.',
+    audio_processing: 'The recording could not be transcribed. Check the format and recording quality.',
+    language_blank: 'Select a language or leave it unset.',
+    template_case_type: 'Choose a supported case type for this legal category.',
+    primary_document_type: 'The primary document type must match the case type.',
+    supporting_document_type: 'Choose a supported document type.',
+    case_record_value: 'Update this value in the case or client record.',
     file_size: 'Select a nonempty file up to 25 MB.',
     file_format: 'Choose a PDF, JPEG or PNG file.',
     audio_size: 'Choose an audio file up to 25 MB.',
@@ -140,6 +151,13 @@ function validationMessage(issue) {
 }
 
 // Keep nested locations intact; do not read raw validation messages or inputs.
+function validFieldPart(part) {
+  if (Number.isSafeInteger(part)) return part >= 0
+  if (typeof part !== 'string') return false
+  const validName = /^[a-zA-Z_][a-zA-Z0-9_.-]{0,79}$/.test(part) || /^details\.[a-z][a-z0-9_]{0,79}$/.test(part)
+  return validName && !part.split('.').some(key => ['__proto__','constructor','prototype'].includes(key))
+}
+
 export function getApiFieldErrors(error) {
   if (![400, 409, 413, 415, 422].includes(Number(error?.response?.status))) return {}
   const data = error.response.data
@@ -150,8 +168,7 @@ export function getApiFieldErrors(error) {
     const loc = issue?.loc
     if (!Array.isArray(loc) || !['body','path','query','header','cookie'].includes(loc[0])) continue
     const parts = loc.slice(1)
-    if (!parts.length || !parts.every(part => Number.isSafeInteger(part) && part >= 0 || typeof part === 'string' && /^[a-zA-Z_][a-zA-Z0-9_.-]{0,79}$/.test(part) && !['__proto__','constructor','prototype'].includes(part))) continue
-    if (parts.some(part => typeof part === "string" && part.split(".").some(key => ["__proto__", "constructor", "prototype"].includes(key)))) continue
+    if (!parts.length || !parts.every(validFieldPart)) continue
     const path = parts.join('.')
     if (!entries.has(path)) entries.set(path, validationMessage(issue))
   }

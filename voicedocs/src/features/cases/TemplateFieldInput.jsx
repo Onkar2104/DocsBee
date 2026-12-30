@@ -41,7 +41,7 @@ function FieldLabel({ field, required }) {
   return <>{field.label}{indicator}</>
 }
 
-export default function TemplateFieldInput({ field, value, onChange, required, editable, readOnlyMessage, error }) {
+export default function TemplateFieldInput({ field, value, onChange, required, editable, readOnlyMessage, error, nested={} }) {
   const errorId = error ? 'validation-' + field.key : undefined
   const message = error && <small role="alert" id={errorId} className="validation-field-error">{error}</small>
   if (field.field_type !== 'repeater' || !editable) {
@@ -58,12 +58,17 @@ export default function TemplateFieldInput({ field, value, onChange, required, e
     {message}
     {rows.map((row, index) => <fieldset key={index}>
       <legend>{field.label} #{index + 1}</legend>
-      {field.item_fields.map(item => <label key={item.key}>
+      {field.item_fields.map(item => {
+        const path = field.key + '.' + index + '.' + item.key
+        const issue = nested[path] || nested['template.values.' + path]
+        const feedback = 'validation-' + path
+        return <label key={item.key}>
         {item.label}{item.required ? ' *' : ''}
-        <ScalarInput errorId={errorId} field={item} value={row?.[item.key]} required={item.required}
+        <ScalarInput errorId={issue ? feedback : errorId} field={item} value={row?.[item.key]} required={item.required}
           onChange={next => onChange(rows.map((entry, i) => i === index ? {...entry, [item.key]: next} : entry))}/>
+        {issue && <small id={feedback} role="alert" className="validation-field-error">{issue}</small>}
         {item.help_text && <small>{item.help_text}</small>}
-      </label>)}
+      </label>})}
       <button type="button" aria-label={'Remove ' + field.label + ' entry ' + (index + 1)}
         disabled={rows.length <= min} onClick={() => onChange(rows.filter((_, i) => i !== index))}>Remove</button>
     </fieldset>)}
