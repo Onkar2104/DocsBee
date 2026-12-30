@@ -57,6 +57,9 @@ export async function deleteRecording(recordingId) {
 }
 
 export async function uploadBrowserRecording(formData, options = {}) {
+  const recording = formData.get('file')
+  if (!recording?.size) throw new Error('Select a nonempty recording.')
+  if (recording.size > 25 * 1024 * 1024) throw new Error('Recordings must be 25 MB or smaller.')
   const params = {}
   if (options.duration != null) params.duration = options.duration
   if (options.language) params.language = options.language

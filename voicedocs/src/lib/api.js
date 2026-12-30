@@ -42,7 +42,7 @@ else api.interceptors.request.use((config) => {
   return config
 })
 
-export { getApiErrorMessage, getApiErrorReference } from './errorMessages'
+export { getApiErrorMessage, getApiErrorReference, getApiFieldErrors } from './errorMessages'
 
 // Memory-only identity key; never log or persist it.
 export function getReadSessionKey(){return managedSessionsEnabled?getManagedAccess():accessToken}

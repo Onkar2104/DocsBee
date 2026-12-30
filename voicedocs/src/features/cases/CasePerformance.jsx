@@ -1,3 +1,5 @@
+import ValidatedControl from '../../components/forms/ValidatedControl'
+import { ValidatedForm } from '../../components/forms/ValidatedForm'
 import { useState } from 'react'
 import './casePerformance.css'
 
@@ -45,13 +47,13 @@ export function CaseOutcome({ item, editable, onSave }) {
   return <section className="v2-info-card cp-outcome">
     <header><h2>Case outcome</h2><OutcomeBadge outcome={item.outcome}/></header>
     <p>Record the result from your client's perspective, separately from case status.</p>
-    {editable ? <form onSubmit={submit}>
-      <label>Outcome<select value={outcome} onChange={e=>setOutcome(e.target.value)} disabled={busy}>{Object.entries(outcomeLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-      <label>Decision date<input type="date" value={date} max={today} onChange={e=>{setDate(e.target.value);setError('')}} required={outcome!=='pending'} disabled={busy||outcome==='pending'} aria-invalid={futureDate} aria-describedby={futureDate?'cp-decision-date-error':undefined}/>{futureDate && <span id="cp-decision-date-error" role="alert" style={{color:'var(--danger, #b91c1c)'}}>Decision date cannot be in the future.</span>}</label>
-      <label>Outcome remarks (optional)<textarea rows={3} maxLength={2000} value={remarks} onChange={e=>setRemarks(e.target.value)} disabled={busy}/></label>
+    {editable ? <ValidatedForm onSubmit={submit}>
+      <label>Outcome<ValidatedControl><select value={outcome} onChange={e=>setOutcome(e.target.value)} disabled={busy}>{Object.entries(outcomeLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></ValidatedControl></label>
+      <label>Decision date<ValidatedControl><input type="date" value={date} max={today} onChange={e=>{setDate(e.target.value);setError('')}} required={outcome!=='pending'} disabled={busy||outcome==='pending'}/></ValidatedControl></label>
+      <label>Outcome remarks (optional)<ValidatedControl><textarea rows={3} maxLength={2000} value={remarks} onChange={e=>setRemarks(e.target.value)} disabled={busy}/></ValidatedControl></label>
       {!onSave && <p className="cp-note" role="status">Saving will be enabled when the outcome API is ready.</p>}
       {error && <p role="alert">{error}</p>}
-      <button type="submit" className="primary-button" disabled={!onSave||busy||futureDate}>{busy?'Saving…':'Save outcome'}</button>
-    </form> : <dl><dt>Decision date</dt><dd>{item.outcome_date||'—'}</dd><dt>Remarks</dt><dd>{item.outcome_remarks||'—'}</dd></dl>}
+      <button type="submit" className="primary-button" disabled={!onSave||busy}>{busy?'Saving…':'Save outcome'}</button>
+    </ValidatedForm> : <dl><dt>Decision date</dt><dd>{item.outcome_date||'—'}</dd><dt>Remarks</dt><dd>{item.outcome_remarks||'—'}</dd></dl>}
   </section>
 }

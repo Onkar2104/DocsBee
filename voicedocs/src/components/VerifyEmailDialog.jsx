@@ -1,3 +1,4 @@
+import { ValidatedForm } from './forms/ValidatedForm'
 import { useEffect,useId,useRef,useState } from 'react'
 import { Mail, X, LoaderCircle } from 'lucide-react'
 import { OtpField,AuthAlerts } from './AuthLayout'
@@ -48,7 +49,7 @@ export default function VerifyEmailDialog({email,onClose,onVerified}){
     <AuthAlerts error={error} message={message}/>
     {verified?<button className="primary-button" type="button" disabled={busy} onClick={()=>run(onVerified)}>Refresh verification status</button>:<>
       <button className={sent?'secondary-button':'primary-button'} type="button" disabled={busy||remaining>0} onClick={send}>{busy&&<LoaderCircle size={16} className="da-spin"/>}{remaining?'Resend in '+remaining+'s':sent?'Resend code':'Send verification code'}</button>
-      {sent&&<form className="da-form" onSubmit={submit}><OtpField id={id+'-otp'} value={otp} onChange={setOtp} disabled={busy}/><button className="primary-button" type="submit" disabled={busy||otp.length!==6}>Verify email</button></form>}
+      {sent&&<ValidatedForm className="da-form" onSubmit={submit}><OtpField id={id+'-otp'} value={otp} onChange={setOtp} disabled={busy}/><button className="primary-button" type="submit" disabled={busy||otp.length!==6}>Verify email</button></ValidatedForm>}
     </>}
   </dialog>
 }

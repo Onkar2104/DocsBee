@@ -1,4 +1,4 @@
-import { getApiErrorMessage } from '../lib/api'
+import { getApiFieldErrors, getApiErrorMessage } from '../lib/api'
 import PageBackButton from '../components/PageBackButton'
 import UnsavedChangesDialog from '../components/UnsavedChangesDialog'
 import AIContentWarning from '../components/formatting/AIContentWarning'
@@ -67,7 +67,7 @@ function DocumentWorkspace() {
   })
   const [document, setDocument] = useState(null)
   const [title, setTitle] = useState('')
-  const [titleError, setTitleError] = useState(false)
+  const [titleError, setTitleError] = useState('')
   const titleInputRef = useRef(null)
   const [content, setContent] = useState('')
   const [formattedContent, setFormattedContent] = useState('')
@@ -325,12 +325,8 @@ function DocumentWorkspace() {
       return
     }
     if (!title.trim()) {
-      if (isNewDocument) {
-        setTitleError(true)
-        titleInputRef.current?.focus()
-      } else {
-        setError('Document title cannot be empty.')
-      }
+      setTitleError('Document title is required.')
+      titleInputRef.current?.focus()
       return
     }
     if (!legalSelectionIsValid) {
@@ -385,6 +381,11 @@ function DocumentWorkspace() {
       }
       return forFormatting ? updated : true
     } catch (requestError) {
+      const fields = getApiFieldErrors(requestError)
+      if (fields.title) {
+        setTitleError(fields.title)
+        requestAnimationFrame(() => titleInputRef.current?.focus())
+      }
       setError(getApiErrorMessage(requestError, { fallback: 'Could not save your changes.' }))
     } finally {
       saveInFlightRef.current = false
@@ -811,7 +812,7 @@ function DocumentWorkspace() {
               <button className="icon-button de-nav-toggle" type="button" onClick={()=>setNavExpanded(v=>!v)} aria-expanded={navExpanded} aria-label={navExpanded?'Collapse sidebar':'Expand sidebar'}><PanelLeft size={19}/></button>
               <PageBackButton fallback={document.case_id?`/cases/${document.case_id}`:"/documents"}/>
               <div className="de-title">
-                {canEdit?<form id="document-editor-form" onSubmit={handleSave} noValidate={isNewDocument}><input ref={titleInputRef} id="edit-document-title" aria-label="Document title (required)" aria-invalid={titleError} aria-describedby={titleError?"document-title-error":undefined} value={title} onChange={event=>{setTitle(event.target.value);if(event.target.value.trim())setTitleError(false)}} maxLength={255} required placeholder="Enter document title" disabled={editorBusy} style={titleError?{borderColor:"#dc2626",outline:"1px solid #dc2626"}:undefined}/>{titleError&&<p id="document-title-error" role="alert" style={{color:"#dc2626",fontSize:12,margin:"4px 0 0"}}>Document title is required.</p>}</form>:<h1>{document.title}</h1>}
+                {canEdit?<form id="document-editor-form" onSubmit={handleSave} noValidate><input ref={titleInputRef} id="edit-document-title" aria-label="Document title (required)" aria-invalid={Boolean(titleError)} onBlur={event=>setTitleError(event.target.value.trim()?'':'Document title is required.')} aria-describedby={titleError?"document-title-error":undefined} value={title} onChange={event=>{setTitle(event.target.value);if(titleError)setTitleError(event.target.value.trim()?'':'Document title is required.')}} maxLength={255} required placeholder="Enter document title" disabled={editorBusy} style={titleError?{borderColor:"#dc2626",outline:"1px solid #dc2626"}:undefined}/>{titleError&&<p id="document-title-error" role="alert" style={{color:"#dc2626",fontSize:12,margin:"4px 0 0"}}>{titleError}</p>}</form>:<h1>{document.title}</h1>}
                 <div className="de-save-state" role="status">{!canEdit?<><FileText size={13}/> View only</>:isSaving?<><LoaderCircle className="app-loading-spinner" size={13}/> Saving…</>:dirty?<><Clock3 size={13}/> {isNewDocument?'Not yet created':'Unsaved changes'}</>:<><CheckCircle size={13}/> Saved</>}<span>· {document.is_primary_case_document?'Primary case document · Protected':isTemplateDocument?'Template document':'Document'}</span></div>
               </div>
             </div>

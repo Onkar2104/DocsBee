@@ -63,7 +63,79 @@ const fieldNames = {
 function validationMessage(issue) {
   const parts = Array.isArray(issue?.loc) ? issue.loc.filter(part => typeof part === 'string' && !['body', 'query', 'path', 'header', 'cookie'].includes(part)) : []
   const field = parts.at(-1)
-  const label = fieldNames[field] || (field && /^[a-z][a-z0-9_]{0,60}$/i.test(field) ? field.replace(/_/g, ' ').replace(/^./, char => char.toUpperCase()) : 'This field')
+  const label = (Object.hasOwn(fieldNames, field) && fieldNames[field]) || (field && /^[a-z][a-z0-9_]{0,60}$/i.test(field) ? field.replace(/_/g, ' ').replace(/^./, char => char.toUpperCase()) : 'This field')
+  if (issue?.type === 'blank_required' || (issue?.type === 'missing' && !['otp','password','new_password','current_password','confirm_password','contact','phone_number','phone'].includes(field))) return label + ' is required.'
+  const rules = {
+    phone_conflict: 'A client with this phone number already exists in your organization.',
+    employee_assignment_exists: 'This user is already assigned to this client.',
+    file_header: 'The file contents do not match the file type.',
+    audio_header: 'The audio content does not match the recording format.',
+    audio_provider: 'Check the transcription provider configuration.',
+    audio_processing: 'The recording could not be transcribed. Check the format and recording quality.',
+    language_blank: 'Select a language or leave it unset.',
+    template_case_type: 'Choose a supported case type for this legal category.',
+    primary_document_type: 'The primary document type must match the case type.',
+    supporting_document_type: 'Choose a supported document type.',
+    case_record_value: 'Update this value in the case or client record.',
+    file_size: 'Select a nonempty file up to 25 MB.',
+    file_format: 'Choose a PDF, JPEG or PNG file.',
+    audio_size: 'Choose an audio file up to 25 MB.',
+    audio_format: 'Select a supported audio format.',
+    audio_empty: 'Choose a nonempty recording.',
+    recording_empty: 'Choose a nonempty recording.',
+    recording_size: 'Recordings must be 25 MB or smaller.',
+    recording_format: 'Select a supported recording format.',
+    language_invalid: 'Select a valid language.',
+    template_content: 'Check the template content and field definitions.',
+    template_values: 'Check the template field values.',
+    legal_detail_text: 'Enter no more than 2,000 characters per detail.',
+    schedule_case: 'Choose a case for this payment schedule.',
+    adjustment_invalid: 'Enter a nonzero adjustment.',
+    adjustment_balance: 'Check the resulting fee balance.',
+    adjustment_rounding: 'The percentage adjustment rounds to zero.',
+    adjustment_installments: 'The reduction exceeds adjustable future installments.',
+    template_invalid: 'Check this template value.',
+    employee_same: 'Select another employee.',
+    employee_ineligible: 'Select an active employee who can view clients and cases.',
+    future_payment: 'Payment date cannot be in the future.',
+    future_expense: 'Expense date cannot be in the future.',
+    installment_required: 'Enter a positive installment amount.',
+    due_required: 'Enter the first due date.',
+    installment_total: 'Custom installments must equal the agreed fee.',
+    installment_limit: 'Use at most 600 monthly installments.',
+    allocation_total: 'Allocations exceed the payment amount.',
+    allocation_duplicate: 'Select each charge only once.',
+    expense_balance: 'Allocation exceeds the outstanding expense.',
+    fee_balance: 'Allocation exceeds the outstanding fee.',
+    reminder_offsets: 'Enter unique offsets between -365 and 365 days.',
+    adjustment_zero: 'Enter a nonzero adjustment.',
+    discount_limit: 'A discount cannot exceed 100%.',
+    association_client_required: 'Select a client first.',
+    case_client_mismatch: 'Select a case belonging to this client.',
+    date_order: 'Next hearing date cannot precede filing date.',
+    template_category_required: 'Legal category is required for template-based creation.',
+    template_or_draft: 'Select either a template or a draft, not both.',
+    template_id_required: 'Select a template before selecting a version.',
+    duplicate_lawyers: 'Duplicate lawyer assignments are not allowed.',
+    draft_verification_required: 'Verify the formatted draft before creating the case.',
+    draft_verification_without_content: 'No formatted draft content was provided.',
+    outcome_date_required: 'Decision date is required for non-pending outcomes only.',
+    outcome_future_date: 'Decision date cannot be in the future.',
+    payment_target: 'Select exactly one fee or expense.',
+    payment_details_required: 'Enter legal fees or an initial payment.',
+    draft_content_invalid: 'Draft content is empty or invalid.',
+    review_notes_required: 'Rejection requires review notes.',
+    field_schema_required: 'No-fields confirmation requires a field schema.',
+    confirm_no_fields_required: 'Explicit no-fields confirmation is required.',
+    confirm_no_fields_conflict: 'No-fields confirmation cannot include configured fields.',
+    case_selection_invalid: 'Select an active case belonging to this client.',
+    decimal_max_places: 'Enter an amount with no more than two decimal places.',
+    decimal_max_digits: 'Amount is too large.',
+    uuid_parsing: 'Select a valid record.',
+    uuid_type: 'Select a valid record.',
+    literal_error: 'Select a supported value.',
+  }
+  if (Object.hasOwn(rules, issue?.type)) return rules[issue.type]
   if (field === 'otp') return 'Enter a valid six-digit verification code.'
   if (field && /password/i.test(field)) return 'Check your password requirements.'
   if (['contact', 'phone_number', 'phone'].includes(field)) return parts.includes('admin') ? 'Enter a valid administrator contact number.' : 'Please enter a valid phone number.'
@@ -71,8 +143,36 @@ function validationMessage(issue) {
   if (field === 'email') return 'Enter a valid email address.'
   if (issue?.type === 'string_too_short' && Number.isInteger(issue.ctx?.min_length)) return label + ' must contain at least ' + issue.ctx.min_length + ' characters.'
   if (issue?.type === 'string_too_long' && Number.isInteger(issue.ctx?.max_length)) return label + ' must contain no more than ' + issue.ctx.max_length + ' characters.'
+  if (issue?.type === 'string_too_short') return label + ' is too short.'
+  if (issue?.type === 'string_too_long') return label + ' is too long.'
+  if (['greater_than','greater_than_equal','less_than','less_than_equal'].includes(issue?.type)) return label + ' is outside the allowed range.'
   if (/^date|^datetime/.test(issue?.type || '')) return 'Enter a valid ' + label.toLowerCase() + '.'
   return 'Check ' + label.toLowerCase() + '.'
+}
+
+// Keep nested locations intact; do not read raw validation messages or inputs.
+function validFieldPart(part) {
+  if (Number.isSafeInteger(part)) return part >= 0
+  if (typeof part !== 'string') return false
+  const validName = /^[a-zA-Z_][a-zA-Z0-9_.-]{0,79}$/.test(part) || /^details\.[a-z][a-z0-9_]{0,79}$/.test(part)
+  return validName && !part.split('.').some(key => ['__proto__','constructor','prototype'].includes(key))
+}
+
+export function getApiFieldErrors(error) {
+  if (![400, 409, 413, 415, 422].includes(Number(error?.response?.status))) return {}
+  const data = error.response.data
+  const issues = Array.isArray(data?.errors) && data.errors.length ? data.errors : data?.detail
+  if (!Array.isArray(issues)) return {}
+  const entries = new Map()
+  for (const issue of issues) {
+    const loc = issue?.loc
+    if (!Array.isArray(loc) || !['body','path','query','header','cookie'].includes(loc[0])) continue
+    const parts = loc.slice(1)
+    if (!parts.length || !parts.every(validFieldPart)) continue
+    const path = parts.join('.')
+    if (!entries.has(path)) entries.set(path, validationMessage(issue))
+  }
+  return Object.fromEntries(entries)
 }
 
 export function getApiErrorMessage(error, { fallback = generic, auth = false, includeReference = false } = {}) {
@@ -126,6 +226,8 @@ export function getApiErrorMessage(error, { fallback = generic, auth = false, in
   if (status >= 400) return message || fallback
   // Preserve deliberate, user-facing local errors without exposing arbitrary runtime messages.
   const localMessages = new Set([
+    'Recordings must be 25 MB or smaller.',
+    'Select a nonempty recording.',
     'Trash category is unavailable.',
     'No transcript content is available.',
     'Uploaded-audio transcription is not supported in this browser. Use a recent desktop Chrome or Edge version.',

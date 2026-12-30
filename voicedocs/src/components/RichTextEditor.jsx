@@ -75,7 +75,7 @@ const TOOL_GROUPS = [
   ],
 ]
 
-export default function RichTextEditor({ value, onChange, editable = true, editorRef, placeholder = 'Start writing your document…', documentMode = 'general', templateMode = false, workspace = false, locked = false }) {
+export default function RichTextEditor({ value, onChange, validationId, onValidationBlur, editable = true, editorRef, placeholder = 'Start writing your document…', documentMode = 'general', templateMode = false, workspace = false, locked = false }) {
   const {theme,paperTheme,setPaperTheme}=useTheme()
   const [zoom, setZoom] = useState(100)
   const [initialContent] = useState(() => toEditorContent(value || ''))
@@ -144,10 +144,20 @@ export default function RichTextEditor({ value, onChange, editable = true, edito
         'data-placeholder': placeholder,
       },
     },
+    onBlur: () => onValidationBlur?.(),
     onUpdate: ({ editor: currentEditor }) => {
       onChange?.(currentEditor.getHTML())
     },
   })
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !onValidationBlur) return
+    const input = editor.view.dom
+    input.setAttribute('aria-required','true')
+    input.setAttribute('aria-invalid', String(Boolean(validationId)))
+    if (validationId) input.setAttribute('aria-describedby',validationId)
+    else input.removeAttribute('aria-describedby')
+  }, [editor, validationId, onValidationBlur])
 
   useEffect(() => {
     if (!editor) return
